@@ -36,14 +36,15 @@ See [Axlis.ORM Documentation](src/Axlis.ORM/README.md) for installation and usag
 
 ### Axlis.Customizations
 
-Sitecore Content Editor / Shell control customizations — field types, TreeList variants, and similar Sitecore Client-side extensions. Unlike `Axlis.ORM`, this family targets `net48` directly against real `Sitecore.Kernel`/`Sitecore.Web` packages (from Sitecore's [public NuGet feed](https://nuget.sitecore.com/resources/v3/index.json)), since these customizations extend Sitecore Shell controls that only exist in that runtime. Packages are gated per Sitecore major.minor line (e.g. `.Sitecore102`) rather than floated across versions — see [`Axlis.Customizations.Controls.Sitecore102`'s README](src/Axlis.Customizations/Axlis.Customizations.Controls.Sitecore102/README.md) for why.
+Sitecore Content Editor / Shell control and request handler customizations — field types, TreeList variants, replacement HTTP handlers, and similar Sitecore extensions. Unlike `Axlis.ORM`, this family targets `net48` directly against real `Sitecore.Kernel`/`Sitecore.Web` packages (from Sitecore's [public NuGet feed](https://nuget.sitecore.com/resources/v3/index.json)), since these customizations extend Sitecore Shell controls and request handlers that only exist in that runtime. Packages are gated per Sitecore major.minor line (e.g. `.Sitecore102`) rather than floated across versions — see [`Axlis.Customizations.Controls.Sitecore102`'s README](src/Axlis.Customizations/Axlis.Customizations.Controls.Sitecore102/README.md) for why.
 
 **Package Family:**
 
 | Package | Description | TFMs |
 |---|---|---|
-| [`Axlis.Customizations.Abstractions`](https://www.nuget.org/packages/Axlis.Customizations.Abstractions) | Shared, Sitecore-free constants for the customization family | `netstandard2.0` + `net8.0` |
+| [`Axlis.Customizations.Abstractions`](https://www.nuget.org/packages/Axlis.Customizations.Abstractions) | Shared, Sitecore-free constants and decision logic for the customization family | `netstandard2.0` + `net8.0` |
 | [`Axlis.Customizations.Controls.Sitecore102`](https://www.nuget.org/packages/Axlis.Customizations.Controls.Sitecore102) | `QueryableTreeList` and future Content Editor / Shell controls, built against Sitecore 10.2.x | `net48` |
+| [`Axlis.Customizations.Handlers.Sitecore102`](https://www.nuget.org/packages/Axlis.Customizations.Handlers.Sitecore102) | `MissingMediaRequestHandler` — answers media requests it cannot serve with an in-place plain-text 404 instead of a redirect, built against Sitecore 10.2.x | `net48` |
 
 Released independently from `Axlis.ORM` via tags matching `customizations-v*` (not `v*`) — see [`WORKFLOWS.md`](WORKFLOWS.md) SOP 4.
 
@@ -71,7 +72,7 @@ A runnable-once-deployed usage example lives in [`samples/Axlis.Sitecore.Context
 - **Axlis.Context** — reserved for a future, more general ambient-context/ecosystem-wiring component; not to be confused with the already-shipped `Axlis.Sitecore.Context` above, which solves the specific `Sitecore.Context` thread-safety problem
 - **Axlis.Diagnostics** — Enhanced diagnostics and monitoring for Sitecore applications
 - **Axlis.Caching** — Advanced caching strategies for Sitecore data
-- **Axlis.Customizations.{xyz}** — Additional Sitecore field type / Shell control customizations beyond `QueryableTreeList`
+- **Axlis.Customizations.{xyz}** — Additional Sitecore field type / Shell control / request handler customizations beyond `QueryableTreeList` and `MissingMediaRequestHandler`
 
 ---
 
@@ -91,6 +92,7 @@ See **[Axlis.CleanArchitecture.Sample](https://github.com/marioarce/Axlis.CleanA
 - [Axlis.ORM Caching](docs/orm/Caching.md)
 - [Axlis.Customizations.Abstractions Documentation](src/Axlis.Customizations/Axlis.Customizations.Abstractions/README.md)
 - [Axlis.Customizations.Controls.Sitecore102 Documentation](src/Axlis.Customizations/Axlis.Customizations.Controls.Sitecore102/README.md)
+- [Axlis.Customizations.Handlers.Sitecore102 Documentation](src/Axlis.Customizations/Axlis.Customizations.Handlers.Sitecore102/README.md)
 - [Axlis.Sitecore.Context.Abstractions Documentation](src/Axlis.Sitecore.Context/Axlis.Sitecore.Context.Abstractions/README.md)
 - [Axlis.Sitecore.Context.Sitecore102 Documentation](src/Axlis.Sitecore.Context/Axlis.Sitecore.Context.Sitecore102/README.md)
 - [Axlis.Sitecore.Context Architecture](docs/sitecore-context/Architecture.md)

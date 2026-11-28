@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>Axlis.Customizations.Handlers.Sitecore102</PackageId>
+    <PackageVersion>$(AxlisCustomizationsVersion)</PackageVersion>
+    <Title>Axlis.Customizations — Handlers (Sitecore 10.2.x)</Title>
+    <Description>Axlis Sitecore request handler customizations, compiled against Sitecore 10.2.x (Sitecore.Kernel + Sitecore.Web [10.2.0,10.3.0)). First handler: MissingMediaRequestHandler, a replacement for the stock media request handler that answers media requests it cannot serve (not found, no content, not accessible) with an in-place plain-text 404 instead of a redirect. Behavior change to read before installing: media the requesting user may not read returns 404, not a login redirect. The handler registration is not applied automatically — see the package README for the manual Web.config step.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>csharp;dotnet;sitecore;customizations;axlis;ecosystem;media;http-handler;404</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Version range gates this package to the Sitecore 10.2.x line, same convention as
+         Axlis.Customizations.Controls.Sitecore102: a new Sitecore minor gets its own sibling
+         package (Axlis.Customizations.Handlers.Sitecore103, etc.), not a wider range on this one. -->
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+    <PackageReference Include="Sitecore.Web" Version="[10.2.0,10.3.0)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Axlis.Customizations.Abstractions\Axlis.Customizations.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- Inert by extension (not *.config) so it never auto-applies on install. Packed under content\Setup\
+         rather than content\App_Config\: this is a Web.config handler-registration snippet, not a Sitecore
+         App_Config include — same convention as Axlis.Sitecore.Context.Sitecore102's module snippet. -->
+    <None Include="Setup\WebConfigHandlerSnippet.xml.template" Pack="true" PackagePath="content\Setup\WebConfigHandlerSnippet.xml.template" />
+  </ItemGroup>
+
+</Project>

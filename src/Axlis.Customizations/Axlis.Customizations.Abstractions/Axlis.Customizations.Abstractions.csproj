@@ -7,7 +7,7 @@
     <PackageId>Axlis.Customizations.Abstractions</PackageId>
     <PackageVersion>$(AxlisCustomizationsVersion)</PackageVersion>
     <Title>Axlis.Customizations — Abstractions</Title>
-    <Description>Shared, Sitecore-free contracts and constants for the Axlis.Customizations family of Sitecore field type and Shell control customizations. Zero third-party dependencies; safe to reference from any project tier.</Description>
+    <Description>Shared, Sitecore-free contracts and constants for the Axlis.Customizations family of Sitecore field type, Shell control, and request handler customizations. Zero third-party dependencies; safe to reference from any project tier.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>csharp;dotnet;sitecore;customizations;axlis;ecosystem;abstractions</PackageTags>
   </PropertyGroup>

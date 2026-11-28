@@ -9,6 +9,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Added `Axlis.Customizations.Handlers.Sitecore102` (`net48`) to the `Axlis.Customizations` family — `MissingMediaRequestHandler`, a replacement for the stock Sitecore media request handler that answers a media request it cannot serve (the media is not found, has no content, or is not accessible to the requesting user) with an in-place plain-text `404` and no redirect, so a missing-media request no longer relies on `Response.Redirect`/`Response.End` and cannot surface a `ThreadAbortException`. A request that resolves to media with content is delegated to the stock handler unchanged. Built against Sitecore 10.2.x (`Sitecore.Kernel`/`Sitecore.Web` `[10.2.0,10.3.0)`). Registered manually in the site's `Web.config` (a commented snippet ships as `content/Setup/WebConfigHandlerSnippet.xml.template`); nothing is registered by installing the package. **Behavior change to read before installing:** media the requesting user may not read returns `404`, not a login redirect.
+- Added `MediaAvailability`, `MediaAvailabilityClassifier`, and `MissingMediaResponseDefaults` to `Axlis.Customizations.Abstractions` — the Sitecore-free decision logic and response contract behind the handler, covered by unit tests in `Axlis.Customizations.Abstractions.Tests`. `Unclassified` is deliberately the zero value of `MediaAvailability`, so a default value can never be mistaken for servable media.
+
+### Changed
+
+- Added `Axlis.Customizations.Handlers.Sitecore102` to `Axlis.Customizations.sln`; released with the rest of the `Axlis.Customizations` family via `customizations-v*` tags (no workflow changes needed — the build, test, and pack steps already operate on the whole solution).
+- Widened the `Axlis.Customizations.Abstractions` package description to mention request handler customizations.
+- Updated root `README.md`, `CLAUDE.md` (§1, the §3 architecture diagram, and the inward-dependency rule), and `WORKFLOWS.md` SOP 4 for the three-package family.
+
 ---
 
 ## [0.4.0] — 2026-08-12

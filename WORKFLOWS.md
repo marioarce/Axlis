@@ -68,13 +68,13 @@ This is the highest-blast-radius category of change in the repo — a regression
 
 ## SOP 4 — Cutting an Axlis.Customizations Release
 
-**When to use:** `develop` has accumulated enough merged work to ship a new `Axlis.Customizations` package version (`Axlis.Customizations.Abstractions` and/or `Axlis.Customizations.Controls.Sitecore102`) to NuGet.org / GitHub Packages.
+**When to use:** `develop` has accumulated enough merged work to ship a new `Axlis.Customizations` package version (`Axlis.Customizations.Abstractions`, `Axlis.Customizations.Controls.Sitecore102`, and/or `Axlis.Customizations.Handlers.Sitecore102`) to NuGet.org / GitHub Packages.
 
 This family is versioned and released **independently** from `Axlis.ORM` — do not reuse the `v*` tag pattern, which is reserved for `Axlis.ORM` and triggers `release.yml`, not this SOP's workflow.
 
 1. **Confirm `develop` is green.** CI (`ci.yml`'s `build-customizations` job) must be passing on the latest `develop` commit.
 2. **Create the release branch from `develop`.** `git checkout develop && git pull && git checkout -b release/customizations-vX.Y.Z`.
-3. **Bump the version in `Directory.Build.props`.** Update `AxlisCustomizationsVersion` — the single source of truth for both packages' `PackageVersion`. Do not touch `AxlisORMVersion`/`AxlisVersion` as part of this release.
+3. **Bump the version in `Directory.Build.props`.** Update `AxlisCustomizationsVersion` — the single source of truth for every package in this family's `PackageVersion`. Do not touch `AxlisORMVersion`/`AxlisVersion` as part of this release.
 4. **Update `CHANGELOG.md`** with a new dated section for the Customizations family (or a dedicated changelog file, if the two families' histories start to read confusingly interleaved).
 5. **Full local verification.**
    ```bash
@@ -82,12 +82,12 @@ This family is versioned and released **independently** from `Axlis.ORM` — do 
    dotnet build Axlis.Customizations.sln --configuration Release
    dotnet test Axlis.Customizations.sln --configuration Release
    ```
-   This mirrors `release-customizations.yml`'s `build-and-test` job. Note `dotnet test` only exercises `Axlis.Customizations.Abstractions.Tests` — `Axlis.Customizations.Controls.Sitecore102` has no automated tests by design (no Sitecore FakeDb; see its README). Before tagging, also complete that package's **manual verification checklist** against a real Sitecore 10.2.x instance — this is a real release gate, not optional.
+   This mirrors `release-customizations.yml`'s `build-and-test` job. Note `dotnet test` only exercises `Axlis.Customizations.Abstractions.Tests` — `Axlis.Customizations.Controls.Sitecore102` and `Axlis.Customizations.Handlers.Sitecore102` have no automated tests by design (no Sitecore FakeDb; see their READMEs). Before tagging, also complete each of those packages' **manual verification checklist** against a real Sitecore 10.2.x instance — this is a real release gate, not optional.
 6. **De-branding sweep across the full diff since the last `customizations-v*` tag.** Confirm no `OneAHM`, `SharedLoggerCategory`, or other client-specific strings remain (root `CLAUDE.md` §2) — this family was ported from a prior client engagement, so this check matters here even more than for `Axlis.ORM`.
-7. **Documentation pass.** Confirm both package `README.md`s (Abstractions, Controls.Sitecore102) and the root `README.md`'s Axlis.Customizations section reflect the current API and manual setup steps.
+7. **Documentation pass.** Confirm all three package `README.md`s (Abstractions, Controls.Sitecore102, Handlers.Sitecore102) and the root `README.md`'s Axlis.Customizations section reflect the current API and manual setup steps.
 8. **PR `release/customizations-vX.Y.Z` → `main`.** Body includes release notes. Requires review + passing status checks.
 9. **Merge triggers automation.** On merge to `main`: tag `customizations-vX.Y.Z` → `release-customizations.yml` runs `build-and-test` → `pack` → `publish` (NuGet.org + GitHub Packages) → release branch auto-deleted.
-10. **Verify published packages.** Confirm both packages appear at the new version on NuGet.org and GitHub Packages before announcing.
+10. **Verify published packages.** Confirm all three packages appear at the new version on NuGet.org and GitHub Packages before announcing.
 
 ---
 

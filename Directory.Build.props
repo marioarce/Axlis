@@ -3,7 +3,7 @@
     <!-- Centralized version management for Axlis ecosystem packages -->
     <AxlisVersion>0.3.0</AxlisVersion>
     <AxlisORMVersion>0.3.0</AxlisORMVersion>
-    <AxlisCustomizationsVersion>0.1.0</AxlisCustomizationsVersion>
+    <AxlisCustomizationsVersion>1.0.0</AxlisCustomizationsVersion>
     <AxlisSitecoreContextVersion>1.0.0</AxlisSitecoreContextVersion>
 
     <!-- Common package metadata -->

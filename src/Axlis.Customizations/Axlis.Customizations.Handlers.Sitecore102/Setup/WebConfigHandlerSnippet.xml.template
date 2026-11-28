@@ -1,0 +1,22 @@
+<!--
+  This is a Web.config handler-registration snippet — NOT a Sitecore App_Config include. Sitecore's
+  App_Config/Include/*.config layering only feeds Sitecore's own <sitecore> config tree; it has no effect on which
+  System.Web.IHttpHandler type IIS/ASP.NET runs for a request. That registration lives in the real Web.config IIS
+  reads. The ".template" extension keeps this file from being picked up by anything automatically: you are meant to
+  copy its content, not deploy this file as-is.
+
+  Manual setup: do NOT add a second handler. Find the entry in your Web.config that registers
+  Sitecore.Resources.Media.MediaRequestHandler (match it by its `type`; look in <system.webServer><handlers> and,
+  if your Web.config also has one, <system.web><httpHandlers>) and change ONLY its `type` attribute to the value
+  below. Keep that entry's existing `verb`, `path`, `name`, `preCondition` and any other attributes exactly as they
+  are — they are your installation's own, and this package does not restate them.
+
+  Before:  type="Sitecore.Resources.Media.MediaRequestHandler, Sitecore.Kernel"
+  After:   type="Axlis.Customizations.Handlers.MissingMediaRequestHandler, Axlis.Customizations.Handlers.Sitecore102"
+
+  The assembly Axlis.Customizations.Handlers.Sitecore102.dll must be in your site's bin folder (installing the
+  package from a project that is deployed to the site does this).
+
+  To roll back, restore the original `type`.
+-->
+<!-- type="Axlis.Customizations.Handlers.MissingMediaRequestHandler, Axlis.Customizations.Handlers.Sitecore102" -->

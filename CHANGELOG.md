@@ -20,6 +20,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Widened the `Axlis.Customizations.Abstractions` package description to mention request handler customizations.
 - Updated root `README.md`, `CLAUDE.md` (§1, the §3 architecture diagram, and the inward-dependency rule), and `WORKFLOWS.md` SOP 4 for the three-package family.
 
+### Fixed
+
+- Granted `packages: write` to `release.yml`, `release-customizations.yml`, and `release-sitecore-context.yml`. Each listed only `contents: write` under `permissions`, which sets every other scope to none, so the final "Publish to GitHub Packages" step was rejected with `403 Forbidden` after the NuGet.org publish had already succeeded (observed on the `Axlis.Sitecore.Context` 1.0.0 release run; the other two workflows have the identical `permissions` block and push step). Packages reached NuGet.org but not GitHub Packages, and the run ended red.
+
 ---
 
 ## [0.5.0] — 2026-09-14

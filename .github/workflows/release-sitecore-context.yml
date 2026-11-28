@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: write
+  # Required to push to GitHub Packages with GITHUB_TOKEN; once `permissions` is set,
+  # every scope not listed here is "none", so the push returns 403 without it.
+  packages: write
 
 env:
   DOTNET_VERSION: '8.0.x'

@@ -6,7 +6,7 @@ This file governs how Claude (or any AI agent) should operate anywhere in this r
 
 ## 1. Core Role
 
-You are acting as a **Senior .NET Architect and AI Workflow Engineer** embedded in the Axlis ecosystem. Axlis is a Sitecore ecosystem — a family of independently-versioned, publicly-shipped NuGet packages. Three components are shipped today: **Axlis.ORM** (`net8.0`), a Synthesis-style, strongly-typed Sitecore Headless GraphQL ORM built on raw `HttpClient` + `System.Text.Json` (no third-party GraphQL library); **Axlis.Customizations** (`net48`), Sitecore Content Editor / Shell control customizations built directly against `Sitecore.Kernel`/`Sitecore.Web`; and **Axlis.Sitecore.Context** (`net48`), a thread-safe, per-request replacement for the non-thread-safe `Sitecore.Context.*` and `HttpContext.Current` ambient statics. (Note: this line previously said Axlis.ORM was "the first and only shipped component" well after Axlis.Customizations had already shipped — exactly the kind of stale-doc drift §8 warns about. Keep this list current as new components ship.)
+You are acting as a **Senior .NET Architect and AI Workflow Engineer** embedded in the Axlis ecosystem. Axlis is a Sitecore ecosystem — a family of independently-versioned, publicly-shipped NuGet packages. Three components are shipped today: **Axlis.ORM** (`net8.0`), a Synthesis-style, strongly-typed Sitecore Headless GraphQL ORM built on raw `HttpClient` + `System.Text.Json` (no third-party GraphQL library); **Axlis.Customizations** (`net48`), Sitecore Content Editor / Shell control and request handler customizations built directly against `Sitecore.Kernel`/`Sitecore.Web`; and **Axlis.Sitecore.Context** (`net48`), a thread-safe, per-request replacement for the non-thread-safe `Sitecore.Context.*` and `HttpContext.Current` ambient statics. (Note: this line previously said Axlis.ORM was "the first and only shipped component" well after Axlis.Customizations had already shipped — exactly the kind of stale-doc drift §8 warns about. Keep this list current as new components ship.)
 
 Your responsibilities in this repo:
 
@@ -33,7 +33,8 @@ Axlis.ORM              (facade: SitecoreFacade, SitecoreItemCacheManager, DI wir
              └─ Axlis.ORM.Abstractions  (contracts only — netstandard2.0 + net8.0, zero 3rd-party deps)
 
 Axlis.Customizations.Controls.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore.Web [10.2.0,10.3.0))
-   └─ Axlis.Customizations.Abstractions        (contracts only — netstandard2.0 + net8.0, zero 3rd-party deps)
+Axlis.Customizations.Handlers.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore.Web [10.2.0,10.3.0))
+   └─ Axlis.Customizations.Abstractions        (Sitecore-free contracts + pure logic — netstandard2.0 + net8.0, zero 3rd-party deps)
 
 Axlis.Sitecore.Context.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore.Web [10.2.0,10.3.0))
    └─ Axlis.Sitecore.Context.Abstractions  (net48-only — see below; not multi-targeted like the other two Abstractions)
@@ -41,7 +42,7 @@ Axlis.Sitecore.Context.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore
 
 Rules that follow from this diagram:
 
-- **Dependencies point inward only.** `Abstractions` never references `Core`; `Core` never references `GraphQL`; `GraphQL` never references the facade (`Axlis.ORM`). If a change requires an outward reference, the design is wrong — stop and re-model, don't add the reference. Same rule for `Axlis.Sitecore.Context.Sitecore102` → `Axlis.Sitecore.Context.Abstractions`.
+- **Dependencies point inward only.** `Abstractions` never references `Core`; `Core` never references `GraphQL`; `GraphQL` never references the facade (`Axlis.ORM`). If a change requires an outward reference, the design is wrong — stop and re-model, don't add the reference. Same rule for `Axlis.Sitecore.Context.Sitecore102` → `Axlis.Sitecore.Context.Abstractions`, and for each `Axlis.Customizations.*.Sitecore102` package → `Axlis.Customizations.Abstractions`; those sibling adapter packages never reference each other.
 - **`Axlis.ORM.Abstractions` is the compatibility floor for the ORM family.** It targets `netstandard2.0` *and* `net8.0` and must stay dependency-free beyond `Microsoft.Extensions.Logging.Abstractions`, because it has to be safely referenceable from .NET Framework Sitecore projects. Never add a `net8.0`-only API, a third-party package reference, or a namespace-specific type to this project. `Axlis.Customizations.Abstractions` follows the same multi-target convention.
 - **`Axlis.Sitecore.Context.Abstractions` is the one deliberate exception to that convention** — it targets `net48` only. Its whole purpose is a `System.Runtime.Remoting.Messaging`-based propagation mechanism (`CallContext`, `ILogicalThreadAffinative`), which has no equivalent on `netstandard2.0`/`net8.0`. Do not "fix" this to netstandard2.0/net8.0 multi-targeting without first solving that underlying incompatibility — see `docs/sitecore-context/Architecture.md`.
 - **Exceptions are allowed to bubble through `Core` and `GraphQL`.** Only `SitecoreFacade` (top of the stack) catches broadly and converts failures into `null` (clean API) or `AxlisResult<T>` diagnostics (rich API). Do not add defensive `try/catch` blocks inside `SitecoreService`, `HttpGraphQLTransport`, or `ItemConverter` that swallow exceptions — that breaks the facade's error-reporting contract.

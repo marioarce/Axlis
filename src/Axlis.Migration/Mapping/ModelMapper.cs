@@ -65,7 +65,9 @@ public static class ModelMapper
             TemplateId = entry.TemplateId,
             Template = entry.Template,
             State = entry.State,
-            Reason = $"{entry.Reason} Other models have it as a base, so convert it by hand.",
+            Reason = entry.State == MappingState.Matched
+                ? $"{entry.Reason} Other models have it as a base, so they are converted in the same batch."
+                : $"{entry.Reason} Other models have it as a base, so convert it by hand.",
             Candidates = entry.Candidates,
         };
 

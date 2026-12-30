@@ -9,35 +9,44 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
+- The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
+
+### Fixed
+
+- Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
+- `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
+- An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync`, alone or in a batch, is no longer cached, because it may hold the old content.
+- A full fetch or a lazy load after `GetItemFlat*` returns the parent and children. Flat and full items shared a cache entry, so the item stayed without them until it expired. Flat requests can still use a full entry.
+- `SitecoreItemCacheManager.InvalidateAsync` removes the flat and full entries of an item, by ID and by path. It removed only the exact key it was given.
+- Cached items are found by any GUID format of their ID, and by their path in any letter case, with or without a trailing slash.
+- An item that appears more than once in a response is now converted every time. The second of two fields with the same target was `null`, and so was the parent of every child after the first.
+- The parent of a child is now the item that holds it, with its reference fields filled. The first child had a parent copy without the targets of its reference fields. Parent and children point to each other, so serializing an `Item` directly now meets a cycle.
+- A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.
+- `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
+- Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
+
+---
+
+## [1.0.0] — 2026-11-28
+
 ### Added
 
-- `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - Added `Axlis.Customizations.Handlers.Sitecore102` (`net48`) to the `Axlis.Customizations` family — `MissingMediaRequestHandler`, a replacement for the stock Sitecore media request handler that answers a media request it cannot serve (the media is not found, has no content, or is not accessible to the requesting user) with an in-place plain-text `404` and no redirect, so a missing-media request no longer relies on `Response.Redirect`/`Response.End` and cannot surface a `ThreadAbortException`. A request that resolves to media with content is delegated to the stock handler unchanged. Built against Sitecore 10.2.x (`Sitecore.Kernel`/`Sitecore.Web` `[10.2.0,10.3.0)`). Registered manually in the site's `Web.config` (a commented snippet ships as `content/Setup/WebConfigHandlerSnippet.xml.template`); nothing is registered by installing the package. **Behavior change to read before installing:** media the requesting user may not read returns `404`, not a login redirect.
 - Added `MediaAvailability`, `MediaAvailabilityClassifier`, and `MissingMediaResponseDefaults` to `Axlis.Customizations.Abstractions` — the Sitecore-free decision logic and response contract behind the handler, covered by unit tests in `Axlis.Customizations.Abstractions.Tests`. `Unclassified` is deliberately the zero value of `MediaAvailability`, so a default value can never be mistaken for servable media.
 
 ### Changed
 
-- Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
-- `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
-- `AxlisGraphQLOptions.BatchSize` is limited to 50.
-- Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
-- The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
+- Bumped `AxlisCustomizationsVersion` to `1.0.0` — the family's first major release. That one property versions all three packages (`Axlis.Customizations.Abstractions`, `Axlis.Customizations.Controls.Sitecore102`, `Axlis.Customizations.Handlers.Sitecore102`). The published `0.1.0` packages are not deprecated or removed.
+- `Axlis.Customizations.Controls.Sitecore102` has no code changes since `0.1.0`; it is re-published at `1.0.0` only because the family shares a single version property.
 - Added `Axlis.Customizations.Handlers.Sitecore102` to `Axlis.Customizations.sln`; released with the rest of the `Axlis.Customizations` family via `customizations-v*` tags (no workflow changes needed — the build, test, and pack steps already operate on the whole solution).
 - Widened the `Axlis.Customizations.Abstractions` package description to mention request handler customizations.
 - Updated root `README.md`, `CLAUDE.md` (§1, the §3 architecture diagram, and the inward-dependency rule), and `WORKFLOWS.md` SOP 4 for the three-package family.
 
 ### Fixed
 
-- `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
-- Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
-- Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
-- `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
-- An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync` is no longer cached, because it may hold the old content.
-- A full fetch or a lazy load after `GetItemFlat*` returns the parent and children. Flat and full items shared a cache entry, so the item stayed without them until it expired. Flat requests can still use a full entry.
-- `SitecoreItemCacheManager.InvalidateAsync` removes the flat and full entries of an item, by ID and by path. It removed only the exact key it was given.
-- Cached items are found by any GUID format of their ID, and by their path in any letter case, with or without a trailing slash.
-- `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
-- Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
 - Granted `packages: write` to `release.yml`, `release-customizations.yml`, and `release-sitecore-context.yml`. Each listed only `contents: write` under `permissions`, which sets every other scope to none, so the final "Publish to GitHub Packages" step was rejected with `403 Forbidden` after the NuGet.org publish had already succeeded (observed on the `Axlis.Sitecore.Context` 1.0.0 release run; the other two workflows have the identical `permissions` block and push step). Packages reached NuGet.org but not GitHub Packages, and the run ended red.
 
 ---

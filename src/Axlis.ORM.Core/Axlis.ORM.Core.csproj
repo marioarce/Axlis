@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
 
     <!-- NuGet Package Metadata -->
     <PackageId>Axlis.ORM.Core</PackageId>
@@ -14,6 +14,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Axlis.ORM.Abstractions\Axlis.ORM.Abstractions.csproj" />
+  </ItemGroup>
+
+  <!-- Reads GraphQL responses with System.Text.Json, which is part of .NET 8 but not of .NET Framework. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <Compile Remove="GraphQL/**" />
+    <Compile Remove="ItemConverter.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -156,6 +156,17 @@ public sealed class SitecoreItemCacheManager
     /// </summary>
     internal object GetState() => _runningFetches;
 
+    /// <summary>Gets the base templates of a template from the cache, or <c>null</c>.</summary>
+    /// <param name="key">The key from <see cref="ItemCacheKey.ForBaseTemplates"/>.</param>
+    internal Task<IReadOnlyCollection<string>?> FindBaseTemplatesAsync(string key)
+        => _cacheService.GetAsync<IReadOnlyCollection<string>>(key, CancellationToken.None);
+
+    /// <summary>Stores the base templates of a template. Clearing an item does not remove them.</summary>
+    /// <param name="key">The key from <see cref="ItemCacheKey.ForBaseTemplates"/>.</param>
+    /// <param name="ids">The IDs of the base templates.</param>
+    internal Task StoreBaseTemplatesAsync(string key, IReadOnlyCollection<string> ids)
+        => _cacheService.SetAsync(key, ids, _ttl, CancellationToken.None);
+
     /// <summary>
     /// Stores an item that was already fetched, unless its key is already in the cache or an item was
     /// invalidated since <paramref name="state"/> was taken.

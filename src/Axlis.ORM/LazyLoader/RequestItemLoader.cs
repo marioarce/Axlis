@@ -10,7 +10,7 @@ namespace Axlis.ORM.LazyLoader;
 /// Loads the missing parents and children of the items that one request fetched, from the same source and in
 /// the same language, site and database. The version is left out, because version numbers belong to one item.
 /// </summary>
-internal sealed class RequestItemLoader : IItemLazyLoader, IItemChildrenLoader
+internal sealed class RequestItemLoader : IItemLazyLoader, IItemChildrenLoader, IBaseTemplateLoader
 {
     private const string Tag = "axlis.lazy";
 
@@ -68,17 +68,39 @@ internal sealed class RequestItemLoader : IItemLazyLoader, IItemChildrenLoader
             catch (Exception ex)
             {
                 _fetcher.Logger?.LogError(ex, "{Tag}: Failed to load all children of [{Id}]", Tag, item.Id);
-                _fetcher.DiagnosticsSink?.OnEvent(new AxlisDiagnosticEvent
-                {
-                    Message = $"Failed to load all children of [{item.Path}]: {ex.Message}",
-                    Severity = DiagnosticSeverity.Error,
-                    CallerMember = nameof(TryLoadRemainingChildren),
-                    Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-                });
+                Report($"Failed to load all children of [{item.Path}]: {ex.Message}", nameof(TryLoadRemainingChildren));
                 return false;
             }
         }
     }
+
+    /// <inheritdoc/>
+    public bool TryLoadBaseTemplates(IReadOnlyCollection<Item> items)
+    {
+        try
+        {
+            _fetcher.LoadBaseTemplatesAsync(items, CreateRequest).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            var paths = string.Join(", ", items.Take(3).Select(item => item.Path));
+            _fetcher.Logger?.LogError(ex, "{Tag}: Failed to load the base templates of {Count} item(s), such as [{Paths}]", Tag, items.Count, paths);
+            Report(
+                $"Failed to load the base templates of {items.Count} item(s), such as [{paths}]: {ex.Message}",
+                nameof(TryLoadBaseTemplates));
+            return false;
+        }
+    }
+
+    private void Report(string message, string member)
+        => _fetcher.DiagnosticsSink?.OnEvent(new AxlisDiagnosticEvent
+        {
+            Message = message,
+            Severity = DiagnosticSeverity.Error,
+            CallerMember = member,
+            Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        });
 
     private async Task<List<IItem>> LoadRemainingChildrenAsync(Item item)
     {

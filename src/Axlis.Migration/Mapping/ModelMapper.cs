@@ -51,8 +51,8 @@ public static class ModelMapper
         };
     }
 
-    // An interface follows the class that implements it.
-    private static IEnumerable<ScannedModel> GetModelsToMap(ScanReport report)
+    /// <summary>The models that need an entry. An interface follows the class that implements it.</summary>
+    internal static IEnumerable<ScannedModel> GetModelsToMap(ScanReport report)
     {
         var implemented = report.Models.Where(model => !model.IsInterface).SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
         return report.Models.Where(model => !model.IsConverted && !(model.IsInterface && implemented.Contains(model.Name)));

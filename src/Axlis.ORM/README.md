@@ -79,7 +79,8 @@ var children  = item?.Axes.Children;
 var parent    = item?.Axes.Parent;
 var siblings  = item?.Axes.Siblings;
 
-var pages = item?.Axes.GetChildren<MyPage>(i => i.InnerItem?.Template?.Id == MyPage.TemplateId);
+// Only children of the template of DictionaryEntry, or of one that inherits from it
+var entries = item?.Axes.GetChildren<DictionaryEntry>();
 
 // Rich result with metadata and diagnostics
 var result = await facade.GetItemByPathWithResultAsync<DictionaryEntry>("/sitecore/content/dictionary/my-key");

@@ -34,7 +34,7 @@ dotnet add package Axlis.ORM.Core
 **ORM base classes**
 - `ExtendedItem` — base class for all strongly-typed template POCOs; exposes `Axes`, `GetCacheKeyValue()`, and `GetField<TField>()`. Missing parents and children are loaded by the item's own loader (`Item.Loader`).
 - `BaseItem` — lightweight base wrapping a raw `Item`; for non-Axes use cases.
-- `AxesAdapter` — Synthesis-style `Parent`, `Children`, `Siblings`, `GetChildren(predicate)`, `GetDescendants(predicate)`
+- `AxesAdapter` — Synthesis-style `Parent`, `Children`, `Siblings`, `GetChildren<T>`, `GetDescendants<T>`, `ClosestParent<T>`. The typed ones return only items of the template of `T`; `IsOfTemplate<T>()` checks one item
 
 **Conversion**
 - `ItemConverter` — maps `GraphQLItemData` JSON responses to `Item` graphs, including nested parents and children

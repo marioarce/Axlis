@@ -96,6 +96,15 @@ public static class ItemConverter
             children,
             childrenTotalCount);
 
+        if (itemData.Children?.PageInfo is { } pageInfo)
+        {
+            // The total can include children that the source does not return. The last page is the end.
+            item.SetChildrenData(
+                children?.AsReadOnly(),
+                pageInfo.HasNext ? childrenTotalCount : children?.Count,
+                pageInfo.EndCursor);
+        }
+
         if (!string.IsNullOrEmpty(itemData.Id))
         {
             processedIds.Add(itemData.Id);

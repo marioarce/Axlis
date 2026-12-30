@@ -95,7 +95,7 @@ internal static class ItemFragments
       id(format: $idFormat)
       name
       value
-      #jsonValue
+      jsonValue
       linkType
       text
       target
@@ -203,7 +203,7 @@ internal static class ItemFragments
       id(format: $idFormat)
       name
       value
-      #jsonValue
+      jsonValue
       linkType
       text
       target

@@ -17,7 +17,14 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The sample is input for the scan, not code of this project. -->
   <ItemGroup>
+    <Compile Remove="Scanning\Sample\**" />
+    <None Include="Scanning\Sample\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Axlis.Cli\Axlis.Cli.csproj" />
     <ProjectReference Include="..\..\src\Axlis.Migration\Axlis.Migration.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,216 @@
+using Axlis.Migration.Scanning;
+using static Axlis.Migration.Scanning.ModelLibrary;
+
+namespace Axlis.Migration.Tests.Scanning;
+
+/// <summary>
+/// Tests for <see cref="CodeScanner"/>. The folder <c>Sample</c> is a made-up project. It is copied to the output
+/// as text and never compiled. The expected numbers below were counted by hand.
+/// </summary>
+public sealed class CodeScannerTests : IDisposable
+{
+    private static readonly string Sample = Path.Combine(AppContext.BaseDirectory, "Scanning", "Sample");
+    private static readonly ScanReport Report = CodeScanner.ScanFolder(Sample);
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("axlis-scan-").FullName;
+
+    /// <inheritdoc/>
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>Models are found by library, and classes that are no models are left out.</summary>
+    [Fact]
+    public void Sample_HasTheModelsOfTheHandCount()
+    {
+        Assert.Equal(9, Report.Files);
+        Assert.Equal(
+            [
+                ("SampleSite.Models.Articles.Article", Synthesis, false),
+                ("SampleSite.Models.Articles.IArticleItem", Synthesis, true),
+                ("SampleSite.Models.Banner", Glass, false),
+                ("SampleSite.Models.CallToAction", Glass, false),
+                ("SampleSite.Models.ContentBase", Glass, false),
+                ("SampleSite.Models.Converted.Teaser", ModelLibrary.Axlis, false),
+                ("SampleSite.Models.Footer", Glass, false),
+                ("SampleSite.Models.Header", Glass, false),
+                ("SampleSite.Models.IHasTitle", Glass, true),
+                ("SampleSite.Models.IPromo", Glass, true),
+            ],
+            Report.Models.Select(model => (model.Name, model.Library, model.IsInterface)));
+    }
+
+    /// <summary>Types are counted for each library. A type that is not in the folder is marked.</summary>
+    [Fact]
+    public void Sample_HasThePropertyTypesOfTheHandCount()
+        => Assert.Equal(
+            [
+                new(Glass, "string", 5, true),
+                new(Glass, "ExternalValue", 1, false),
+                new(Glass, "Glass.Mapper.Sc.Fields.Image", 1, true),
+                new(Glass, "Glass.Mapper.Sc.Fields.Link", 1, true),
+                new(Glass, "System.DateTime?", 1, true),
+                new(Glass, "System.Guid", 1, true),
+                new(Glass, "int", 1, true),
+                new(Glass, "list of models", 1, true),
+                new(Glass, "model", 1, true),
+                new(Synthesis, "Synthesis.FieldTypes.Interfaces.ITextField", 2, true),
+                new(ModelLibrary.Axlis, "string", 2, true),
+            ],
+            Report.PropertyTypes);
+
+    /// <summary>Own logic is code that someone wrote, not generated code and not the reading of a field.</summary>
+    [Fact]
+    public void Sample_HasTheOwnLogicOfTheHandCount()
+        => Assert.Equal(
+            [
+                "SampleSite.Models.Articles.Article: ShortHeading",
+                "SampleSite.Models.Banner: HasLinks, GetHeading",
+                "SampleSite.Models.Converted.Teaser: HasTitle",
+            ],
+            Report.Models
+                .Where(model => model.OwnLogic.Count > 0)
+                .Select(model => $"{model.Name}: {string.Join(", ", model.OwnLogic)}"));
+
+    /// <summary>The place of a partial class is the part that someone wrote.</summary>
+    [Fact]
+    public void Sample_HasThePlacesOfTheModels()
+    {
+        CodeLocation Find(string name) => Report.Models.Single(model => model.Name.EndsWith(name, StringComparison.Ordinal)).Location;
+
+        Assert.Equal(new CodeLocation("Models/Attributed.cs", 10), Find(".Banner"));
+        Assert.Equal(new CodeLocation("Models/Article.Custom.cs", 3), Find(".Article"));
+    }
+
+    /// <summary>Calls are counted through properties, <c>?.</c>, extension methods and unknown arguments.</summary>
+    [Fact]
+    public void Sample_HasTheLibraryCallsOfTheHandCount()
+        => Assert.Equal(
+            [
+                new(Glass, "IMvcContext.GetDataSourceItem", 2),
+                new(Glass, "ISitecoreService.GetItem", 2),
+                new(Glass, "IGlassHtml.Editable", 1),
+                new(Glass, "ISitecoreService.GetItems", 1),
+                new(Synthesis, "ItemExtensions.As", 1),
+                new(Synthesis, "ItemExtensions.AsStronglyTypedCollectionOf", 1),
+            ],
+            Report.LibraryCalls);
+
+    /// <summary>What the code does not show is listed with its place.</summary>
+    [Fact]
+    public void Sample_ListsUnclearCode()
+        => Assert.Equal(
+            [
+                "Models/Conventions.cs:18 'PromoCopy' has the Glass Mapper model 'IPromo' as a base, but nothing shows that Glass Mapper uses 'PromoCopy' itself. It is not counted.",
+                "Site/Broken.cs:7 The file has a syntax error, so parts of it may be missing from the counts.",
+                "Site/ContentRepository.cs:26 'GetAll' passes 'TModel' to Glass Mapper, but no C# code in this folder shows which models it stands for.",
+                "Site/ContentRepository.cs:33 'SiteSettings' is used as a Glass Mapper model, but this folder does not have its class.",
+                "Site/Unclear.cs:4 'SitecoreType' may come from Glass Mapper, but this file does not show it. It is not counted.",
+                "Site/Unclear.cs:11 'GetDataSourceItem' may come from Glass Mapper, but this file does not show it. It is not counted.",
+            ],
+            Report.Unclear.Select(entry => $"{entry.Location.File}:{entry.Location.Line} {entry.Reason}"));
+
+    /// <summary>Global using directives, aliases and full names lead to the library too.</summary>
+    [Fact]
+    public void Names_AreResolvedLikeInTheCompiler()
+    {
+        Write("Usings.cs", "global using Glass.Mapper.Sc.Configuration.Attributes;");
+        Write("Alias.cs", "using Map = Glass.Mapper.Sc.Configuration.Attributes.SitecoreTypeAttribute; [Map] public class A { }");
+        Write("Global.cs", "[SitecoreType] public class B { }");
+        Write("Full.cs", "[Glass.Mapper.Sc.Configuration.Attributes.SitecoreType] public class C { }");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Equal(["A", "B", "C"], report.Models.Select(model => model.Name));
+        Assert.Empty(report.Unclear);
+    }
+
+    /// <summary>A class of the project with a name of the library is not the library class.</summary>
+    [Fact]
+    public void Names_OfTheProjectAreNotTakenForTheLibrary()
+    {
+        Write("Own.cs", """
+            public class SitecoreTypeAttribute : System.Attribute { }
+            [SitecoreType] public class A { }
+            public class Store { public T GetDataSourceItem<T>() => default; }
+            public class User { public void Run() => new Store().GetDataSourceItem<A>(); }
+            """);
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Empty(report.Models);
+        Assert.Empty(report.LibraryCalls);
+        Assert.Empty(report.Unclear);
+    }
+
+    /// <summary>A generic class passes its type parameter on, also through its interface and a base class.</summary>
+    [Fact]
+    public void Models_AreFoundThroughGenericClasses()
+    {
+        Write("Generic.cs", """
+            using Glass.Mapper.Sc;
+            public class A { }
+            public class B { }
+            public interface IStore<T> { T Load(); }
+            public abstract class StoreBase<T> where T : class
+            {
+                protected ISitecoreService Service;
+                public T Load() => Service.GetItem<T>("/");
+            }
+            public class Store<TModel> : StoreBase<TModel>, IStore<TModel> where TModel : class { }
+            public class Page { public Page(IStore<A> a) { new Store<B>().Load(); } }
+            """);
+
+        Assert.Equal(["A", "B"], CodeScanner.ScanFolder(_folder).Models.Select(model => model.Name));
+    }
+
+    /// <summary>A model of two libraries is not counted for one of them.</summary>
+    [Fact]
+    public void Model_OfTwoLibrariesIsMixed()
+    {
+        Write("Mixed.cs", """
+            [Glass.Mapper.Sc.Configuration.Attributes.SitecoreType]
+            public class A : Axlis.ORM.Core.ExtendedItem { }
+            """);
+
+        Assert.Equal(Mixed, Assert.Single(CodeScanner.ScanFolder(_folder).Models).Library);
+    }
+
+    /// <summary>Two projects can have a class with the same name.</summary>
+    [Fact]
+    public void Model_DeclaredTwiceIsUnclear()
+    {
+        const string code = "[Glass.Mapper.Sc.Configuration.Attributes.SitecoreType] public class A { }";
+        Write("One/A.cs", code);
+        Write("Two/A.cs", code);
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Single(report.Models);
+        Assert.Contains("declared more than once", Assert.Single(report.Unclear).Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>Build output and packages are skipped. A source folder with the name <c>packages</c> is not.</summary>
+    [Fact]
+    public void Folders_WithoutSourceCodeAreSkipped()
+    {
+        foreach (var folder in new[] { "bin", "obj", "node_modules", ".git", "lib/Bin", "packages", "old/packages/Some.1.0.0/content" })
+        {
+            Write($"{folder}/A.cs", "class A { }");
+        }
+
+        Write("old/packages/Some.1.0.0/Some.1.0.0.nupkg", string.Empty);
+
+        Assert.Equal(1, CodeScanner.ScanFolder(_folder).Files);
+    }
+
+    /// <summary>The scan needs an existing folder.</summary>
+    [Fact]
+    public void ScanFolder_RejectsAMissingFolder()
+        => Assert.Throws<DirectoryNotFoundException>(() => CodeScanner.ScanFolder(Path.Combine(_folder, "missing")));
+
+    private void Write(string file, string text)
+    {
+        var path = Path.Combine(_folder, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+}

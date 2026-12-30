@@ -40,7 +40,12 @@ public sealed class SourceChecks(string? otherSite)
         }
 
         Check("Item", () => Describe(expected), () => Describe(Get(path)));
-        Check("Item by ID", () => Describe(expected), () => Describe(Get(expected.ID.ToString())));
+        foreach (var format in new[] { "B", "D", "N" })
+        {
+            var id = expected.ID.Guid.ToString(format);
+            Check($"Item by ID {id}", () => Describe(expected), () => Describe(Get(id)));
+        }
+
         Check("Address", () => GetUrl(expected), () => Get(path)?.Url);
         Check("Parent", () => Describe(expected.Parent), () => Describe(Get(path)?.Parent));
         Check(

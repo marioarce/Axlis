@@ -1,0 +1,107 @@
+using System.Globalization;
+using System.Text;
+
+namespace Axlis.ORM.Caching;
+
+/// <summary>
+/// Identifies a cached item. This is the only place where item cache keys are built, so everything
+/// that makes two results different (language, site, shape, ...) must be a part of this type.
+/// </summary>
+internal readonly record struct ItemCacheKey
+{
+    /// <summary>The source name for items that come from the GraphQL API.</summary>
+    public const string GraphQLSource = "graphql";
+
+    /// <summary>The language that all queries currently ask for.</summary>
+    public const string DefaultLanguage = "en";
+
+    private const string Prefix = "axlis:item";
+    private const string IdKind = "id";
+    private const string PathKind = "path";
+
+    private readonly string _identityKind;
+    private readonly string _identity;
+
+    private ItemCacheKey(string identityKind, string identity, ItemShape shape)
+    {
+        _identityKind = identityKind;
+        _identity = identity;
+        Shape = shape;
+    }
+
+    /// <summary>Gets where the item comes from.</summary>
+    public string Source { get; init; } = GraphQLSource;
+
+    /// <summary>Gets the database name. Empty for sources that serve a single database.</summary>
+    public string Database { get; init; } = string.Empty;
+
+    /// <summary>Gets the site name. Empty when the item is not fetched for a specific site.</summary>
+    public string Site { get; init; } = string.Empty;
+
+    /// <summary>Gets the item language.</summary>
+    public string Language { get; init; } = DefaultLanguage;
+
+    /// <summary>Gets the item version, or <c>null</c> for the latest one.</summary>
+    public int? Version { get; init; }
+
+    /// <summary>Gets how much of the item is stored.</summary>
+    public ItemShape Shape { get; init; }
+
+    /// <summary>Creates a key for an item ID (any GUID format) or a Sitecore path.</summary>
+    /// <param name="idOrPath">The item ID or path.</param>
+    /// <param name="shape">How much of the item is stored.</param>
+    public static ItemCacheKey Create(string idOrPath, ItemShape shape)
+    {
+        ArgumentNullException.ThrowIfNull(idOrPath);
+
+        var (kind, identity) = Normalize(idOrPath);
+        return new ItemCacheKey(kind, identity, shape);
+    }
+
+    /// <summary>Returns the key of another ID or path of the same item. All other parts are kept.</summary>
+    /// <param name="idOrPath">The other ID or path.</param>
+    public ItemCacheKey ForAlias(string idOrPath)
+    {
+        var alias = Create(idOrPath, Shape);
+        return alias with
+        {
+            Source = Source,
+            Database = Database,
+            Site = Site,
+            Language = Language,
+            Version = Version
+        };
+    }
+
+    /// <summary>
+    /// Returns the text key for the cache provider. Every part is preceded by its length, so the content
+    /// of one part can never be read as another part.
+    /// </summary>
+    public override string ToString()
+    {
+        var builder = new StringBuilder(Prefix);
+        Append(builder, Source.ToLowerInvariant());
+        Append(builder, Database.ToLowerInvariant());
+        Append(builder, Site.ToLowerInvariant());
+        Append(builder, Language.ToLowerInvariant());
+        Append(builder, Version?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
+        Append(builder, Shape == ItemShape.Full ? "full" : "flat");
+        Append(builder, _identityKind);
+        Append(builder, _identity);
+        return builder.ToString();
+    }
+
+    private static void Append(StringBuilder builder, string part)
+        => builder.Append('|').Append(part.Length).Append(':').Append(part);
+
+    private static (string Kind, string Identity) Normalize(string idOrPath)
+    {
+        if (Guid.TryParse(idOrPath, out var id))
+        {
+            return (IdKind, id.ToString("N"));
+        }
+
+        var path = idOrPath.Trim().TrimEnd('/');
+        return (PathKind, path.ToLowerInvariant());
+    }
+}

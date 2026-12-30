@@ -144,7 +144,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                path,
+                ItemCacheKey.Create(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, ct),
                 ct).ConfigureAwait(false);
 
@@ -257,7 +257,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                path,
+                ItemCacheKey.Create(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, ct),
                 ct).ConfigureAwait(false);
 

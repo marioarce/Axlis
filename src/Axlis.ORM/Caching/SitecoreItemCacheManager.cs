@@ -101,15 +101,25 @@ public sealed class SitecoreItemCacheManager
         return await fetch.WaitAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Stores an item that was already fetched, unless its key is already in the cache.</summary>
+    /// <summary>
+    /// Returns a marker for the current state of the cache. Take it before fetching items that are
+    /// stored with <see cref="AddAsync"/>.
+    /// </summary>
+    internal object GetState() => _runningFetches;
+
+    /// <summary>
+    /// Stores an item that was already fetched, unless its key is already in the cache or an item was
+    /// invalidated since <paramref name="state"/> was taken.
+    /// </summary>
     /// <param name="key">The key the item was requested with.</param>
     /// <param name="item">The item to store.</param>
+    /// <param name="state">The result of <see cref="GetState"/> from before the fetch.</param>
     /// <param name="ct">Cancellation token.</param>
-    internal async Task AddAsync(ItemCacheKey key, IItem item, CancellationToken ct = default)
+    internal async Task AddAsync(ItemCacheKey key, IItem item, object state, CancellationToken ct = default)
     {
         if (await FindAsync(key, ct).ConfigureAwait(false) == null)
         {
-            await StoreAsync(key, item, ct).ConfigureAwait(false);
+            await StoreAsync(key, item, state, ct).ConfigureAwait(false);
         }
     }
 
@@ -191,24 +201,43 @@ public sealed class SitecoreItemCacheManager
         {
             _logger?.LogDebug("{Tag}: Item [{Key}] not found — skipping cache write", Tag, key);
         }
-        else if (fetches != _runningFetches)
-        {
-            _logger?.LogDebug("{Tag}: Cache invalidated while fetching [{Key}] — skipping cache write", Tag, key);
-        }
         else
         {
-            await StoreAsync(key, item, CancellationToken.None).ConfigureAwait(false);
+            await StoreAsync(key, item, fetches, CancellationToken.None).ConfigureAwait(false);
         }
 
         return item;
     }
 
-    private async Task StoreAsync(ItemCacheKey key, IItem item, CancellationToken ct)
+    private async Task StoreAsync(ItemCacheKey key, IItem item, object state, CancellationToken ct)
     {
-        // Store under the requested key, and under the item's own ID and path.
-        foreach (var alias in GetAliases(key, item))
+        if (state != _runningFetches)
         {
-            await _cacheService.SetAsync<IItem>(alias.ToString(), item, _ttl, ct).ConfigureAwait(false);
+            _logger?.LogDebug("{Tag}: Cache invalidated while fetching [{Key}] — skipping cache write", Tag, key);
+            return;
+        }
+
+        // Store under the requested key, and under the item's own ID and path.
+        var aliases = GetAliases(key, item);
+        try
+        {
+            foreach (var alias in aliases)
+            {
+                await _cacheService.SetAsync<IItem>(alias.ToString(), item, _ttl, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            // An invalidation during the writes may have missed them. This can also remove a newer
+            // item, which only costs another fetch.
+            if (state != _runningFetches)
+            {
+                _logger?.LogDebug("{Tag}: Cache invalidated while storing [{Key}] — removing it", Tag, key);
+                foreach (var alias in aliases)
+                {
+                    await _cacheService.RemoveAsync(alias.ToString(), CancellationToken.None).ConfigureAwait(false);
+                }
+            }
         }
     }
 

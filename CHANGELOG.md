@@ -11,6 +11,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An item that appears more than once in a response is now converted every time. The second of two fields with the same target was `null`, and so was the parent of every child after the first.
+- The parent of a child is now the item that holds it, with its reference fields filled. The first child had a parent copy without the targets of its reference fields. Parent and children point to each other, so serializing an `Item` directly now meets a cycle.
 - A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.
 - `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.

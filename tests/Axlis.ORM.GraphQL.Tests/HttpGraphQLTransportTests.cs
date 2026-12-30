@@ -42,6 +42,31 @@ public sealed class HttpGraphQLTransportTests
             => Task.FromResult(_response);
     }
 
+    /// <summary>Sends the headers at once and never ends the body.</summary>
+    private sealed class HangingBodyHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new HangingContent() });
+    }
+
+    private sealed class HangingContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override Task SerializeToStreamAsync(
+            Stream stream, TransportContext? context, CancellationToken cancellationToken)
+            => Task.Delay(Timeout.Infinite, cancellationToken);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
     private static HttpGraphQLTransport BuildTransport(
         string responseJson,
         HttpStatusCode status = HttpStatusCode.OK)
@@ -85,6 +110,23 @@ public sealed class HttpGraphQLTransportTests
     }
 
     // ── Error paths ───────────────────────────────────────────────────────────
+
+    /// <summary>The timeout covers the whole response, not only the time until its headers arrive.</summary>
+    [Fact(Timeout = 10_000)]
+    public async Task ExecuteAsync_BodyNeverArrives_TimesOut()
+    {
+        using var httpClient = new HttpClient(new HangingBodyHandler())
+        {
+            BaseAddress = new Uri("https://test.local/"),
+            Timeout = TimeSpan.FromMilliseconds(200)
+        };
+        var transport = new HttpGraphQLTransport(httpClient);
+
+        var ex = await Assert.ThrowsAsync<GraphQLClientException>(
+            () => transport.ExecuteAsync<ItemWrapper>(SimpleRequest()));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(ex.InnerException);
+    }
 
     [Fact]
     public async Task ExecuteAsync_HttpError_ThrowsGraphQLClientException()

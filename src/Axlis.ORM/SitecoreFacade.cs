@@ -110,6 +110,8 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
         try
         {
+            // Taken before the fetch, so that items invalidated during it are not stored.
+            var cacheState = _cacheManager.GetState();
             var batchResult = await _sitecoreService
                 .GetItemsByPathsAsync(pathList, ct)
                 .ConfigureAwait(false);
@@ -121,7 +123,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
                 if (item != null)
                 {
-                    await _cacheManager.AddAsync(ItemCacheKey.Create(path, ItemShape.Full), item, ct)
+                    await _cacheManager.AddAsync(ItemCacheKey.Create(path, ItemShape.Full), item, cacheState, ct)
                         .ConfigureAwait(false);
                 }
 

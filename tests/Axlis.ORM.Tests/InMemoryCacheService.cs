@@ -14,10 +14,17 @@ internal sealed class InMemoryCacheService : ICacheService
     public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
         => Task.FromResult(_entries.TryGetValue(key, out var value) ? (T?)value : default);
 
-    public Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken cancellationToken = default)
+    /// <summary>Runs before every write, so that a test can hold it.</summary>
+    public Func<Task>? BeforeSet { get; set; }
+
+    public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken cancellationToken = default)
     {
+        if (BeforeSet != null)
+        {
+            await BeforeSet();
+        }
+
         _entries[key] = value;
-        return Task.CompletedTask;
     }
 
     public Task RemoveAsync(string key, CancellationToken cancellationToken = default)

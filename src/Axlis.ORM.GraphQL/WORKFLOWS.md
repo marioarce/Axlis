@@ -6,7 +6,7 @@ Project-scoped SOPs. See the repo-root [`WORKFLOWS.md`](../../WORKFLOWS.md) for 
 
 Use when `ISitecoreFacade`/`ISitecoreService` needs a new data-access capability (e.g. a new "get items by template" operation).
 
-1. Add the contract method to `ISitecoreService` in `Axlis.ORM.Abstractions` first (see that project's SOP A1/A2 — this is a breaking-change-review candidate since `ISitecoreService` is a public interface).
+1. Add the contract method to `IItemSource` (or a new part to `ItemRequest`) in `Axlis.ORM.Abstractions` first (see that project's SOP A1/A2 — this is a breaking-change-review candidate since `IItemSource` is a public interface).
 2. Add the raw GraphQL query text under `Queries/` as a `static class` with a `const string Query`, following `GetItemByPathQuery`/`GetItemFlatQuery`. Use variables for all arguments, and add the call to `QueryVariablesTests`.
 3. Add request/response POCOs under `Models/` if the shape isn't already covered by `GraphQLItemData`/existing response types.
 4. Implement the method on `SitecoreService`, following the existing pattern exactly: create transport via `_transportFactory.Create()`, build a `GraphQLTransportRequest`, `await transport.ExecuteAsync<TResponse>(...)`, convert via `ItemConverter.ToItem(...)`, log via `LogItemResult`. Do not add a `try/catch` here (see this project's `CLAUDE.md`).

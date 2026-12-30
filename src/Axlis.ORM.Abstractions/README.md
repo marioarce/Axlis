@@ -13,7 +13,9 @@ Targets `netstandard2.0` + `net8.0`. Zero third-party dependencies — safe to r
 - `IBaseField` + typed field contracts (`ITextField`, `IImageField`, `IMultilistField`, …)
 - `IGraphQLTransport` / `IGraphQLTransportFactory` — pluggable transport seam
 - `ISiteContext` / `ISiteResolver` — opt-in multi-site abstraction
-- `ISitecoreService` / `ISitecoreFacade` — data-access contracts
+- `ISitecoreFacade` — data-access contract for applications
+- `IItemSource` / `ItemRequest` — contract for reading items from one kind of Sitecore API
+- `ISitecoreService` — the older contract for the same. Custom implementations keep working
 - `AxlisResult<T>`, `SitecoreMetadata`, `AxlisDiagnostics` — result envelope
 - `IAxlisDiagnosticsSink` — pluggable diagnostics sink
 - `[SitecoreTemplate]`, `[SitecoreField]` — codegen-hook attributes

@@ -33,9 +33,10 @@ public sealed class SerializedItemsSource : ICatalogSource
             .Select(item => item.Path)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var fields = items.Values
-            .Where(item => item.TemplateId == TemplateItemIds.Field && IsInTemplate(item, templatePaths))
-            .Select(item => (Section: FindSection(item, items), Item: item))
-            .ToLookup(pair => pair.Section.ParentId, pair => CreateField(pair.Item, pair.Section));
+            .Where(item => item.TemplateId == TemplateItemIds.Field)
+            .Select(item => (Section: FindSection(item, items, templatePaths), Item: item))
+            .Where(pair => pair.Section is not null)
+            .ToLookup(pair => pair.Section!.ParentId, pair => CreateField(pair.Item, pair.Section!));
 
         return new TemplateCatalog(items.Values
             .Where(item => item.TemplateId == TemplateItemIds.Template)
@@ -75,8 +76,28 @@ public sealed class SerializedItemsSource : ICatalogSource
         return items;
     }
 
-    // A project can serialize one field of a template that it does not own, for example to change a setting of a
-    // Sitecore field. That template is not in the catalog, so the field is left out too.
+    /// <summary>
+    /// Finds the section of a field by the parent IDs. Gives <c>null</c> when the field belongs to a template that
+    /// the folder does not have. A project can serialize one field of such a template, for example to change a
+    /// setting of a Sitecore field.
+    /// </summary>
+    private static SerializedItem? FindSection(SerializedItem field, Dictionary<Guid, SerializedItem> items, HashSet<string> templatePaths)
+    {
+        var section = FindParent(field, items, TemplateItemIds.Section);
+        if (section is not null && FindParent(section, items, TemplateItemIds.Template) is not null)
+        {
+            return section;
+        }
+
+        // The path tells whether the template is here and only the item between them is missing.
+        return IsInTemplate(field, templatePaths)
+            ? throw Error(field, "the folder has its template, but its parent items do not lead there. Its section may be missing.")
+            : null;
+    }
+
+    private static SerializedItem? FindParent(SerializedItem item, Dictionary<Guid, SerializedItem> items, Guid templateId)
+        => items.TryGetValue(item.ParentId, out var parent) && parent.TemplateId == templateId ? parent : null;
+
     private static bool IsInTemplate(SerializedItem field, HashSet<string> templatePaths)
     {
         for (var end = field.Path.LastIndexOf('/'); end > 0; end = field.Path.LastIndexOf('/', end - 1))
@@ -90,18 +111,6 @@ public sealed class SerializedItemsSource : ICatalogSource
         return false;
     }
 
-    private static SerializedItem FindSection(SerializedItem field, Dictionary<Guid, SerializedItem> items)
-    {
-        var section = FindParent(field, items, TemplateItemIds.Section, "template section");
-        FindParent(section, items, TemplateItemIds.Template, "template");
-        return section;
-    }
-
-    private static SerializedItem FindParent(SerializedItem item, Dictionary<Guid, SerializedItem> items, Guid templateId, string kind)
-        => items.TryGetValue(item.ParentId, out var parent) && parent.TemplateId == templateId
-            ? parent
-            : throw Error(item, $"its parent {item.ParentId} is not a {kind} in the folder.");
-
     private static CatalogField CreateField(SerializedItem item, SerializedItem section)
     {
         var type = item.GetValue(TemplateItemIds.Type);
@@ -109,7 +118,7 @@ public sealed class SerializedItemsSource : ICatalogSource
         {
             Id = item.Id,
             Name = item.Name,
-            Type = string.IsNullOrWhiteSpace(type) ? throw Error(item, "the field has no type.") : type,
+            Type = string.IsNullOrWhiteSpace(type) ? string.Empty : type,
             Section = section.Name,
             Shared = item.GetValue(TemplateItemIds.Shared) == "1",
             Unversioned = item.GetValue(TemplateItemIds.Unversioned) == "1",

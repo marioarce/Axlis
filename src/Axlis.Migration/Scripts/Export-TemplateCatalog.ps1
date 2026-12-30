@@ -73,7 +73,7 @@ foreach ($field in $fields) {
     if (-not $template) { throw "'$path': its section is not in a template in '$Root'." }
 
     $type = Get-OwnValue $field $typeField
-    if (-not $type.Trim()) { throw "'$path': the field has no type." }
+    if (-not $type.Trim()) { $type = "" }
 
     $template.Fields.Add([ordered]@{
         id = $field.ID.Guid.ToString("D")

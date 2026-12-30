@@ -50,6 +50,7 @@ catalog.Save("templates.json");
 - The same templates always give the same bytes, so the file can be compared and kept in source control. Templates are sorted by path and ID, and fields by section, name and ID. Base templates keep the order they have in Sitecore.
 - IDs are lower case, with hyphens and no braces. The file is UTF-8 without a byte order mark, with `\n` line endings.
 - `fields` holds only the fields that the template defines itself.
+- An empty `type` means that Sitecore stores no type for the field. Commands that need the type list such a field as unclear and do not guess.
 - Loading fails with a `CatalogFormatException` for an unknown `schemaVersion`, an ID that appears twice, a missing property or an unknown property.
 
 A source of templates implements `ICatalogSource`.
@@ -65,7 +66,7 @@ catalog.Save("templates.json");
 
 - It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and all its subfolders. It does not read Sitecore CLI packages or `.dat` resource files.
 - It leaves out other files, other items, and fields of templates that the folder does not have.
-- It fails with a `CatalogFormatException` that names the item and the file when a field has no type, when the section of a field is missing, or when the same item is in two files. Point it at a smaller folder if a project has the same items twice, for example for two tools.
+- It fails with a `CatalogFormatException` that names the item and the file when the section of a field is missing, or when the same item is in two files. Point it at a smaller folder if a project has the same items twice, for example for two tools.
 
 ### From a running site
 

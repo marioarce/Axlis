@@ -43,6 +43,25 @@ public sealed class SitecoreFacadeTests
             => Task.FromResult(_item);
     }
 
+    private sealed class ThrowingSitecoreService : ISitecoreService
+    {
+        public const string ErrorMessage = "The endpoint is not available.";
+
+        public Task<IItem?> GetItemByPathAsync(string path, CancellationToken ct = default)
+            => throw new InvalidOperationException(ErrorMessage);
+
+        public Task<IItem?> GetItemByIdAsync(string id, CancellationToken ct = default)
+            => throw new InvalidOperationException(ErrorMessage);
+
+        public Task<IDictionary<string, IItem?>> GetItemsByPathsAsync(
+            IEnumerable<string> paths,
+            CancellationToken ct = default)
+            => throw new InvalidOperationException(ErrorMessage);
+
+        public Task<IItem?> GetItemFlatAsync(string path, CancellationToken ct = default)
+            => throw new InvalidOperationException(ErrorMessage);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private sealed class SampleItem : BaseItem { }
@@ -51,13 +70,25 @@ public sealed class SitecoreFacadeTests
         => new(id, path, name, name, 1, false, null, null, null, null);
 
     private static SitecoreFacade BuildFacade(IItem? item)
+        => BuildFacade(new FakeSitecoreService(item));
+
+    private static SitecoreFacade BuildFacade(ISitecoreService service, bool enableDiagnostics = true)
     {
-        var service = new FakeSitecoreService(item);
         var cache = new SitecoreItemCacheManager(
             new NoOpCacheService(NullLogger<NoOpCacheService>.Instance),
             Options.Create(new AxlisOptions()));
         return new SitecoreFacade(
-            service, cache, Options.Create(new AxlisOptions()));
+            service, cache, Options.Create(new AxlisOptions { EnableDiagnostics = enableDiagnostics }));
+    }
+
+    private static void AssertFailureIsReported<T>(AxlisResult<T> result)
+    {
+        Assert.False(result.HasValue);
+        Assert.Null(result.Metadata);
+        Assert.NotNull(result.Diagnostics);
+        Assert.True(result.Diagnostics!.HasErrors);
+        var evt = Assert.Single(result.Diagnostics.Events);
+        Assert.Contains(ThrowingSitecoreService.ErrorMessage, evt.Message);
     }
 
     // ── Clean API ─────────────────────────────────────────────────────────────
@@ -198,5 +229,55 @@ public sealed class SitecoreFacadeTests
 
         Assert.True(result.HasValue);
         Assert.Equal("FlatResult", result.Value!.Name);
+    }
+
+    // ── Rich (WithResult) API: failures ───────────────────────────────────────
+
+    /// <summary>A failed fetch by path returns its error event.</summary>
+    [Fact]
+    public async Task GetItemByPathWithResultAsync_ServiceThrows_ReturnsErrorDiagnostics()
+    {
+        var facade = BuildFacade(new ThrowingSitecoreService());
+
+        AssertFailureIsReported(await facade.GetItemByPathWithResultAsync<SampleItem>("/test"));
+    }
+
+    /// <summary>A failed fetch by ID returns its error event.</summary>
+    [Fact]
+    public async Task GetItemByIdWithResultAsync_ServiceThrows_ReturnsErrorDiagnostics()
+    {
+        var facade = BuildFacade(new ThrowingSitecoreService());
+
+        AssertFailureIsReported(await facade.GetItemByIdWithResultAsync<SampleItem>("{A}"));
+    }
+
+    /// <summary>A failed batch fetch returns its error event.</summary>
+    [Fact]
+    public async Task GetItemsByPathsWithResultAsync_ServiceThrows_ReturnsErrorDiagnostics()
+    {
+        var facade = BuildFacade(new ThrowingSitecoreService());
+
+        AssertFailureIsReported(await facade.GetItemsByPathsWithResultAsync<SampleItem>(new[] { "/a", "/b" }));
+    }
+
+    /// <summary>A failed flat fetch returns its error event.</summary>
+    [Fact]
+    public async Task GetItemFlatWithResultAsync_ServiceThrows_ReturnsErrorDiagnostics()
+    {
+        var facade = BuildFacade(new ThrowingSitecoreService());
+
+        AssertFailureIsReported(await facade.GetItemFlatWithResultAsync<SampleItem>("/test"));
+    }
+
+    /// <summary>With diagnostics turned off, a failed call records no events.</summary>
+    [Fact]
+    public async Task GetItemByPathWithResultAsync_ServiceThrowsAndDiagnosticsDisabled_HasNoEvents()
+    {
+        var facade = BuildFacade(new ThrowingSitecoreService(), enableDiagnostics: false);
+
+        var result = await facade.GetItemByPathWithResultAsync<SampleItem>("/test");
+
+        Assert.False(result.HasValue);
+        Assert.Empty(result.Diagnostics?.Events ?? Array.Empty<AxlisDiagnosticEvent>());
     }
 }

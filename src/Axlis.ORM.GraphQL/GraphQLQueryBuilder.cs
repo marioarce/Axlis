@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Axlis.ORM.GraphQL.Queries;
+using Axlis.ORM.Services;
 using Axlis.ORM.Transport;
 
 namespace Axlis.ORM.GraphQL;
@@ -14,17 +15,27 @@ public static class GraphQLQueryBuilder
 {
     /// <summary>
     /// Builds a batch GraphQL request to fetch multiple items by their paths or IDs. Every path is a
-    /// variable (<c>$path0</c>, <c>$path1</c>, …), and so are the language and the page sizes.
+    /// variable (<c>$path0</c>, <c>$path1</c>, …), and so are the language and the page sizes. Flat items
+    /// have no page sizes, because they have no children.
     /// </summary>
     /// <param name="paths">Collection of paths or IDs to fetch, at least one.</param>
     /// <param name="language">The language of the items.</param>
+    /// <param name="shape">How much of the items to fetch.</param>
     /// <returns>The request, and a dictionary mapping each alias (e.g. <c>item0</c>) back to its original path.</returns>
     internal static (GraphQLTransportRequest Request, Dictionary<string, string> AliasToPath) BuildBatchRequest(
         IReadOnlyList<string> paths,
-        string language)
+        string language,
+        ItemShape shape = ItemShape.Full)
     {
         var aliasToPath = new Dictionary<string, string>(paths.Count, StringComparer.OrdinalIgnoreCase);
-        var variables = QueryVariables.ForItem(language).AddPageSizes(ChildPageSizes.ForItems(paths.Count));
+        var variables = QueryVariables.ForItem(language);
+        var pageSizes = string.Empty;
+        if (shape == ItemShape.Full)
+        {
+            variables.AddPageSizes(ChildPageSizes.ForItems(paths.Count));
+            pageSizes = ", $childrenFirst: Int, $nestedChildrenFirst: Int";
+        }
+
         var declarations = new StringBuilder();
         var items = new StringBuilder();
 
@@ -39,11 +50,11 @@ public static class GraphQLQueryBuilder
         }
 
         var query = new StringBuilder()
-            .AppendLine($"query GetItemsByPaths({declarations}$language: String!, $idFormat: String, $childrenFirst: Int, $nestedChildrenFirst: Int) {{")
+            .AppendLine($"query GetItemsByPaths({declarations}$language: String!, $idFormat: String{pageSizes}) {{")
             .Append(items)
             .AppendLine("}")
             .AppendLine()
-            .Append(GetItemDataFragments());
+            .Append(GetItemDataFragments(shape == ItemShape.Full ? GetItemByPathQuery.Query : GetItemFlatQuery.Query));
 
         return (new GraphQLTransportRequest { Query = query.ToString(), Variables = variables }, aliasToPath);
     }
@@ -112,18 +123,17 @@ public static class GraphQLQueryBuilder
     }
 
     /// <summary>
-    /// Extracts the reusable fragment definitions from <see cref="GetItemByPathQuery.Query"/>
+    /// Extracts the reusable fragment definitions from the query for a single item
     /// so the batch query can share the same field selection sets.
     /// </summary>
-    private static string GetItemDataFragments()
+    private static string GetItemDataFragments(string fullQuery)
     {
-        var fullQuery = GetItemByPathQuery.Query;
         var fragmentStart = fullQuery.IndexOf("fragment ItemData", StringComparison.Ordinal);
         return fragmentStart >= 0 ? fullQuery[fragmentStart..] : string.Empty;
     }
 
     private static string GetItemDataFragmentsWithLiterals(ChildPageSizes pageSizes)
-        => GetItemDataFragments()
+        => GetItemDataFragments(GetItemByPathQuery.Query)
             .Replace("$idFormat", $"\"{QueryVariables.IdFormat}\"")
             .Replace("$childrenFirst", pageSizes.Children.ToString(CultureInfo.InvariantCulture))
             .Replace("$nestedChildrenFirst", pageSizes.NestedChildren.ToString(CultureInfo.InvariantCulture));

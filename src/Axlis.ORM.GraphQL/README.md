@@ -16,7 +16,7 @@ dotnet add package Axlis.ORM.GraphQL
 
 - `HttpGraphQLTransport` — `IGraphQLTransport` over `HttpClient` + `System.Text.Json`; handles HTTP errors, GraphQL-level errors, JSON failures, and cancellation
 - `HttpGraphQLTransportFactory` — `IGraphQLTransportFactory` using named `HttpClient`s; supports per-site endpoints via `AxlisGraphQLOptions.SiteEndpoints`
-- `SitecoreService` — `ISitecoreService` implementation: `GetItemByPath`, `GetItemById`, `GetItemFlat`, `GetItemsByPaths`
+- `SitecoreService` — `IItemSource` and `ISitecoreService` implementation. Supports a language per request, but no site, database or version
 - `GraphQLQueryBuilder` — builds batched alias queries (`item0`, `item1`, …) for high-throughput parallel fetches
 - `GraphQLClientException` — typed exception exposing `IReadOnlyList<GraphQLError>` from the GraphQL response
 

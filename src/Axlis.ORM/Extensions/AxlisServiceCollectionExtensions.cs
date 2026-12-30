@@ -9,6 +9,7 @@ using Axlis.ORM.Services;
 using Axlis.ORM.Transport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
 using PowerCSharp.Feature.Cache.Abstractions.NoOp;
@@ -22,8 +23,13 @@ public static class AxlisORMServiceCollectionExtensions
 {
     /// <summary>
     /// Registers core Axlis.ORM services: <see cref="SitecoreItemCacheManager"/>,
-    /// <see cref="IItemLazyLoader"/>, <see cref="ISitecoreFacade"/>, and the default
+    /// <see cref="IItemLazyLoader"/>, <see cref="ISitecoreFacade"/>, <see cref="IItemSource"/>, and the default
     /// <see cref="IAxlisDiagnosticsSink"/>.
+    /// <para>
+    /// All of them read through the registered <see cref="ISitecoreService"/>. To use another source, register
+    /// another <see cref="ISitecoreService"/>. It can implement <see cref="IItemSource"/> too, to support
+    /// languages and the other parts of an <see cref="ItemRequest"/>.
+    /// </para>
     /// <para>
     /// Uses the registered <see cref="ICacheService"/>, whether it is added before or after this
     /// call, and falls back to the built-in <see cref="NoOpCacheService"/> if there is none.
@@ -50,7 +56,9 @@ public static class AxlisORMServiceCollectionExtensions
         // registered earlier. A real cache registered after this call wins as well.
         services.TryAddSingleton<ICacheService, NoOpCacheService>();
 
-        services.AddSingleton<SitecoreItemCacheManager>();
+        // The service registered last wins, also when a project adds its own after AddAxlisORMGraphQL.
+        services.AddSingleton<IItemSource>(sp => ServiceItemSource.From(sp.GetRequiredService<ISitecoreService>()));
+        services.AddSingleton(CreateCacheManager);
         services.AddSingleton<IItemLazyLoader, SitecoreItemLazyLoader>();
         services.AddSingleton<IAxlisDiagnosticsSink, LoggerAxlisDiagnosticsSink>();
         services.AddSingleton<ISitecoreFacade, SitecoreFacade>();
@@ -116,5 +124,19 @@ public static class AxlisORMServiceCollectionExtensions
         var lazyLoader = serviceProvider.GetRequiredService<IItemLazyLoader>();
         ExtendedItem.Initialize(lazyLoader);
         return serviceProvider;
+    }
+
+    private static SitecoreItemCacheManager CreateCacheManager(IServiceProvider serviceProvider)
+    {
+        var manager = new SitecoreItemCacheManager(
+            serviceProvider.GetRequiredService<ICacheService>(),
+            serviceProvider.GetRequiredService<IOptions<AxlisOptions>>(),
+            serviceProvider.GetRequiredService<IOptions<AxlisGraphQLOptions>>(),
+            serviceProvider.GetService<ILogger<SitecoreItemCacheManager>>());
+
+        manager.UseSource(() => serviceProvider.GetService<ISitecoreService>() is null
+            ? null
+            : serviceProvider.GetRequiredService<IItemSource>());
+        return manager;
     }
 }

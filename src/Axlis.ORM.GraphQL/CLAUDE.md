@@ -4,7 +4,7 @@ Scoped guidance for this project. Inherits everything in the repo-root [`CLAUDE.
 
 ## Role of This Project
 
-`Axlis.ORM.GraphQL` is the default `IGraphQLTransport` provider and `ISitecoreService` implementation: `HttpGraphQLTransport` (raw `HttpClient` + `System.Text.Json`, no third-party GraphQL client), `HttpGraphQLTransportFactory` (named-`HttpClient` factory with per-site endpoint support), `GraphQLQueryBuilder` (batched alias query construction), `SitecoreService`, and `GraphQLClientException`.
+`Axlis.ORM.GraphQL` is the default `IGraphQLTransport` provider and `IItemSource`/`ISitecoreService` implementation: `HttpGraphQLTransport` (raw `HttpClient` + `System.Text.Json`, no third-party GraphQL client), `HttpGraphQLTransportFactory` (named-`HttpClient` factory with per-site endpoint support), `GraphQLQueryBuilder` (batched alias query construction), `SitecoreService`, and `GraphQLClientException`.
 
 This project owns the network boundary of the whole ecosystem — the only place an actual HTTP call to a Sitecore GraphQL Edge endpoint happens.
 

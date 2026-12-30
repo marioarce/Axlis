@@ -4,7 +4,7 @@ Scoped guidance for this project. Inherits everything in the repo-root [`CLAUDE.
 
 ## Role of This Project
 
-`Axlis.ORM.Abstractions` is the **contracts-only compatibility floor** of the ecosystem: `IItem`, `IItemTemplate`, `IItemTemplateField`, field interfaces (`ITextField`, `IImageField`, `IMultilistField`, `IItemReferenceField`, `IHyperlinkField`, `IBooleanField`, `IFileField`), `IBaseItem`/`IExtendedItem`/`IAxes`, `ISitecoreFacade`/`ISitecoreService`, `IGraphQLTransport`/`IGraphQLTransportFactory`, `ISiteContext`/`ISiteResolver`, `AxlisResult<T>`, diagnostics types, codegen attributes, and NoOp implementations.
+`Axlis.ORM.Abstractions` is the **contracts-only compatibility floor** of the ecosystem: `IItem`, `IItemTemplate`, `IItemTemplateField`, field interfaces (`ITextField`, `IImageField`, `IMultilistField`, `IItemReferenceField`, `IHyperlinkField`, `IBooleanField`, `IFileField`), `IBaseItem`/`IExtendedItem`/`IAxes`, `ISitecoreFacade`/`ISitecoreService`, `IItemSource`/`ItemRequest`, `IGraphQLTransport`/`IGraphQLTransportFactory`, `ISiteContext`/`ISiteResolver`, `AxlisResult<T>`, diagnostics types, codegen attributes, and NoOp implementations.
 
 Every other project in the solution depends on this one. This one depends on nothing internal.
 

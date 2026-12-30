@@ -48,4 +48,24 @@ public sealed class NoOpSitecoreFacade : ISitecoreFacade
     public Task<AxlisResult<T>> GetItemFlatWithResultAsync<T>(string path, CancellationToken ct = default)
         where T : class, IBaseItem
         => Task.FromResult(AxlisResult<T>.Empty);
+
+    /// <inheritdoc/>
+    public Task<T?> GetItemAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => Task.FromResult<T?>(null);
+
+    /// <inheritdoc/>
+    public Task<IEnumerable<T?>> GetItemsAsync<T>(IEnumerable<ItemRequest> requests, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => Task.FromResult<IEnumerable<T?>>(Array.Empty<T?>());
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<T>> GetItemWithResultAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => Task.FromResult(AxlisResult<T>.Empty);
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<IEnumerable<T?>>> GetItemsWithResultAsync<T>(IEnumerable<ItemRequest> requests, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => Task.FromResult(AxlisResult<IEnumerable<T?>>.Empty);
 }

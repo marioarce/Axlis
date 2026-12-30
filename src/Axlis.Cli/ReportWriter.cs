@@ -26,17 +26,17 @@ internal static class ReportWriter
         text.Append(CultureInfo.InvariantCulture, $"C# files: {report.Files}\nRazor views: {report.Views}\n");
 
         var withLogic = report.Models.Where(model => model.OwnLogic.Count > 0).ToList();
-        text.AddSection( "Models", report.Models
+        text.AddSection("Models", report.Models
             .GroupBy(model => model.Library)
             .OrderBy(models => models.Key)
             .Select(models => $"{models.Key}: {models.Count(model => !model.IsInterface)} classes, {models.Count(model => model.IsInterface)} interfaces"));
-        text.AddSection( "Property types", report.PropertyTypes
+        text.AddSection("Property types", report.PropertyTypes
             .Select(entry => $"{entry.Library,-9}  {entry.Count,5}  {entry.Type}{(entry.Resolved ? string.Empty : "  (type not found)")}"));
-        text.AddSection( $"Models with their own logic: {withLogic.Count}", withLogic
+        text.AddSection($"Models with their own logic: {withLogic.Count}", withLogic
             .Select(model => $"{Format(model.Location)}  {model.Name}: {string.Join(", ", model.OwnLogic)}"));
-        text.AddSection( "Calls to the old library", report.LibraryCalls
+        text.AddSection("Calls to the old library", report.LibraryCalls
             .Select(entry => $"{entry.Library,-9}  {entry.Count,5}  {entry.Method}"));
-        text.AddSection( $"Unclear, please check: {report.Unclear.Count}", report.Unclear
+        text.AddSection($"Unclear, please check: {report.Unclear.Count}", report.Unclear
             .Select(entry => $"{Format(entry.Location)}  {entry.Reason}"));
         return text.ToString();
     }

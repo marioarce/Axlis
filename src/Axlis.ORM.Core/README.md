@@ -26,6 +26,9 @@ dotnet add package Axlis.ORM.Core
 - `HyperlinkField` — `Url`, `Text`, `Target`, `LinkType`
 - `BooleanField` — `IsChecked`
 - `FileField` — `Src`, `Name`
+- `IntegerField`, `NumberField`, `DateField`, `NameValueListField` — `Value`
+
+`TextField`, `BooleanField` and the four above convert to plain .NET types, so a property can be a `string` or an `int`. See the [Templates Guide](https://github.com/marioarce/Axlis/blob/main/docs/orm/Templates.md).
 
 **ORM base classes**
 - `ExtendedItem` — base class for all strongly-typed template POCOs; exposes `Axes`, `GetCacheKeyValue()`, and `GetField<TField>()`. Initialized with `IItemLazyLoader` via `ExtendedItem.Initialize()`.

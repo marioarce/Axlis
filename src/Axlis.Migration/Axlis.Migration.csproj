@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>Axlis.Migration</PackageId>
+    <PackageVersion>$(AxlisMigrationVersion)</PackageVersion>
+    <Title>Axlis.Migration</Title>
+    <Description>The engine for moving Sitecore model classes to Axlis.ORM. First part: the template catalog, a JSON file that lists Sitecore templates with their IDs, base templates and fields.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>csharp;dotnet;sitecore;migration;orm;axlis;ecosystem</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

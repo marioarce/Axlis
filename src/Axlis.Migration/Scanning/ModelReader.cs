@@ -90,7 +90,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
 
     private static bool HasNoCode(IPropertySymbol property)
         => !property.IsAbstract
-            && property.DeclaringSyntaxReferences[0].GetSyntax() is PropertyDeclarationSyntax { ExpressionBody: null, AccessorList: { } accessors }
+            && property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax { ExpressionBody: null, AccessorList: { } accessors }
             && accessors.Accessors.All(accessor => accessor.Body == null && accessor.ExpressionBody == null);
 
     /// <summary>Counts the property types of all models, for each library.</summary>

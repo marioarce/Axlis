@@ -40,6 +40,8 @@ public sealed class BaseClassConvertedByHandTests : IDisposable
     [InlineData("public class Page : Row { public string Text => GetField<TextField>(\"Text\"); }")]
     [InlineData("public class Page : Row { private string _text; public string Text { get { return _text; } set { _text = value; } } }")]
     [InlineData("public class Page : Row { }")]
+    // The compiler gives a record below a record an override that has no source.
+    [InlineData("public abstract record Rec : Axlis.ORM.IExtendedItem { } public record Page : Rec { }")]
     public void DerivedAxlisClass_IsConverted(string page)
         => Assert.True(Scan(Converted + page).Models.Single(model => model.Name == "N.Page").IsConverted);
 

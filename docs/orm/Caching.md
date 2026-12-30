@@ -49,7 +49,7 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
 Or configure in code:
 
 ```csharp
-builder.Services.AddAxlis(o =>
+builder.Services.AddAxlisORM(o =>
 {
     o.CacheTtl          = TimeSpan.FromMinutes(30);
     o.EnableDiagnostics = false; // disable for high-throughput paths
@@ -73,8 +73,10 @@ dotnet add package PowerCSharp.Feature.Cache.BitFaster
 ```
 
 ```csharp
+using PowerCSharp.Feature.Cache.BitFaster;
+
 builder.Services
-    .AddBitFasterCache()   // registers ICacheService — must come BEFORE AddAxlisORM()
+    .AddCacheBitFaster(builder.Configuration)   // registers ICacheService — must come BEFORE AddAxlisORM()
     .AddAxlisORM()
     .AddAxlisORMGraphQL(...);
 ```

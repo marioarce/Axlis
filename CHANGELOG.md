@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
+
 ---
 
 ## [1.0.0] — 2026-11-28

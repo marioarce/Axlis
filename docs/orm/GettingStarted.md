@@ -45,7 +45,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services
     // Optional: real cache provider (BitFaster in-memory, stampede-safe).
     // If omitted, a NoOpCacheService is used (no caching, always fetches).
-    // .AddBitFasterCache()
+    // .AddCacheBitFaster(builder.Configuration)
 
     // AddAxlisORM/AddAxlisORMGraphQL take an Action<TOptions> delegate, not an
     // IConfiguration directly — bind from config explicitly if you're driving

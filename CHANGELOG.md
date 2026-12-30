@@ -11,11 +11,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - Added `Axlis.Customizations.Handlers.Sitecore102` (`net48`) to the `Axlis.Customizations` family — `MissingMediaRequestHandler`, a replacement for the stock Sitecore media request handler that answers a media request it cannot serve (the media is not found, has no content, or is not accessible to the requesting user) with an in-place plain-text `404` and no redirect, so a missing-media request no longer relies on `Response.Redirect`/`Response.End` and cannot surface a `ThreadAbortException`. A request that resolves to media with content is delegated to the stock handler unchanged. Built against Sitecore 10.2.x (`Sitecore.Kernel`/`Sitecore.Web` `[10.2.0,10.3.0)`). Registered manually in the site's `Web.config` (a commented snippet ships as `content/Setup/WebConfigHandlerSnippet.xml.template`); nothing is registered by installing the package. **Behavior change to read before installing:** media the requesting user may not read returns `404`, not a login redirect.
 - Added `MediaAvailability`, `MediaAvailabilityClassifier`, and `MissingMediaResponseDefaults` to `Axlis.Customizations.Abstractions` — the Sitecore-free decision logic and response contract behind the handler, covered by unit tests in `Axlis.Customizations.Abstractions.Tests`. `Unclassified` is deliberately the zero value of `MediaAvailability`, so a default value can never be mistaken for servable media.
 
 ### Changed
 
+- Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
+- `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
+- `AxlisGraphQLOptions.BatchSize` is limited to 50.
 - Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
 - The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 - Added `Axlis.Customizations.Handlers.Sitecore102` to `Axlis.Customizations.sln`; released with the rest of the `Axlis.Customizations` family via `customizations-v*` tags (no workflow changes needed — the build, test, and pack steps already operate on the whole solution).
@@ -24,6 +28,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
+- Requests stay below the Experience Edge limit of 1,000 entities, apart from very long reference fields. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
 - `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
 - An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync` is no longer cached, because it may hold the old content.

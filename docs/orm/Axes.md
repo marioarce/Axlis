@@ -48,9 +48,15 @@ var allArticles = home?.Axes.GetDescendants(i =>
 
 ## How lazy-loading works
 
-`GetItemByPathAsync` fetches a full item graph in one request: 2 levels of ancestry (parent + grandparent) and 2 levels of descendants (up to the first 50 children, and up to the first 50 grandchildren *per* child). When `Axes.Parent` or `Axes.Children` are accessed within that fetched depth, the data is already present in the item — no extra round-trip.
+`GetItemByPathAsync` fetches an item with its surroundings in one request: the parent, the grandparent, the first 50 children, and the first 10 children of each child. When `Axes.Parent` or `Axes.Children` find their data in the item, there is no extra round-trip.
 
-If an `Axes` member requests data that was **not** fetched (e.g. `Parent.Parent.Parent`, more than 50 children/grandchildren at a level, or a third level of descendants), `SitecoreItemLazyLoader` transparently fetches the missing item via `ISitecoreService`, routing through `SitecoreItemCacheManager` to avoid redundant network calls.
+These numbers keep the tree of a request well below the Experience Edge limit of 1,000 entities. The targets of reference fields count as well. Their number depends on your content, and the API has no paging for them. `GetItemsByPathsAsync` loads fewer children with each item, because the limit applies to the whole batch: 12 for a batch of 10 items, and the first 4 children of each child.
+
+**More children:** `Axes.Children` always returns all children. When an item has more than were loaded with it, the rest are loaded page by page on the first use, and are kept with the item. `IItem.Children` has only the children that were loaded so far. Compare `AreChildrenLoaded`.
+
+**Failures:** If a page of children cannot be loaded, `Axes.Children` returns `null`, not an incomplete list. The error goes to the log and to `IAxlisDiagnosticsSink`. The next use tries again.
+
+If an `Axes` member requests data that was **not** fetched (e.g. `Parent.Parent.Parent`, the siblings of an item, or a third level of descendants), `SitecoreItemLazyLoader` transparently fetches the missing item via `ISitecoreService`, routing through `SitecoreItemCacheManager` to avoid redundant network calls.
 
 ```
 item.Axes.Parent          → data already in item (no fetch)

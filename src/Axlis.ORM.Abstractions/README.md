@@ -14,6 +14,7 @@ Targets `netstandard2.0` + `net8.0`. Zero third-party dependencies — safe to r
 - `IGraphQLTransport` / `IGraphQLTransportFactory` — pluggable transport seam
 - `ISiteContext` / `ISiteResolver` — opt-in multi-site abstraction
 - `ISitecoreFacade` — data-access contract for applications
+- `ISitecoreFacadeSync` — the same without `async`, for code inside a Sitecore site
 - `IItemSource` / `ItemRequest` — contract for reading items from one kind of Sitecore API
 - `ISitecoreService` — the older contract for the same. Custom implementations keep working
 - `AxlisResult<T>`, `SitecoreMetadata`, `AxlisDiagnostics` — result envelope

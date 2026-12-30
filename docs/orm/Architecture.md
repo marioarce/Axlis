@@ -42,6 +42,9 @@ De-branded Sitecore domain model. Converts raw GraphQL JSON into typed `Item` gr
 ### `Axlis.ORM.GraphQL`
 Default `IGraphQLTransport` provider. Uses raw `HttpClient` + `System.Text.Json` — no third-party GraphQL library. Its `SitecoreService` implements `IItemSource` and `ISitecoreService` with single-item and batch alias queries.
 
+### `Axlis.ORM.SitecoreApi.Sitecore102`
+Reads items through the Sitecore API, inside a Sitecore 10.2 site. Its `SitecoreApiItemSource` implements `IItemSource`, and its facade implements `ISitecoreFacadeSync`. It references `Core` and `Abstractions` only. The parts of an item are read on first use, with the user, site, language and database from when the item was made.
+
 ### `Axlis.ORM`
 Top-level consumer package. Provides the `ISitecoreFacade` implementation, `SitecoreItemCacheManager`, `SitecoreItemLazyLoader`, and all `AddAxlisORM*` DI extension methods.
 
@@ -69,6 +72,7 @@ Following the PowerCSharp Cache convention:
 ### Target frameworks
 - `Axlis.ORM.Abstractions`, `Axlis.ORM.Core` — `netstandard2.0;net8.0`. In `Core`, `ItemConverter`, the GraphQL response types and `ItemTemplateField.JsonValue` exist on `net8.0` only, because they need `System.Text.Json`.
 - `Axlis.ORM.GraphQL`, `Axlis.ORM` — `net8.0`
+- `Axlis.ORM.SitecoreApi.Sitecore102` — `net48`
 
 ---
 

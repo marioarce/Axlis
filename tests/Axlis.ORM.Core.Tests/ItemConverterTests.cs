@@ -110,6 +110,100 @@ public class ItemConverterTests
         Assert.Equal("CIRC", item!.Id);
     }
 
+    // ── Repeated references and cycles ────────────────────────────────────────
+
+    /// <summary>Two reference fields that point to the same item are both filled.</summary>
+    [Fact]
+    public void ToItem_TwoFieldsTargetSameItem_ResolvesBoth()
+    {
+        var data = SimpleData(id: "ROOT");
+        data.Fields = new List<GraphQLFieldData>
+        {
+            new() { Id = "F1", Name = "Primary", TargetItem = SimpleData(id: "SHARED", name: "Shared") },
+            new() { Id = "F2", Name = "Secondary", TargetItem = SimpleData(id: "SHARED", name: "Shared") }
+        };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        Assert.All(item.Fields!.Cast<ItemTemplateField>(), f => Assert.Equal("SHARED", f.TargetItem?.Id));
+    }
+
+    /// <summary>An item listed by two multi-value fields is present in both.</summary>
+    [Fact]
+    public void ToItem_TwoFieldsListSameItem_ResolvesBoth()
+    {
+        var data = SimpleData(id: "ROOT");
+        data.Fields = new List<GraphQLFieldData>
+        {
+            new() { Id = "F1", Name = "Featured", TargetItems = new List<GraphQLItemData> { SimpleData(id: "SHARED") } },
+            new() { Id = "F2", Name = "Related", TargetItems = new List<GraphQLItemData> { SimpleData(id: "SHARED") } }
+        };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        Assert.All(item.Fields!.Cast<ItemTemplateField>(), f => Assert.Equal("SHARED", Assert.Single(f.TargetItems!).Id));
+    }
+
+    /// <summary>Every child gets the item that holds it as its parent, not only the first child.</summary>
+    [Fact]
+    public void ToItem_ChildrenWithSameParent_MapsParentOfEveryChild()
+    {
+        var first = SimpleData(id: "CHILD1");
+        first.Parent = SimpleData(id: "ROOT");
+        var second = SimpleData(id: "CHILD2");
+        second.Parent = SimpleData(id: "ROOT");
+        var data = SimpleData(id: "ROOT");
+        data.HasChildren = true;
+        data.Children = new GraphQLChildrenData { Total = 2, Results = new List<GraphQLItemData> { first, second } };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        Assert.Equal(2, item.Children!.Count);
+        Assert.All(item.Children, c => Assert.Same(item, c.Parent));
+    }
+
+    /// <summary>
+    /// The parent copy inside a child comes without its reference targets. The parent of the converted
+    /// child must have them, because a parent that is present is never loaded again.
+    /// </summary>
+    [Fact]
+    public void ToItem_ChildHasShallowParentCopy_ParentKeepsReferenceTargets()
+    {
+        var child = SimpleData(id: "CHILD");
+        child.Parent = SimpleData(id: "ROOT");
+        child.Parent.Fields = new List<GraphQLFieldData> { new() { Id = "F1", Name = "Link", TargetId = "TARGET" } };
+        var data = SimpleData(id: "ROOT");
+        data.Fields = new List<GraphQLFieldData>
+        {
+            new() { Id = "F1", Name = "Link", TargetId = "TARGET", TargetItem = SimpleData(id: "TARGET") }
+        };
+        data.HasChildren = true;
+        data.Children = new GraphQLChildrenData { Total = 1, Results = new List<GraphQLItemData> { child } };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        var parent = Assert.Single(item.Children!).Parent!;
+        var link = Assert.IsType<ItemTemplateField>(Assert.Single(parent.Fields!));
+        Assert.Equal("TARGET", link.TargetItem?.Id);
+    }
+
+    /// <summary>A data object that contains itself ends the conversion at the point where the cycle closes.</summary>
+    [Fact]
+    public void ToItem_DataContainsItself_EndsConversion()
+    {
+        var data = SimpleData(id: "ROOT");
+        var child = SimpleData(id: "CHILD");
+        child.Parent = data;
+        data.HasChildren = true;
+        data.Children = new GraphQLChildrenData { Total = 1, Results = new List<GraphQLItemData> { child } };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        var converted = Assert.Single(item.Children!);
+        Assert.Equal("CHILD", converted.Id);
+        Assert.Same(item, converted.Parent);
+    }
+
     // ── Ancestor conversion ───────────────────────────────────────────────────
 
     [Fact]

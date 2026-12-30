@@ -10,7 +10,7 @@
 
 Stampede-safe(*) in-memory cache for `IItem` results, sitting between `SitecoreFacade`/`SitecoreItemLazyLoader` and `ISitecoreService`. Reduces redundant GraphQL round-trips for repeated lookups of the same item by ID or path.
 
-*(*) Stampede-safety is a property of the underlying `ICacheService` implementation (e.g. `PowerCSharp.Feature.Cache.BitFaster`), not of this class itself — `SitecoreItemCacheManager` does not implement its own locking/single-flight logic. Do not assume stampede protection if a consumer has swapped in a custom `ICacheService` without that guarantee.*
+*(*) This class shares running fetches itself, so the protection does not depend on the `ICacheService` provider. See invariant 7.*
 
 ## Invariants (do not break these silently)
 
@@ -20,6 +20,10 @@ Stampede-safe(*) in-memory cache for `IItem` results, sitting between `SitecoreF
 4. **A flat request accepts a full entry, never the reverse.** A flat item has no parent or children. `SitecoreItemLazyLoader` always asks for the full shape. The public `GetOrCreateAsync(string, ...)` also uses the full shape, so its factory must return a full item.
 5. **TTL is a single value for all items** (`AxlisOptions.CacheTtl`, default 60 minutes, `null` = no expiry) — there is no per-item or per-type TTL override today. If you need one, this class's signature (`GetOrCreateAsync(key, factory, ct)`) has no room for it; that's a deliberate simplicity trade-off, not an oversight — treat adding per-item TTL as an API-widening change requiring a new overload, not a silent change to existing behavior.
 6. **`InvalidateAsync` evicts both shapes, and both aliases when it can find them.** It reads the flat and full entries for the given ID or path to learn the item's other alias. If those entries were already evicted, the other alias is unknown and stays. That is why the `PublishWebhookController` example in `docs/orm/Caching.md` invalidates by ID and by path. It uses the default language and site, so it must cover all of them once those can vary.
+7. **One running fetch per key.** `_runningFetches` holds the fetches that callers can join.
+   - The fetch never uses the token of a single caller. Each caller waits with its own token.
+   - An entry is removed when its fetch ends, also on failure, so a failure is never reused.
+   - `InvalidateAsync` replaces the whole dictionary. A fetch that started before it may return old content, so later callers do not join it and its result is not cached. All running fetches are affected, because the aliases of an item are unknown until it arrives.
 
 ## When Modifying
 

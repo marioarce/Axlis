@@ -18,7 +18,7 @@ namespace Axlis.ORM.GraphQL;
 /// Axlis GraphQL transport layer. Performs no caching; caching is handled by
 /// <c>SitecoreItemCacheManager</c> in the <c>Axlis.ORM</c> facade package.
 /// </summary>
-public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreChildrenService
+public sealed class SitecoreService : IItemSource, IBaseTemplateSource, ISitecoreService, ISitecoreChildrenService
 {
     private const string Tag = "graphql.service";
 
@@ -234,6 +234,49 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
             .ToList();
 
         return new ItemChildrenPage(items, children.PageInfo?.HasNext ?? false, children.PageInfo?.EndCursor);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<IReadOnlyCollection<string>?>> GetBaseTemplateIdsAsync(
+        IReadOnlyList<ItemRequest> items,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        var resolved = items.Select(Resolve).ToList();
+        var results = new IReadOnlyCollection<string>?[resolved.Count];
+        var batches = Enumerable.Range(0, resolved.Count)
+            .GroupBy(index => (resolved[index].Site, Language: resolved[index].Language!.ToLowerInvariant()))
+            .SelectMany(group => group.Chunk(BaseTemplatesQuery.MaxItemsPerRequest))
+            .ToList();
+
+        _logger?.LogDebug(
+            "{Tag}: GetBaseTemplateIds — {Count} item(s) in {BatchCount} batch(es)", Tag, resolved.Count, batches.Count);
+
+        await Task.WhenAll(batches.Select(async indexes =>
+        {
+            var first = resolved[indexes[0]];
+            var request = BaseTemplatesQuery.Build(indexes.Select(index => resolved[index].IdOrPath).ToList(), first.Language!);
+            var data = await CreateTransport(first)
+                .ExecuteAsync<Dictionary<string, JsonElement>>(request, ct)
+                .ConfigureAwait(false);
+
+            for (var i = 0; data != null && i < indexes.Length; i++)
+            {
+                if (data.TryGetValue($"item{i}", out var item) && item.ValueKind == JsonValueKind.Object)
+                {
+                    (results[indexes[i]], var isCut) = BaseTemplatesQuery.Read(item);
+                    if (isCut)
+                    {
+                        _logger?.LogWarning(
+                            "{Tag}: The template of [{Path}] has base templates over {Levels} levels or more. Deeper ones are not found.",
+                            Tag, resolved[indexes[i]].IdOrPath, BaseTemplatesQuery.Levels);
+                    }
+                }
+            }
+        })).ConfigureAwait(false);
+
+        return results;
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────

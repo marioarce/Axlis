@@ -123,7 +123,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
                 if (item != null)
                 {
-                    await _cacheManager.AddAsync(ItemCacheKey.Create(path, ItemShape.Full), item, cacheState, ct)
+                    await _cacheManager.AddAsync(_cacheManager.CreateKey(path, ItemShape.Full), item, cacheState, ct)
                         .ConfigureAwait(false);
                 }
 
@@ -148,7 +148,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                ItemCacheKey.Create(path, ItemShape.Flat),
+                _cacheManager.CreateKey(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
@@ -261,7 +261,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                ItemCacheKey.Create(path, ItemShape.Flat),
+                _cacheManager.CreateKey(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 

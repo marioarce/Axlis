@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Axlis.ORM.GraphQL.Queries;
+using Axlis.ORM.Transport;
 
 namespace Axlis.ORM.GraphQL;
 
@@ -12,7 +13,44 @@ namespace Axlis.ORM.GraphQL;
 public static class GraphQLQueryBuilder
 {
     /// <summary>
-    /// Builds a batch GraphQL query to fetch multiple items by their paths or IDs.
+    /// Builds a batch GraphQL request to fetch multiple items by their paths or IDs. Every path is a
+    /// variable (<c>$path0</c>, <c>$path1</c>, …), and so are the language and the page sizes.
+    /// </summary>
+    /// <param name="paths">Collection of paths or IDs to fetch, at least one.</param>
+    /// <param name="language">The language of the items.</param>
+    /// <returns>The request, and a dictionary mapping each alias (e.g. <c>item0</c>) back to its original path.</returns>
+    internal static (GraphQLTransportRequest Request, Dictionary<string, string> AliasToPath) BuildBatchRequest(
+        IReadOnlyList<string> paths,
+        string language)
+    {
+        var aliasToPath = new Dictionary<string, string>(paths.Count, StringComparer.OrdinalIgnoreCase);
+        var variables = QueryVariables.ForItem(language).AddPageSizes(ChildPageSizes.ForItems(paths.Count));
+        var declarations = new StringBuilder();
+        var items = new StringBuilder();
+
+        for (var i = 0; i < paths.Count; i++)
+        {
+            aliasToPath[$"item{i}"] = paths[i];
+            variables[$"path{i}"] = paths[i];
+            declarations.Append($"$path{i}: String!, ");
+            items.AppendLine($"  item{i}: item(path: $path{i}, language: $language) {{");
+            items.AppendLine("    ...ItemData");
+            items.AppendLine("  }");
+        }
+
+        var query = new StringBuilder()
+            .AppendLine($"query GetItemsByPaths({declarations}$language: String!, $idFormat: String, $childrenFirst: Int, $nestedChildrenFirst: Int) {{")
+            .Append(items)
+            .AppendLine("}")
+            .AppendLine()
+            .Append(GetItemDataFragments());
+
+        return (new GraphQLTransportRequest { Query = query.ToString(), Variables = variables }, aliasToPath);
+    }
+
+    /// <summary>
+    /// Builds a batch GraphQL query to fetch multiple items by their paths or IDs, in the language <c>en</c>.
+    /// The query has only literals and no variables. Axlis itself does not use it anymore.
     /// </summary>
     /// <param name="paths">Collection of paths or IDs to fetch.</param>
     /// <returns>
@@ -50,7 +88,7 @@ public static class GraphQLQueryBuilder
 
         queryBuilder.AppendLine("}");
         queryBuilder.AppendLine();
-        queryBuilder.Append(GetItemDataFragments(ChildPageSizes.ForItems(pathList.Count)));
+        queryBuilder.Append(GetItemDataFragmentsWithLiterals(ChildPageSizes.ForItems(pathList.Count)));
 
         return (queryBuilder.ToString(), aliasToPath);
     }
@@ -75,20 +113,18 @@ public static class GraphQLQueryBuilder
 
     /// <summary>
     /// Extracts the reusable fragment definitions from <see cref="GetItemByPathQuery.Query"/>
-    /// so the batch query can share the same field selection sets. The page sizes are written as literals,
-    /// because this query has no variables and Experience Edge does not allow a mix of both.
+    /// so the batch query can share the same field selection sets.
     /// </summary>
-    private static string GetItemDataFragments(ChildPageSizes pageSizes)
+    private static string GetItemDataFragments()
     {
         var fullQuery = GetItemByPathQuery.Query;
         var fragmentStart = fullQuery.IndexOf("fragment ItemData", StringComparison.Ordinal);
-        if (fragmentStart < 0)
-        {
-            return string.Empty;
-        }
+        return fragmentStart >= 0 ? fullQuery[fragmentStart..] : string.Empty;
+    }
 
-        return fullQuery[fragmentStart..]
+    private static string GetItemDataFragmentsWithLiterals(ChildPageSizes pageSizes)
+        => GetItemDataFragments()
+            .Replace("$idFormat", $"\"{QueryVariables.IdFormat}\"")
             .Replace("$childrenFirst", pageSizes.Children.ToString(CultureInfo.InvariantCulture))
             .Replace("$nestedChildrenFirst", pageSizes.NestedChildren.ToString(CultureInfo.InvariantCulture));
-    }
 }

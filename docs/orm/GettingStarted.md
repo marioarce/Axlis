@@ -28,6 +28,7 @@ Add your Sitecore GraphQL Edge endpoint and API key to `appsettings.json`:
   "AxlisGraphQL": {
     "Endpoint": "https://cm.your-instance.com/sitecore/api/graph/edge",
     "ApiKey":   "your-sc_apikey-here",
+    "Language": "en",
     "BatchSize": 10,
     "TimeoutSeconds": 30
   }

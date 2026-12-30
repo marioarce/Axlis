@@ -27,6 +27,7 @@ dotnet add package Axlis.ORM.GraphQL
   "AxlisGraphQL": {
     "Endpoint":        "https://cm.your-instance.com/sitecore/api/graph/edge",
     "ApiKey":          "your-sc_apikey-here",
+    "Language":        "en",
     "BatchSize":       10,
     "TimeoutSeconds":  30
   }

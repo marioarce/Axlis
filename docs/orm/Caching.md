@@ -30,6 +30,8 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
 
 **Keys:** A key contains the source, database, site, language, version and shape of the item, and its ID or path. IDs match in any GUID format. Paths match in any letter case, with or without a trailing slash. The key text is an internal detail, so do not build it or remove it through `ICacheService` yourself.
 
+**Language:** Items are fetched and cached in the language of `AxlisGraphQLOptions.Language` (`en` by default). `InvalidateAsync` removes the entries of that language only. If several applications with different languages share one cache, each of them must invalidate its own entries.
+
 **One fetch at a time:** Callers that ask for the same item at the same time share one fetch, with any cache provider. Each caller can stop waiting with its own `CancellationToken`, and the fetch goes on for the others. The HTTP call then keeps running until it ends or reaches `AxlisGraphQLOptions.TimeoutSeconds` (60 by default), which fails the fetch. A failure reaches every waiting caller and is not cached, so the next call tries again. A request by ID and a request by path for the same item are two fetches.
 
 **Null-safety:** If the factory returns `null` (item not found on the server), nothing is written to cache. The next request will re-attempt the fetch — which is the correct behavior after a Sitecore publish.

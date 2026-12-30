@@ -8,11 +8,11 @@ public static class GetItemFlatQuery
 {
     /// <summary>
     /// GraphQL query to retrieve an item by path or ID with all fields.
-    /// Does not include parent, ancestors, or children data.
+    /// Does not include parent, ancestors, or children data. All arguments are variables.
     /// </summary>
     public const string Query = @"
-query GetItemFlat($path: String!) {
-  item(path: $path, language: ""en"") {
+query GetItemFlat($path: String!, $language: String!, $idFormat: String) {
+  item(path: $path, language: $language) {
     ...ItemData
   }
 }
@@ -23,34 +23,34 @@ fragment ItemData on Item {
 
 fragment ItemDetails on Item {
   __typename
-  id(format: """")
+  id(format: $idFormat)
   name
   displayName
   path
   version
   hasChildren
   template {
-    id(format: """")
+    id(format: $idFormat)
     name
   }
   fields {
     ... on TextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on RichTextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on CheckboxField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       boolValue
@@ -58,7 +58,7 @@ fragment ItemDetails on Item {
     }
     ... on NumberField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       numberValue
@@ -66,7 +66,7 @@ fragment ItemDetails on Item {
     }
     ... on DateField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       dateValue
@@ -74,7 +74,7 @@ fragment ItemDetails on Item {
     }
     ... on ImageField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       description
       extension
@@ -89,7 +89,7 @@ fragment ItemDetails on Item {
     }
     ... on LinkField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
@@ -102,7 +102,7 @@ fragment ItemDetails on Item {
     }
     ... on MultilistField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       count
       value
@@ -110,9 +110,9 @@ fragment ItemDetails on Item {
     }
     ... on LookupField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
-      targetId(format: """")
+      targetId(format: $idFormat)
       value
     }
   }
@@ -120,34 +120,34 @@ fragment ItemDetails on Item {
 
 fragment ItemDetailsDepth2 on Item {
   __typename
-  id(format: """")
+  id(format: $idFormat)
   name
   displayName
   path
   version
   hasChildren
   template {
-    id(format: """")
+    id(format: $idFormat)
     name
   }
   fields {
     ... on TextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on RichTextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on CheckboxField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       boolValue
@@ -155,7 +155,7 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on NumberField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       numberValue
@@ -163,7 +163,7 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on DateField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       dateValue
@@ -171,7 +171,7 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on ImageField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       description
       extension
@@ -186,7 +186,7 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on LinkField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
@@ -196,7 +196,7 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on MultilistField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       count
       value
@@ -204,9 +204,9 @@ fragment ItemDetailsDepth2 on Item {
     }
     ... on LookupField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
-      targetId(format: """")
+      targetId(format: $idFormat)
       value
     }
   }

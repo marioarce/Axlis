@@ -1,4 +1,6 @@
 using System.Reflection;
+using Axlis.ORM.Caching;
+using Axlis.ORM.Core;
 using Axlis.ORM.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using PowerCSharp.Feature.Cache.Abstractions;
@@ -50,6 +52,26 @@ public sealed class AxlisORMServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
         Assert.IsType<NoOpCacheService>(provider.GetRequiredService<ICacheService>());
+    }
+
+    /// <summary>The language of the GraphQL options is a part of the cache keys.</summary>
+    [Fact]
+    public async Task AddAxlisORMGraphQL_Language_IsUsedInCacheKeys()
+    {
+        var cache = new InMemoryCacheService();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<ICacheService>(cache);
+        services.AddAxlisORM();
+        services.AddAxlisORMGraphQL(options => options.Language = "da-DK");
+        using var provider = services.BuildServiceProvider();
+
+        await provider.GetRequiredService<SitecoreItemCacheManager>().GetOrCreateAsync(
+            "/home",
+            () => Task.FromResult<IItem?>(new Item("ID", "/home", "home", null, 1, false, null, null, null, null)));
+
+        Assert.All(cache.GetKeys(), key => Assert.Contains("da-dk", key));
+        Assert.NotEmpty(cache.GetKeys());
     }
 
     /// <summary>Stand-in cache: these tests only check which instance is resolved, never its behavior.</summary>

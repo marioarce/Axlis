@@ -12,9 +12,6 @@ internal readonly record struct ItemCacheKey
     /// <summary>The source name for items that come from the GraphQL API.</summary>
     public const string GraphQLSource = "graphql";
 
-    /// <summary>The language that all queries currently ask for.</summary>
-    public const string DefaultLanguage = "en";
-
     private const string Prefix = "axlis:item";
     private const string IdKind = "id";
     private const string PathKind = "path";
@@ -22,10 +19,11 @@ internal readonly record struct ItemCacheKey
     private readonly string _identityKind;
     private readonly string _identity;
 
-    private ItemCacheKey(string identityKind, string identity, ItemShape shape)
+    private ItemCacheKey(string identityKind, string identity, string language, ItemShape shape)
     {
         _identityKind = identityKind;
         _identity = identity;
+        Language = language;
         Shape = shape;
     }
 
@@ -39,7 +37,7 @@ internal readonly record struct ItemCacheKey
     public string Site { get; init; } = string.Empty;
 
     /// <summary>Gets the item language.</summary>
-    public string Language { get; init; } = DefaultLanguage;
+    public string Language { get; init; }
 
     /// <summary>Gets the item version, or <c>null</c> for the latest one.</summary>
     public int? Version { get; init; }
@@ -49,26 +47,26 @@ internal readonly record struct ItemCacheKey
 
     /// <summary>Creates a key for an item ID (any GUID format) or a Sitecore path.</summary>
     /// <param name="idOrPath">The item ID or path.</param>
+    /// <param name="language">The item language.</param>
     /// <param name="shape">How much of the item is stored.</param>
-    public static ItemCacheKey Create(string idOrPath, ItemShape shape)
+    public static ItemCacheKey Create(string idOrPath, string language, ItemShape shape)
     {
         ArgumentNullException.ThrowIfNull(idOrPath);
 
         var (kind, identity) = Normalize(idOrPath);
-        return new ItemCacheKey(kind, identity, shape);
+        return new ItemCacheKey(kind, identity, language, shape);
     }
 
     /// <summary>Returns the key of another ID or path of the same item. All other parts are kept.</summary>
     /// <param name="idOrPath">The other ID or path.</param>
     public ItemCacheKey ForAlias(string idOrPath)
     {
-        var alias = Create(idOrPath, Shape);
+        var alias = Create(idOrPath, Language, Shape);
         return alias with
         {
             Source = Source,
             Database = Database,
             Site = Site,
-            Language = Language,
             Version = Version
         };
     }

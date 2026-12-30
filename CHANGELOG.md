@@ -11,10 +11,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `AxlisGraphQLOptions.Language`, the language of the items to fetch. The default is `en`, the language that was fixed before.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 
 ### Changed
 
+- `GetItemByPathQuery.Query` and `GetItemFlatQuery.Query` use variables for all arguments, because Experience Edge does not allow a mix of variables and literals. Code that sends these queries itself must also send `language` and `idFormat`, and the page sizes for `GetItemByPathQuery`.
 - Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
 - `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
 - `AxlisGraphQLOptions.BatchSize` is limited to 50.

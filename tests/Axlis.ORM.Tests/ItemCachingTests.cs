@@ -1,5 +1,6 @@
 using Axlis.ORM.Caching;
 using Axlis.ORM.Core;
+using Axlis.ORM.GraphQL.Transport;
 using Axlis.ORM.LazyLoader;
 using Axlis.ORM.Services;
 using Microsoft.Extensions.Options;
@@ -116,6 +117,30 @@ public sealed class ItemCachingTests
 
         Assert.Equal(2, _service.FullFetches);
     }
+
+    /// <summary>Items of two languages can share a cache. Each application reads and removes only its own.</summary>
+    [Fact]
+    public async Task TwoLanguages_HaveSeparateEntries()
+    {
+        var store = new InMemoryCacheService();
+        var english = BuildCache(store, "en");
+        var danish = BuildCache(store, "da-DK");
+        var englishItem = await english.GetOrCreateAsync(Path, () => _service.GetItemByPathAsync(Path));
+
+        var danishItem = await danish.GetOrCreateAsync(Path, () => _service.GetItemByPathAsync(Path));
+        Assert.NotSame(englishItem, danishItem);
+
+        await danish.InvalidateAsync(Path);
+        var newDanishItem = await danish.GetOrCreateAsync(Id, () => _service.GetItemByPathAsync(Path));
+        Assert.NotSame(danishItem, newDanishItem);
+        Assert.Same(englishItem, await english.GetOrCreateAsync(Id, () => _service.GetItemByPathAsync(Path)));
+    }
+
+    private static SitecoreItemCacheManager BuildCache(InMemoryCacheService store, string language)
+        => new(
+            store,
+            Options.Create(new AxlisOptions()),
+            Options.Create(new AxlisGraphQLOptions { Language = language }));
 
     private static IItem Inner(IExtendedItem? item) => item!.InnerItem!;
 

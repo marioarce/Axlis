@@ -8,8 +8,8 @@ internal static class GetItemChildrenQuery
     /// that <see cref="GetItemByPathQuery"/> returns for the first page.
     /// </summary>
     public const string Query = @"
-query GetItemChildren($path: String!, $after: String, $childrenFirst: Int = 50, $nestedChildrenFirst: Int = 10) {
-  item(path: $path, language: ""en"") {
+query GetItemChildren($path: String!, $language: String!, $idFormat: String, $after: String, $childrenFirst: Int, $nestedChildrenFirst: Int) {
+  item(path: $path, language: $language) {
     children (first: $childrenFirst, after: $after) {
       total
       pageInfo {

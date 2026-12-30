@@ -18,6 +18,8 @@ public class ExtendedItem : BaseItem, IExtendedItem
     // Ambient lazy-loader injected by the Axlis (facade) package on startup.
     private static IItemLazyLoader? _lazyLoader;
 
+    private FieldObjects? _fieldObjects;
+
     /// <summary>Initializes the ambient lazy-loader used by <see cref="ExtendedItem.RawInnerItem"/> and <see cref="AxesAdapter"/>.</summary>
     /// <remarks>Call this once at application startup — the <c>Axlis.ORM</c> package's
     /// <c>UseAxlis(IServiceProvider)</c> extension method calls this for you; you should not
@@ -76,15 +78,24 @@ public class ExtendedItem : BaseItem, IExtendedItem
     /// Returns a strongly-typed field wrapper of type <typeparamref name="TField"/> for the given field name.
     /// Returns an empty/sentinel field when the item has no field by that name.
     /// </summary>
+    /// <remarks>
+    /// Repeated calls return the same object, until the item gets other fields, for example when it is loaded.
+    /// </remarks>
     /// <typeparam name="TField">A <see cref="BaseField"/> subtype (e.g. <see cref="TextField"/>).</typeparam>
     /// <param name="fieldName">The Sitecore field name (case-insensitive).</param>
     protected TField GetField<TField>(string fieldName) where TField : BaseField
     {
-        var rawField = RawInnerItem?.Fields?
-            .OfType<ItemTemplateField>()
-            .FirstOrDefault(f => string.Equals(f.FieldName, fieldName, StringComparison.OrdinalIgnoreCase))
-            ?? ItemTemplateField.Empty(fieldName);
+        var fields = RawInnerItem?.Fields;
+        while (true)
+        {
+            var current = Volatile.Read(ref _fieldObjects);
+            if (current != null && ReferenceEquals(current.Source, fields))
+            {
+                return current.Get<TField>(fieldName);
+            }
 
-        return (TField)Activator.CreateInstance(typeof(TField), rawField)!;
+            // Only one of several threads replaces the objects. The others use its result.
+            Interlocked.CompareExchange(ref _fieldObjects, new FieldObjects(fields), current);
+        }
     }
 }

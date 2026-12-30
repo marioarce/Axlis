@@ -4,7 +4,7 @@
 
 The engine for moving Sitecore model classes to [Axlis.ORM](https://github.com/marioarce/Axlis). Targets `net8.0`. It does not reference Axlis.ORM or Sitecore.
 
-This is an early version. It holds the template catalog and a scan of existing code. Converting code comes later.
+This is an early version. It holds the template catalog, a scan of existing code, and the mapping between the two. Converting code comes later.
 
 ## Code scan
 
@@ -16,6 +16,23 @@ var glassModels = report.Models.Count(model => model.Library == ModelLibrary.Gla
 ```
 
 [Axlis.Cli](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Cli/README.md) runs the same scan from the command line, and its README lists what the scan can and cannot see.
+
+## Mapping
+
+`ModelMapper` links the models of a scan to the templates of a catalog, and `MappingFile` keeps the result together with the decisions of people:
+
+```csharp
+var file = MappingFile.Load("axlis-migration.json");
+var confirmed = file.Models.Where(model => model.State == MappingState.Confirmed).Select(model => model.Model);
+var report = CodeScanner.ScanFolder("src", confirmed);
+
+var result = ModelMapper.Map(report, TemplateCatalog.Load("templates.json"), file.Models);
+new MappingFile(file.Source, file.Catalog, result.Models).Save("axlis-migration.json");
+```
+
+- Only complete evidence gives a match. Everything else is a suggestion with a reason. The README of Axlis.Cli has the rules.
+- The same models always give the same bytes, sorted by name.
+- Loading fails with a `MappingFormatException` that names the entry, for example after a merge that went wrong.
 
 ## Template catalog
 

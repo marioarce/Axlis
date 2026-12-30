@@ -8,6 +8,7 @@ using Axlis.ORM.Results;
 using Axlis.ORM.Services;
 using Axlis.ORM.Transport;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
 using PowerCSharp.Feature.Cache.Abstractions.NoOp;
@@ -24,9 +25,9 @@ public static class AxlisORMServiceCollectionExtensions
     /// <see cref="IItemLazyLoader"/>, <see cref="ISitecoreFacade"/>, and the default
     /// <see cref="IAxlisDiagnosticsSink"/>.
     /// <para>
-    /// Requires <see cref="ICacheService"/> to already be registered (or uses the built-in
-    /// <see cref="NoOpCacheService"/> if none is found). Call <see cref="AddAxlisORMGraphQL"/>
-    /// to also register the data access layer.
+    /// Uses the registered <see cref="ICacheService"/>, whether it is added before or after this
+    /// call, and falls back to the built-in <see cref="NoOpCacheService"/> if there is none.
+    /// Call <see cref="AddAxlisORMGraphQL"/> to also register the data access layer.
     /// </para>
     /// <para>
     /// After building the <see cref="IServiceProvider"/>, call
@@ -43,12 +44,11 @@ public static class AxlisORMServiceCollectionExtensions
         var opts = new OptionsBuilder<AxlisOptions>(services, Options.DefaultName);
         if (configure != null) opts.Configure(configure);
 
-        // Register a NoOpCacheService as the default. Consumers who want stampede-safe
-        // in-memory caching should register a real ICacheService (e.g. via
-        // AddBitFasterCache() from PowerCSharp.Feature.Cache.BitFaster) BEFORE calling AddAxlisORM().
-        // ASP.NET Core DI resolves the first matching registration, so a provider registered
-        // earlier in the pipeline takes precedence over this fallback.
-        services.AddSingleton<ICacheService, NoOpCacheService>();
+        // Register NoOpCacheService only when no ICacheService exists yet. The container resolves the
+        // LAST registration of a service, so a plain AddSingleton here would replace a real cache
+        // (e.g. AddCacheBitFaster(configuration) from PowerCSharp.Feature.Cache.BitFaster) that was
+        // registered earlier. A real cache registered after this call wins as well.
+        services.TryAddSingleton<ICacheService, NoOpCacheService>();
 
         services.AddSingleton<SitecoreItemCacheManager>();
         services.AddSingleton<IItemLazyLoader, SitecoreItemLazyLoader>();

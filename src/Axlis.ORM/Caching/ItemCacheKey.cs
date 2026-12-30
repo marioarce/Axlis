@@ -17,6 +17,11 @@ internal readonly record struct ItemCacheKey
     private const string IdKind = "id";
     private const string PathKind = "path";
 
+    // Always in lower case, so that the keys of the same item are equal and have the same text.
+    private readonly string _source = GraphQLSource;
+    private readonly string _database = string.Empty;
+    private readonly string _site = string.Empty;
+    private readonly string _language = string.Empty;
     private readonly string _identityKind;
     private readonly string _identity;
 
@@ -29,16 +34,32 @@ internal readonly record struct ItemCacheKey
     }
 
     /// <summary>Gets where the item comes from.</summary>
-    public string Source { get; init; } = GraphQLSource;
+    public string Source
+    {
+        get => _source;
+        init => _source = value.ToLowerInvariant();
+    }
 
     /// <summary>Gets the database name. Empty for sources that serve a single database.</summary>
-    public string Database { get; init; } = string.Empty;
+    public string Database
+    {
+        get => _database;
+        init => _database = value.ToLowerInvariant();
+    }
 
     /// <summary>Gets the site name. Empty when the item is not fetched for a specific site.</summary>
-    public string Site { get; init; } = string.Empty;
+    public string Site
+    {
+        get => _site;
+        init => _site = value.ToLowerInvariant();
+    }
 
     /// <summary>Gets the item language.</summary>
-    public string Language { get; init; }
+    public string Language
+    {
+        get => _language;
+        init => _language = value.ToLowerInvariant();
+    }
 
     /// <summary>Gets the item version, or <c>null</c> for the latest one.</summary>
     public int? Version { get; init; }
@@ -92,10 +113,10 @@ internal readonly record struct ItemCacheKey
     public override string ToString()
     {
         var builder = new StringBuilder(Prefix);
-        Append(builder, Source.ToLowerInvariant());
-        Append(builder, Database.ToLowerInvariant());
-        Append(builder, Site.ToLowerInvariant());
-        Append(builder, Language.ToLowerInvariant());
+        Append(builder, Source);
+        Append(builder, Database);
+        Append(builder, Site);
+        Append(builder, Language);
         Append(builder, Version?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
         Append(builder, Shape == ItemShape.Full ? "full" : "flat");
         Append(builder, _identityKind);

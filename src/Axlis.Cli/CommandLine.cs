@@ -1,4 +1,6 @@
 using System.Reflection;
+using Axlis.Migration.Catalog;
+using Axlis.Migration.Mapping;
 using Axlis.Migration.Scanning;
 
 namespace Axlis.Cli;
@@ -18,19 +20,28 @@ public static class CommandLine
     private const string Help = """
         Usage:
           axlis migrate scan <folder> [--json]
+          axlis migrate map <folder> --catalog <file> [--file <file>] [--json]
+          axlis migrate map confirm <model> <template ID or path> [--file <file>]
+          axlis migrate map skip <model> [--file <file>]
 
-        Counts the model classes in the C# files of a folder, by library, with their property
-        types, their own logic and the calls to the old library. Lists what the code alone does
-        not answer. It only reads.
+        scan     Counts the model classes in the C# files of a folder, by library, with their
+                 property types, their own logic and the calls to the old library. Lists what the
+                 code alone does not answer. It only reads.
+        map      Finds the template of each model and writes the mapping file. Keeps the decisions
+                 that are already in the file. It never changes code.
+        confirm  Records the template that a person chose for a model.
+        skip     Records that a model is not to be converted.
 
         Options:
-          --json       Writes the result as JSON.
-          -h, --help   Shows this text.
-          --version    Shows the version.
+          --catalog <file>  The template catalog.
+          --file <file>     The mapping file. The default is axlis-migration.json in the current folder.
+          --json            Writes the result as JSON.
+          -h, --help        Shows this text.
+          --version         Shows the version.
 
         Exit codes:
-          0  The scan is complete, also when it lists unclear code.
-          1  The scan failed.
+          0  The command is complete, also when it lists something that a person has to check.
+          1  The command failed.
           2  The arguments are not valid.
 
         """;
@@ -55,49 +66,67 @@ public static class CommandLine
             return Success;
         }
 
-        if (args is not ["migrate", "scan", .. var rest])
-        {
-            return RejectArguments(error, args.Length == 0 ? "No command." : $"Unknown command '{string.Join(' ', args)}'.");
-        }
-
-        if (rest.FirstOrDefault(arg => arg.StartsWith('-') && arg != "--json") is { } unknown)
-        {
-            return RejectArguments(error, $"Unknown option '{unknown}'.");
-        }
-
-        if (rest.Where(arg => arg != "--json").ToArray() is not [var folder] || string.IsNullOrWhiteSpace(folder))
-        {
-            return RejectArguments(error, "The command needs one folder.");
-        }
-
-        return Scan(folder, asJson: rest.Contains("--json"), output, error, cancellationToken);
-    }
-
-    private static int Scan(string folder, bool asJson, TextWriter output, TextWriter error, CancellationToken cancellationToken)
-    {
         try
         {
-            var report = CodeScanner.ScanFolder(folder, cancellationToken);
-            output.Write(asJson ? ReportWriter.ToJson(report) : ReportWriter.ToText(report));
+            output.Write(Run(args, cancellationToken));
             return Success;
+        }
+        catch (ArgumentsException exception)
+        {
+            error.WriteLine($"{exception.Message} Run 'axlis --help' for the usage.");
+            return InvalidArguments;
         }
         catch (OperationCanceledException)
         {
-            error.WriteLine("The scan was stopped.");
+            error.WriteLine("The command was stopped.");
             return Failed;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception
+            is CommandException or CatalogFormatException or MappingFormatException or IOException or UnauthorizedAccessException)
         {
-            error.WriteLine($"The scan failed. {exception.Message}");
+            error.WriteLine($"The command failed. {exception.Message}");
             return Failed;
         }
     }
 
-    private static int RejectArguments(TextWriter error, string message)
+    private static string Run(string[] args, CancellationToken cancellationToken) => args switch
     {
-        error.WriteLine($"{message} Run 'axlis --help' for the usage.");
-        return InvalidArguments;
+        ["migrate", "scan", .. var rest] => Scan(Arguments.Parse(rest, "--json"), cancellationToken),
+        ["migrate", "map", "confirm", .. var rest] => Confirm(Arguments.Parse(rest, "--file="), cancellationToken),
+        ["migrate", "map", "skip", .. var rest] => Skip(Arguments.Parse(rest, "--file="), cancellationToken),
+        ["migrate", "map", .. var rest] => Map(Arguments.Parse(rest, "--catalog=", "--file=", "--json"), cancellationToken),
+        [] => throw new ArgumentsException("No command."),
+        _ => throw new ArgumentsException($"Unknown command '{string.Join(' ', args)}'."),
+    };
+
+    private static string Scan(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var report = CodeScanner.ScanFolder(GetValues(arguments, 1, "The command needs one folder.")[0], cancellationToken);
+        return arguments.Has("--json") ? ReportWriter.ToJson(report) : ReportWriter.ToText(report);
     }
+
+    private static string Map(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var folder = GetValues(arguments, 1, "The command needs one folder.")[0];
+        var catalog = arguments.Get("--catalog") ?? throw new ArgumentsException("The command needs the option '--catalog'.");
+        return MapCommand.Map(folder, catalog, GetMappingFile(arguments), arguments.Has("--json"), cancellationToken);
+    }
+
+    private static string Confirm(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var values = GetValues(arguments, 2, "The command needs a model and a template.");
+        return MapCommand.Confirm(values[0], values[1], GetMappingFile(arguments), cancellationToken);
+    }
+
+    private static string Skip(Arguments arguments, CancellationToken cancellationToken)
+        => MapCommand.Skip(GetValues(arguments, 1, "The command needs one model.")[0], GetMappingFile(arguments), cancellationToken);
+
+    private static List<string> GetValues(Arguments arguments, int count, string message)
+        => arguments.Values.Count == count && !arguments.Values.Any(string.IsNullOrWhiteSpace)
+            ? arguments.Values
+            : throw new ArgumentsException(message);
+
+    private static string GetMappingFile(Arguments arguments) => arguments.Get("--file") ?? MappingFile.DefaultName;
 
     private static string GetVersion()
         => typeof(CommandLine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];

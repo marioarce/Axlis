@@ -37,7 +37,7 @@ public sealed class CommandLineTests
         Assert.Equal("""{"library":"glass","type":"string","count":8,"resolved":true}""", Compact(root.GetProperty("propertyTypes")[0]));
         Assert.Equal("""{"library":"glass","method":"IMvcContext.GetDataSourceItem","count":2}""", Compact(root.GetProperty("libraryCalls")[0]));
         Assert.Equal(
-            """{"name":"SampleSite.Models.Articles.Article","library":"synthesis","isInterface":false,"location":{"file":"Models/Article.Custom.cs","line":3},"ownLogic":["ShortHeading"]}""",
+            """{"name":"SampleSite.Models.Articles.Article","library":"synthesis","isInterface":false,"location":{"file":"Models/Article.Custom.cs","line":3},"isConverted":false,"templateId":"{22222222-2222-2222-2222-222222222222}","baseModels":["SampleSite.Models.Articles.IArticleItem"],"hasUnknownBase":false,"fields":[{"property":"Heading"}],"ownLogic":["ShortHeading"]}""",
             Compact(root.GetProperty("models")[0]));
         Assert.Equal(
             """{"location":{"file":"Site/Broken.cs","line":7},"reason":"The file has a syntax error, so parts of it may be missing from the counts."}""",

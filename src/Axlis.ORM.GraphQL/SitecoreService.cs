@@ -17,7 +17,7 @@ namespace Axlis.ORM.GraphQL;
 /// Axlis GraphQL transport layer. Performs no caching; caching is handled by
 /// <c>SitecoreItemCacheManager</c> in the <c>Axlis.ORM</c> facade package.
 /// </summary>
-public sealed class SitecoreService : ISitecoreService
+public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
 {
     private const string Tag = "graphql.service";
 
@@ -48,7 +48,7 @@ public sealed class SitecoreService : ISitecoreService
     {
         _transportFactory = transportFactory;
         _batchSize = options.Value.BatchSize > 0
-            ? options.Value.BatchSize
+            ? Math.Min(options.Value.BatchSize, ChildPageSizes.MaxItemsPerRequest)
             : AxlisGraphQLOptions.DefaultBatchSize;
         _logger = logger;
     }
@@ -160,6 +160,39 @@ public sealed class SitecoreService : ISitecoreService
 
         LogItemResult(item, path);
         return item;
+    }
+
+    /// <inheritdoc/>
+    public async Task<ItemChildrenPage?> GetChildrenPageAsync(
+        string idOrPath,
+        string? after,
+        CancellationToken ct = default)
+    {
+        _logger?.LogDebug("{Tag}: GetChildrenPage [{IdOrPath}] after [{Cursor}]", Tag, idOrPath, after);
+
+        var transport = _transportFactory.Create();
+        var request = new GraphQLTransportRequest
+        {
+            Query = GetItemChildrenQuery.Query,
+            Variables = new { path = idOrPath, after }
+        };
+
+        var response = await transport
+            .ExecuteAsync<GetItemChildrenResponse>(request, ct)
+            .ConfigureAwait(false);
+
+        var children = response?.Item?.Children;
+        if (children == null)
+        {
+            return null;
+        }
+
+        var items = (children.Results ?? new List<GraphQLItemData>())
+            .Select(ItemConverter.ToItem)
+            .OfType<IItem>()
+            .ToList();
+
+        return new ItemChildrenPage(items, children.PageInfo?.HasNext ?? false, children.PageInfo?.EndCursor);
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────

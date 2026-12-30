@@ -7,7 +7,10 @@ namespace Axlis.ORM.Core;
 public sealed class Item : IItem
 {
     private IItem? _parent;
-    private ItemChildrenData? _childrenData;
+
+    // Replaced as a whole and never changed, so a reader sees either the old children or the new ones.
+    private volatile ItemChildrenData? _childrenData;
+
     private IItemTemplate? _template;
     private IReadOnlyCollection<IItemTemplateField>? _fields;
 
@@ -76,8 +79,14 @@ public sealed class Item : IItem
     public IItem? Parent => _parent;
 
     /// <inheritdoc/>
-    public IReadOnlyList<IItem>? Children => _childrenData?.Children as IReadOnlyList<IItem>
-        ?? _childrenData?.Children?.ToList();
+    public IReadOnlyList<IItem>? Children
+    {
+        get
+        {
+            var children = _childrenData?.Children;
+            return children as IReadOnlyList<IItem> ?? children?.ToList();
+        }
+    }
 
     /// <summary>Gets the raw children data container (includes partial-load metadata).</summary>
     public ItemChildrenData? ChildrenData => _childrenData;
@@ -87,23 +96,8 @@ public sealed class Item : IItem
     {
         get
         {
-            if (_childrenData == null)
-            {
-                return false;
-            }
-            if (!_childrenData.Loaded)
-            {
-                return false;
-            }
-            if (_childrenData.Children == null || _childrenData.Children.Count == 0)
-            {
-                return false;
-            }
-            if (_childrenData.TotalCount.HasValue && _childrenData.Children.Count < _childrenData.TotalCount.Value)
-            {
-                return false;
-            }
-            return true;
+            var childrenData = _childrenData;
+            return childrenData is { Loaded: true, IsPartial: false };
         }
     }
 
@@ -145,6 +139,15 @@ public sealed class Item : IItem
         if (children != null)
         {
             _childrenData = new ItemChildrenData(children, totalCount);
+        }
+    }
+
+    /// <summary>Sets or replaces the children data, with the cursor to load the rest of the children with.</summary>
+    public void SetChildrenData(IReadOnlyCollection<IItem>? children, int? totalCount, string? endCursor)
+    {
+        if (children != null)
+        {
+            _childrenData = new ItemChildrenData(children, totalCount, endCursor);
         }
     }
 

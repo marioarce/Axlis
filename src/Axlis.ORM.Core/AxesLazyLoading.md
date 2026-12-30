@@ -13,7 +13,8 @@ Gives `ExtendedItem`-derived template POCOs Synthesis-style tree traversal (`.Ax
 1. `ExtendedItem` holds a **`private static IItemLazyLoader? _lazyLoader`** field — process-wide ambient state, not instance state. It's set exactly once via `ExtendedItem.Initialize(loader)`, called from `Axlis.ORM`'s `UseAxlis(IServiceProvider)` extension at app startup.
 2. `ExtendedItem.RawInnerItem` (property getter) lazily calls `_lazyLoader.LoadItem(Id)` if the inner `Item` wasn't set at construction time, then caches the result on the instance via `SetInnerItem`.
 3. `AxesAdapter` (constructed fresh per `.Axes` access — see `ExtendedItem.Axes => new AxesAdapter(RawInnerItem!, _lazyLoader)`) checks `_item.IsFullyLoaded` / `_item.AreChildrenLoaded` and calls `_loader.LoadItem(_item.Id)` via `TryUpdateAxes()` when data is missing or partially loaded.
-4. `IItemLazyLoader.LoadItem(string idOrPath)` is **synchronous**. The production implementation (`SitecoreItemLazyLoader`, in `Axlis.ORM`) is a thin wrapper that runs an async cache/service call via `.GetAwaiter().GetResult()`.
+4. When an item has more children than its first page (`ItemChildrenData.IsPartial`), `AxesAdapter.Children` calls `IItemChildrenLoader.TryLoadRemainingChildren`. It is an optional interface of the loader. It goes on from the cursor of the last loaded child, and does not load the item again.
+5. `IItemLazyLoader.LoadItem(string idOrPath)` is **synchronous**. The production implementation (`SitecoreItemLazyLoader`, in `Axlis.ORM`) is a thin wrapper that runs an async cache/service call via `.GetAwaiter().GetResult()`.
 
 ## Invariants and Hazards (know these before touching this code)
 
@@ -22,6 +23,8 @@ Gives `ExtendedItem`-derived template POCOs Synthesis-style tree traversal (`.Ax
 3. **Sync-over-async in `SitecoreItemLazyLoader.LoadItem`.** `.GetAwaiter().GetResult()` over an async call is safe under ASP.NET Core (no ambient `SynchronizationContext`) but is a classic deadlock risk in any host that does have one (WPF, a classic ASP.NET Framework request context, some test runners). The XML doc on that class already calls this out — do not remove that caveat, and do not assume "it works in our tests" means it's safe in every consumer's host.
 4. **`IsFullyLoaded` / `AreChildrenLoaded` / partial-children detection drive whether a re-fetch happens.** `AxesAdapter.TryUpdateAxes()` treats a children collection as "partial" if `TotalCount.HasValue` and the loaded count is less than the total — and only then does it consider a fetched replacement. Changing what counts as "fully loaded" changes how aggressively this re-fetches (and therefore how many extra calls hit the cache/service layer).
 5. **`ClosestParent<T>`, `GetChildren<T>`, `GetDescendants<T>`** use `TryCast<T>` which, for non-`ExtendedItem` types, does `Activator.CreateInstance(typeof(T))` + `SetInnerItem` — meaning **every template POCO used with these generic methods must have a public parameterless constructor**, same constraint as `SitecoreFacade.MapToTyped<T>`. This is an implicit contract worth stating explicitly to anyone adding a new generic traversal method.
+6. **Children are replaced all at once.** `Item` holds them in one `ItemChildrenData` object that never changes. The loader collects every page first and then sets the complete list, under a lock per item. Never add to a list that is already in an item: the item can be in the cache, where other threads read it.
+7. **An incomplete list is not returned after a failure.** `AxesAdapter.Children` returns `null`, and the loader reports the error to the log and to `IAxlisDiagnosticsSink`.
 
 ## When Modifying
 

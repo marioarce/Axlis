@@ -9,13 +9,22 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
+
 ### Changed
 
+- Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
+- `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
+- `AxlisGraphQLOptions.BatchSize` is limited to 50.
 - Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
 - The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 
 ### Fixed
 
+- `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
+- Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
 - `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
 - An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync`, alone or in a batch, is no longer cached, because it may hold the old content.

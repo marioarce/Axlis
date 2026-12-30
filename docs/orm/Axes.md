@@ -10,7 +10,7 @@
 |---|---|---|
 | `Parent` | `IExtendedItem?` | The immediate parent item. |
 | `Children` | `IReadOnlyList<IExtendedItem>?` | Direct children of this item. |
-| `Siblings` | `IReadOnlyList<IExtendedItem>?` | The children of the parent. |
+| `Siblings` | `IReadOnlyList<IExtendedItem>?` | The other children of the parent, without the item itself. |
 | `GetChildren<T>(predicate?)` | `IReadOnlyList<T>` | Direct children of the template of `T`, optionally filtered by a predicate. |
 | `GetDescendants<T>(predicate?)` | `IReadOnlyList<T>` | All descendants of the template of `T`, depth-first, optionally filtered. |
 | `ClosestParent<T>()` | `T?` | The closest parent of the template of `T`. Never the item itself. |

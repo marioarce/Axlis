@@ -9,6 +9,7 @@ using Axlis.ORM.GraphQL.Transport;
 using Axlis.ORM.Services;
 using Axlis.ORM.Site;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
 
@@ -167,6 +168,35 @@ public sealed class SiteEndpointTests : IDisposable
         Assert.Empty(_endpoints.Requests);
     }
 
+    /// <summary>An empty key would send the default key to the site. A site that uses it is left out.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public void EmptySiteKey_IsAnError(string? key)
+    {
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => Build(configure: options => options.SiteApiKeys!["news"] = key!));
+
+        Assert.Contains("The API key of the site 'news' in SiteApiKeys is empty", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The log has the headers of each request at trace level, but no API key.</summary>
+    [Fact]
+    public async Task Log_HasNoApiKeys()
+    {
+        var log = new LogText();
+        var facade = Build(services => services.AddLogging(
+            logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(log)));
+
+        await facade.GetItemsAsync<SampleItem>([new(Path), new(Path) { Site = "shop" }]);
+
+        var text = string.Join(Environment.NewLine, log.Lines);
+        Assert.Contains(AxlisGraphQLOptions.ApiKeyHeaderName, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("default-key", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("shop-key", text, StringComparison.Ordinal);
+    }
+
     /// <summary>A site that the options do not have still uses the client that the application registered for it.</summary>
     [Fact]
     public async Task Factory_SiteWithoutEndpoint_UsesItsNamedClient()
@@ -213,6 +243,25 @@ public sealed class SiteEndpointTests : IDisposable
         public string? Name { get; set; }
 
         public string? Resolve() => Name;
+    }
+
+    private sealed class LogText : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Lines.Enqueue(formatter(state, exception));
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed record FixedSite(string SiteKey) : ISiteContext;

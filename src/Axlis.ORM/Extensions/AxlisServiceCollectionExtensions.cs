@@ -110,7 +110,9 @@ public static class AxlisORMServiceCollectionExtensions
                 }
 
                 client.Timeout = TimeSpan.FromSeconds(graphQLOpts.TimeoutSeconds);
-            });
+            })
+            // The client logs all request headers at trace level.
+            .RedactLoggedHeaders([AxlisGraphQLOptions.ApiKeyHeaderName]);
 
         services.AddSingleton<IGraphQLTransportFactory, HttpGraphQLTransportFactory>();
         services.AddSingleton<ISitecoreService>(CreateSitecoreService);

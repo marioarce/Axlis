@@ -168,5 +168,15 @@ public static class MigrationPlanner
                     .Where(reference => !reference.IsInterface && names.Contains(reference.Type))
                     .Select(reference => new DirectReference(model.Scanned.Name, reference.Property, reference.Type)))
                 .ToList(),
+            OpenReferences = names
+                .SelectMany(name => planned[name].Scanned.References
+                    .Where(reference => reference.IsInterface && planned[name].Scanned.BaseModels.Contains(reference.Type)))
+                .GroupBy(reference => reference.Type, StringComparer.Ordinal)
+                .Where(references => open.Any(model => !model.Scanned.IsInterface
+                    && !names.Contains(model.Scanned.Name)
+                    && model.Scanned.BaseModels.Contains(references.Key)))
+                .OrderBy(references => references.Key, StringComparer.Ordinal)
+                .Select(references => new OpenReference(references.Key, references.Count()))
+                .ToList(),
         };
 }

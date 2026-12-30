@@ -50,6 +50,8 @@ internal static class PlanWriter
                 .Select(model => $"{model.Model}: {string.Join(", ", model.OwnLogic)}"));
             AddList(text, "Named directly by models outside this batch", batch.NamedDirectly
                 .Select(reference => $"{reference.Model}.{reference.Property}: {reference.Type}"));
+            AddList(text, "Can hold any model", batch.OpenReferences
+                .Select(reference => $"{reference.Type}: {reference.Properties} {(reference.Properties == 1 ? "property" : "properties")}"));
         }
 
         if (plan.SkippedDependencies.Count > 0)

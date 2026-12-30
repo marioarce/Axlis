@@ -99,6 +99,7 @@ It scans the folder that the mapping file names, and writes nothing. The plan is
 - **Not ready**: a model of the batch still needs a template. Settle it with `map confirm` or `map skip`.
 - **Review by hand**: models with their own code.
 - **Named directly**: properties of other models that have a class of the batch as their type, and not an interface. The old library would try to create the converted class itself.
+- **Can hold any model**: interfaces that models of the batch have themselves and also use as a property type, with the number of properties. Such a property can return a class that is not converted yet, so it needs the old library until the last class with the interface is converted.
 - **Skipped, but needed**: skipped models that a planned model refers to. These references need the old library until the end.
 
 ## `axlis migrate status`

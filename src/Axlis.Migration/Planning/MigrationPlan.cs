@@ -33,6 +33,12 @@ public sealed class PlanBatch
     /// old library would try to create the converted class itself.
     /// </summary>
     public required IReadOnlyList<DirectReference> NamedDirectly { get; init; }
+
+    /// <summary>
+    /// Interfaces that models of this batch have themselves and also use as a property type. Such a property can hold
+    /// any model, so it needs the old library until the last class with the interface is converted.
+    /// </summary>
+    public required IReadOnlyList<OpenReference> OpenReferences { get; init; }
 }
 
 /// <summary>A model in a batch.</summary>
@@ -62,6 +68,11 @@ public sealed class PlannedModel
 /// <param name="Property">The name of the property.</param>
 /// <param name="Type">The class that it names.</param>
 public sealed record DirectReference(string Model, string Property, string Type);
+
+/// <summary>An interface that properties of a batch have as their type.</summary>
+/// <param name="Type">The interface.</param>
+/// <param name="Properties">The number of properties.</param>
+public sealed record OpenReference(string Type, int Properties);
 
 /// <summary>A skipped model that other models need.</summary>
 /// <param name="Model">The skipped model.</param>

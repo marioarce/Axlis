@@ -103,7 +103,7 @@ public sealed class PlanCommandTests : IDisposable
             ["schemaVersion", "batches", "skippedDependencies", "notInFile", "outdated", "goneDecisions"],
             plan.RootElement.EnumerateObject().Select(property => property.Name));
         Assert.Equal(
-            ["number", "isReady", "models", "namedDirectly"],
+            ["number", "isReady", "models", "namedDirectly", "openReferences"],
             plan.RootElement.GetProperty("batches")[0].EnumerateObject().Select(property => property.Name));
         Assert.Equal(
             ["schemaVersion", "converted", "total", "percentage", "ready", "needsPerson", "skipped", "oldModels", "oldLibraryCalls",

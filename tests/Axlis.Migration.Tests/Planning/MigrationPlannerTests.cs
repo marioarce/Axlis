@@ -60,6 +60,23 @@ public sealed class MigrationPlannerTests : IDisposable
             """);
 
         Assert.Equal(["A", "B"], GetBatches(plan));
+        Assert.Equal([new("N.IAny", 1)], plan.Batches[0].OpenReferences);
+        Assert.Empty(plan.Batches[1].OpenReferences);
+    }
+
+    /// <summary>Such a property needs no bridge once all other classes with the interface are converted.</summary>
+    [Fact]
+    public void Plan_CountsPropertiesThatCanHoldAnyModelOnlyWhileTheyCan()
+    {
+        const string Code = """
+            [SitecoreType] public interface IAny { }
+            [SitecoreType] public class A : IAny { public virtual IAny First { get; set; } public virtual IAny Second { get; set; } }
+            [SitecoreType] public class B : IAny { public virtual IAny Other { get; set; } }
+            """;
+
+        Assert.Equal([new("N.IAny", 1)], Plan(Code, size: 1).Batches[1].OpenReferences);
+        Assert.Equal([new("N.IAny", 2)], Plan(Code, size: 1).Batches[0].OpenReferences);
+        Assert.Empty(Plan(Code).Batches[0].OpenReferences);
     }
 
     /// <summary>A batch is ready when every model has its template. Own code is shown for review.</summary>

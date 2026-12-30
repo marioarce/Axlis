@@ -22,6 +22,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An item that appears more than once in a response is now converted every time. The second of two fields with the same target, and the parent of every child after the first, were `null`.
 - Granted `packages: write` to `release.yml`, `release-customizations.yml`, and `release-sitecore-context.yml`. Each listed only `contents: write` under `permissions`, which sets every other scope to none, so the final "Publish to GitHub Packages" step was rejected with `403 Forbidden` after the NuGet.org publish had already succeeded (observed on the `Axlis.Sitecore.Context` 1.0.0 release run; the other two workflows have the identical `permissions` block and push step). Packages reached NuGet.org but not GitHub Packages, and the run ended red.
 
 ---

@@ -19,4 +19,8 @@ public class BooleanField : BaseField, IBooleanField
 
     /// <inheritdoc/>
     public override bool IsEmpty => false;
+
+    /// <summary>Gets the value, or <c>false</c> when there is none.</summary>
+    /// <param name="field">The field, or <c>null</c>.</param>
+    public static implicit operator bool(BooleanField? field) => field?.Value ?? false;
 }

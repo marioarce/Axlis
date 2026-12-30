@@ -8,7 +8,8 @@ internal static class ItemGraph
     /// of reference fields. Call it before other threads can see the item, so before it is cached or returned.
     /// </summary>
     /// <remarks>
-    /// An item that already has a loader keeps it, and the walk stops there. The first item gets its loader last,
+    /// An item that already has a loader keeps it, and the walk stops there. It also stops at an item with a
+    /// reader, which needs no loader, and reads nothing that is not there yet. The first item gets its loader last,
     /// so when an item has one, the items below it have one as well.
     /// </remarks>
     /// <param name="root">The fetched item.</param>
@@ -28,8 +29,8 @@ internal static class ItemGraph
 
             foreach (var field in item.Fields?.OfType<ItemTemplateField>() ?? Enumerable.Empty<ItemTemplateField>())
             {
-                Add(field.TargetItem);
-                AddAll(field.TargetItems);
+                Add(field.LoadedTargetItem);
+                AddAll(field.LoadedTargetItems);
             }
         }
 
@@ -40,7 +41,7 @@ internal static class ItemGraph
 
         void Add(IItem? candidate)
         {
-            if (candidate is Item { Loader: null } item && seen.Add(item))
+            if (candidate is Item { Loader: null, HasReader: false } item && seen.Add(item))
             {
                 items.Add(item);
             }

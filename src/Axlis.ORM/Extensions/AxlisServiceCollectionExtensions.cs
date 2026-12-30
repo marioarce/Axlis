@@ -37,8 +37,7 @@ public static class AxlisORMServiceCollectionExtensions
     /// </para>
     /// <para>
     /// After building the <see cref="IServiceProvider"/>, call
-    /// <see cref="UseAxlis(IServiceProvider)"/> to wire the ambient lazy-loader into
-    /// <see cref="ExtendedItem"/>.
+    /// <see cref="UseAxlis(IServiceProvider)"/> if you also use items that did not come from the facade.
     /// </para>
     /// </summary>
     /// <param name="services">The service collection.</param>
@@ -113,16 +112,19 @@ public static class AxlisORMServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Wires the ambient <see cref="IItemLazyLoader"/> into <see cref="ExtendedItem"/>
-    /// so that lazy tree-traversal (parent, children, siblings) works at runtime.
-    /// Call this immediately after <c>app.Build()</c> or on the root <see cref="IServiceProvider"/>.
+    /// Sets the registered <see cref="IItemLazyLoader"/> as the loader for items that have none of their own.
+    /// Items from <see cref="ISitecoreFacade"/> do not need this: each one loads its missing parent and children
+    /// from the source that it came from. Items that were built or fetched in another way use this loader, which
+    /// is shared by the whole process.
     /// </summary>
     /// <param name="serviceProvider">The built service provider.</param>
     /// <returns>The same <paramref name="serviceProvider"/> for chaining.</returns>
     public static IServiceProvider UseAxlis(this IServiceProvider serviceProvider)
     {
         var lazyLoader = serviceProvider.GetRequiredService<IItemLazyLoader>();
+#pragma warning disable CS0618 // Kept until 1.0 for items without their own loader.
         ExtendedItem.Initialize(lazyLoader);
+#pragma warning restore CS0618
         return serviceProvider;
     }
 

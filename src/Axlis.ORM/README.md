@@ -43,7 +43,7 @@ builder.Services
     .AddAxlisORMGraphQL(o => builder.Configuration.GetSection("AxlisGraphQL").Bind(o));
 
 var app = builder.Build();
-app.Services.UseAxlis(); // wires the ambient lazy-loader for Axes traversal
+app.Services.UseAxlis(); // only for items that did not come from the facade
 
 // appsettings.json
 {
@@ -92,7 +92,7 @@ Console.WriteLine(result.Metadata?.ItemPath);
 
 - `SitecoreFacade : ISitecoreFacade` — clean + rich (`WithResult`) APIs for items by path, by ID, flat, in batches and by `ItemRequest`
 - `SitecoreItemCacheManager` — stampede-safe `ICacheService` wrapper; dual-indexes by ID + path
-- `SitecoreItemLazyLoader : IItemLazyLoader` — lazy-fetch for `ExtendedItem.Axes` traversal
+- Lazy loading for `ExtendedItem.Axes`: each item loads its missing parent and children from its own source and in its own language. `SitecoreItemLazyLoader` does it for items from elsewhere
 - `LoggerAxlisDiagnosticsSink` — default `IAxlisDiagnosticsSink` routing events to `ILogger`
 - `AddAxlisORM()` / `AddAxlisORMGraphQL()` / `UseAxlis()` — DI registration helpers
 - `AxlisOptions` — `CacheTtl`, `EnableDiagnostics`

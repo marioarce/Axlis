@@ -142,4 +142,4 @@ foreach (var language in new[] { "en", "da-DK" })
 
 ## Lazy-loader cache
 
-`SitecoreItemLazyLoader` (used by `Axes` traversal) also routes through `SitecoreItemCacheManager`. Lazy-fetched items are cached under the same TTL, so repeated `Axes.Parent` calls on different wrapper instances resolve from memory.
+The loader of an item (used by `Axes` traversal) also routes through `SitecoreItemCacheManager`. Lazy-fetched items are cached under the same TTL, so repeated `Axes.Parent` calls on different wrapper instances resolve from memory.

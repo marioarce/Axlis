@@ -56,7 +56,8 @@ builder.Services
 
 var app = builder.Build();
 
-// Wire the ambient lazy-loader into ExtendedItem so tree-traversal works.
+// Only needed if you also use items that did not come from ISitecoreFacade.
+// Items from the facade load their own missing parents and children.
 app.Services.UseAxlis();
 
 app.Run();
@@ -125,7 +126,7 @@ public class DictionaryService
 
 A request can also have a `Site`, `Database` and `Version`, for sources that support them. The GraphQL source supports only `Language`. It throws `NotSupportedException` for the others, also from the `WithResult` methods, so that you never get an item other than the one you asked for.
 
-> **Known limit:** when an item was fetched in another language than the configured one, the parents and children that `Axes` loads later still come in the configured language.
+Parents and children that `Axes` loads later have the language, site and database of the item. They never get its version, because version numbers belong to one item.
 
 ---
 

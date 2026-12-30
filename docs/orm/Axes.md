@@ -56,11 +56,11 @@ These numbers keep the tree of a request well below the Experience Edge limit of
 
 **Failures:** If a page of children cannot be loaded, `Axes.Children` returns `null`, not an incomplete list. The error goes to the log and to `IAxlisDiagnosticsSink`. The next use tries again.
 
-If an `Axes` member requests data that was **not** fetched (e.g. `Parent.Parent.Parent`, the siblings of an item, or a third level of descendants), `SitecoreItemLazyLoader` transparently fetches the missing item via `ISitecoreService`, routing through `SitecoreItemCacheManager` to avoid redundant network calls.
+If an `Axes` member requests data that was **not** fetched (e.g. `Parent.Parent.Parent`, the siblings of an item, or a third level of descendants), the loader of the item fetches the missing item from the same source and in the same language, routing through `SitecoreItemCacheManager` to avoid redundant network calls.
 
 ```
 item.Axes.Parent          → data already in item (no fetch)
-item.Axes.Parent.Axes.Parent → lazy-fetch Parent.Parent via SitecoreItemLazyLoader
+item.Axes.Parent.Axes.Parent → lazy-fetch Parent.Parent via the item's loader
 ```
 
 Lazy fetches are **synchronous** (the property getter cannot be async). In ASP.NET Core this is safe because there is no ambient synchronization context. In non-ASP environments (e.g. console, WPF), avoid deep tree traversal in hot paths — prefer pre-fetching via `GetItemsByPathsAsync` instead.

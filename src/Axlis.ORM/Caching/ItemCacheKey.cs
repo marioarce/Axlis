@@ -14,6 +14,7 @@ internal readonly record struct ItemCacheKey
     public const string GraphQLSource = "graphql";
 
     private const string Prefix = "axlis:item";
+    private const string BaseTemplatesPrefix = "axlis:base-templates";
     private const string IdKind = "id";
     private const string PathKind = "path";
 
@@ -91,6 +92,22 @@ internal readonly record struct ItemCacheKey
             Site = request.Site ?? string.Empty,
             Version = request.Version
         };
+
+    /// <summary>
+    /// Creates the text key for the base templates of a template. They are the same in every language and version.
+    /// </summary>
+    /// <param name="sourceName">The name of the item source.</param>
+    /// <param name="request">The request for an item of the template, resolved by the source.</param>
+    /// <param name="templateId">The ID of the template, normalized.</param>
+    public static string ForBaseTemplates(string sourceName, ItemRequest request, string templateId)
+    {
+        var builder = new StringBuilder(BaseTemplatesPrefix);
+        Append(builder, sourceName.ToLowerInvariant());
+        Append(builder, (request.Database ?? string.Empty).ToLowerInvariant());
+        Append(builder, (request.Site ?? string.Empty).ToLowerInvariant());
+        Append(builder, templateId);
+        return builder.ToString();
+    }
 
     /// <summary>Returns the key of another ID or path of the same item. All other parts are kept.</summary>
     /// <param name="idOrPath">The other ID or path.</param>

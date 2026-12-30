@@ -25,6 +25,7 @@ Stampede-safe(*) in-memory cache for `IItem` results, sitting between `SitecoreF
    - An entry is removed when its fetch ends, also on failure, so a failure is never reused.
    - `InvalidateAsync` replaces the whole dictionary. A fetch that started before it may return old content, so later callers do not join it and its result is not cached. All running fetches are affected, because the aliases of an item are unknown until it arrives.
    - The dictionary is also the state that writes are checked against. Batches do not share fetches, so they take it with `GetState()` before the fetch and pass it to `AddAsync`. `StoreAsync` checks it before and after the writes, and removes what it wrote when an invalidation came in between.
+8. **Base templates have entries of their own.** `ItemCacheKey.ForBaseTemplates` builds the key from the source, database, site and template ID. They have the TTL of items, and `InvalidateAsync` does not remove them.
 
 ## When Modifying
 

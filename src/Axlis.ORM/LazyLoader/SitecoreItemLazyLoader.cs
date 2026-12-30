@@ -17,7 +17,7 @@ namespace Axlis.ORM.LazyLoader;
 /// in ASP.NET Core (no ambient synchronization context) but should be avoided in non-ASP environments.
 /// </para>
 /// </summary>
-public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoader
+public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoader, IBaseTemplateLoader
 {
     private readonly RequestItemLoader _loader;
 
@@ -48,6 +48,9 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
 
     /// <inheritdoc/>
     public bool TryLoadRemainingChildren(Item item) => _loader.TryLoadRemainingChildren(item);
+
+    /// <inheritdoc/>
+    public bool TryLoadBaseTemplates(IReadOnlyCollection<Item> items) => _loader.TryLoadBaseTemplates(items);
 
     private static RequestItemLoader CreateLoader(
         ISitecoreService sitecoreService,

@@ -16,6 +16,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `AxlisGraphQLOptions.Language`, the language of the items to fetch. The default is `en`, the language that was fixed before.
 - `ItemRequest`, with `GetItemAsync<T>`, `GetItemsAsync<T>` and their `WithResult` variants on `ISitecoreFacade`, to fetch an item in another language than the configured one. A part that the source does not support, such as `Version` with GraphQL, throws `NotSupportedException`.
 - One GraphQL endpoint for each site. `SitecoreService` uses the site of the `ItemRequest`, of `ISiteResolver` or of `ISiteContext`, with its endpoint in `AxlisGraphQLOptions.SiteEndpoints` and its API key in the new `SiteApiKeys`. Each site has its own cache entries.
+- `IsOfTemplate<T>()`, which tells whether an item is of the template of a model class, and `ItemTemplate.BaseTemplateIds`. `IBaseTemplateSource` and `IBaseTemplateLoader` are optional interfaces for custom sources and loaders that know base templates.
 - `IItemSource`, the contract for reading items from one kind of Sitecore API. `SitecoreService` implements it. Custom `ISitecoreService` implementations keep working without changes.
 - `SitecoreItemCacheManager.InvalidateAsync(ItemRequest)`, which removes the entries of one language.
 - `Item.Loader`, the loader for the missing parent and children of an item, and `Item.FindField`.
@@ -37,6 +38,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `Axes.GetChildren<T>`, `GetDescendants<T>` and `ClosestParent<T>` return only items of the template in `[SitecoreTemplate]` of `T`, or of one that inherits from it. They returned every item, whatever its template. `ClosestParent<T>` starts at the parent, and not at the item itself. A class without `[SitecoreTemplate]` accepts every item, as before. With GraphQL, this can need one small request for up to 10 templates.
 - `GetItemByPathQuery.Query` and `GetItemFlatQuery.Query` use variables for all arguments, because Experience Edge does not allow a mix of variables and literals. Code that sends these queries itself must also send `language` and `idFormat`, and the page sizes for `GetItemByPathQuery`.
 - Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
 - `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
@@ -69,6 +71,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.
 - `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
+- An ID with dashes and the same ID without them are equal in `ItemTemplate.Equals`, `ItemTemplate.NormalizeGuid` and `ExtendedItemIdComparer`.
 - The log no longer has the GraphQL API key. `IHttpClientFactory` logs all request headers at trace level, and the key was one of them.
 
 ---

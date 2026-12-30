@@ -62,9 +62,12 @@ public class ExtendedItem : BaseItem, IExtendedItem
         get
         {
             var item = RawInnerItem;
-            return new AxesAdapter(item!, item?.Loader ?? _lazyLoader);
+            return new AxesAdapter(item!, GetLoader(item));
         }
     }
+
+    /// <summary>Gets the loader of an item, or the shared one.</summary>
+    internal static IItemLazyLoader? GetLoader(Item? item) => item?.Loader ?? _lazyLoader;
 
     /// <inheritdoc/>
     public string GetCacheKeyValue()

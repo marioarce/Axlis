@@ -14,6 +14,7 @@ namespace Axlis.ORM.LazyLoader;
 internal sealed class ItemFetcher
 {
     private readonly SitecoreItemCacheManager _cacheManager;
+    private int _hasWarnedAboutTemplates;
 
     public ItemFetcher(
         ISitecoreService sitecoreService,
@@ -88,11 +89,96 @@ internal sealed class ItemFetcher
         return items;
     }
 
+    /// <summary>
+    /// Makes the base templates of items known, from the cache or from the source. The source is asked once for each
+    /// template. A source that cannot tell leaves them unknown, with one warning in the log.
+    /// </summary>
+    /// <param name="items">The items.</param>
+    /// <param name="createRequest">Creates the resolved request for the ID of an item.</param>
+    public async Task LoadBaseTemplatesAsync(IReadOnlyCollection<Item> items, Func<string, ItemRequest> createRequest)
+    {
+        if (Source is not IBaseTemplateSource source)
+        {
+            if (Interlocked.Exchange(ref _hasWarnedAboutTemplates, 1) == 0)
+            {
+                Logger?.LogWarning(
+                    "axlis.templates: The source [{Source}] does not implement {Interface}, so Axes.GetChildren<T> and similar methods also return items of templates that do not inherit from the one of T",
+                    Source.Name, nameof(IBaseTemplateSource));
+            }
+
+            return;
+        }
+
+        var missing = new List<TemplateItems>();
+        foreach (var group in items
+            .Where(item => item.Template is ItemTemplate)
+            .GroupBy(item => ItemTemplate.NormalizeGuid(item.Template!.TemplateId)))
+        {
+            var requests = group.Select(item => createRequest(item.Id)).ToList();
+            var template = new TemplateItems(
+                group.Select(item => (ItemTemplate)item.Template!).ToList(),
+                requests,
+                ItemCacheKey.ForBaseTemplates(Source.Name, requests[0], group.Key));
+            if (await _cacheManager.FindBaseTemplatesAsync(template.Key).ConfigureAwait(false) is { } known)
+            {
+                template.Set(known);
+            }
+            else
+            {
+                missing.Add(template);
+            }
+        }
+
+        // One item for each template. If it no longer exists, the others can still tell.
+        missing = await AskAsync(source, missing, template => template.Requests.Take(1)).ConfigureAwait(false);
+        missing = await AskAsync(source, missing, template => template.Requests.Skip(1)).ConfigureAwait(false);
+
+        // None of the items exists any more, so they are of no template that anybody asks for.
+        missing.ForEach(template => template.Set([]));
+    }
+
+    /// <summary>Asks for the base templates, and returns the templates without an answer.</summary>
+    private async Task<List<TemplateItems>> AskAsync(
+        IBaseTemplateSource source, List<TemplateItems> templates, Func<TemplateItems, IEnumerable<ItemRequest>> select)
+    {
+        var questions = templates
+            .SelectMany(template => select(template).Select(request => (Template: template, Request: request)))
+            .ToList();
+        if (questions.Count == 0)
+        {
+            return templates;
+        }
+
+        var answers = await source.GetBaseTemplateIdsAsync(questions.ConvertAll(question => question.Request)).ConfigureAwait(false);
+        var answered = questions
+            .Zip(answers, (question, ids) => (question.Template, Ids: ids))
+            .Where(answer => answer.Ids != null)
+            .DistinctBy(answer => answer.Template)
+            .ToList();
+        foreach (var (template, ids) in answered)
+        {
+            template.Set(ids!);
+            await _cacheManager.StoreBaseTemplatesAsync(template.Key, ids!).ConfigureAwait(false);
+        }
+
+        return templates.Except(answered.Select(answer => answer.Template)).ToList();
+    }
+
     private void AttachLoader(IItem? item, ItemRequest resolved)
     {
         if (item is Item { Loader: null, HasReader: false } fetched)
         {
             ItemGraph.AttachLoader(fetched, new RequestItemLoader(this, resolved));
         }
+    }
+
+    /// <summary>The items of one template that need to know its base templates.</summary>
+    private sealed class TemplateItems(List<ItemTemplate> templates, List<ItemRequest> requests, string key)
+    {
+        public List<ItemRequest> Requests { get; } = requests;
+
+        public string Key { get; } = key;
+
+        public void Set(IReadOnlyCollection<string> ids) => templates.ForEach(template => template.SetBaseTemplateIds(ids));
     }
 }

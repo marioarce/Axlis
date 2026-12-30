@@ -144,26 +144,19 @@ Axlis ships with commonly used Sitecore system templates in `Axlis.ORM.Core`:
 
 ## Template IDs
 
-The `[SitecoreTemplate]` attribute accepts either:
-- A raw GUID string: `"{6D1CD897-1936-4A3A-A511-289A94C2A7B1}"`
-- The template name (used for documentation; not currently used for runtime lookup)
-
-A static `TemplateId` convention is recommended for use with `Axes.GetChildren`:
+Put the ID of the Sitecore template in the `[SitecoreTemplate]` attribute, in any GUID format. `Axes.GetChildren<T>`, `GetDescendants<T>` and `ClosestParent<T>` use it to return only items of that template, or of a template that inherits from it:
 
 ```csharp
 [SitecoreTemplate("{6D1CD897-1936-4A3A-A511-289A94C2A7B1}")]
 public class ArticlePage : ExtendedItem
 {
-    public static readonly string TemplateId = "{6D1CD897-1936-4A3A-A511-289A94C2A7B1}";
-
     // ... fields
 }
 
-// Usage with Axes
-var articles = page?.Axes.GetChildren(i =>
-    string.Equals(i.InnerItem?.Template?.Id, ArticlePage.TemplateId,
-        StringComparison.OrdinalIgnoreCase));
+var articles = page?.Axes.GetChildren<ArticlePage>();
 ```
+
+The attribute also accepts a name, for documentation. Then there is nothing to compare with, and the class accepts every item. See [Which items count as `T`](Axes.md#which-items-count-as-t).
 
 ---
 

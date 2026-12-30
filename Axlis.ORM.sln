@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -22,6 +22,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Tests", "tests\Axlis.ORM.Tests\Axlis.ORM.Tests.csproj", "{E54BE6AC-F4F8-429F-97AD-D781C53A3BAA}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Core.NetFramework", "tests\Axlis.ORM.Core.NetFramework\Axlis.ORM.Core.NetFramework.csproj", "{AC219E55-13C5-446B-8FB7-8C6FE1770583}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Contracts", "tests\Axlis.ORM.Contracts\Axlis.ORM.Contracts.csproj", "{B79FB066-2D50-4886-A71B-719D6CF979DF}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -64,6 +66,10 @@ Global
 		{AC219E55-13C5-446B-8FB7-8C6FE1770583}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AC219E55-13C5-446B-8FB7-8C6FE1770583}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AC219E55-13C5-446B-8FB7-8C6FE1770583}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B79FB066-2D50-4886-A71B-719D6CF979DF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B79FB066-2D50-4886-A71B-719D6CF979DF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B79FB066-2D50-4886-A71B-719D6CF979DF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B79FB066-2D50-4886-A71B-719D6CF979DF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{58B092E4-2919-4960-BA14-EE09410C1659} = {8BC16A2C-CB9A-4A50-A429-EC5170863742}
@@ -74,5 +80,6 @@ Global
 		{E08A0FEF-949F-41E8-A668-F2505B8B60FF} = {6263F79D-D5A2-44A8-B433-902B35C759AB}
 		{E54BE6AC-F4F8-429F-97AD-D781C53A3BAA} = {6263F79D-D5A2-44A8-B433-902B35C759AB}
 		{AC219E55-13C5-446B-8FB7-8C6FE1770583} = {6263F79D-D5A2-44A8-B433-902B35C759AB}
+		{B79FB066-2D50-4886-A71B-719D6CF979DF} = {6263F79D-D5A2-44A8-B433-902B35C759AB}
 	EndGlobalSection
 EndGlobal

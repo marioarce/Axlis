@@ -44,9 +44,10 @@ public sealed class AxesAdapter : IAxes
     {
         get
         {
-            if (_item.HasChildren && !_item.AreChildrenLoaded)
+            if (_item.HasChildren && !_item.AreChildrenLoaded && !TryLoadChildren())
             {
-                TryUpdateAxes();
+                // An incomplete list looks like a complete one, so it is not returned.
+                return null;
             }
 
             var children = _item.ChildrenData?.Children;
@@ -145,7 +146,28 @@ public sealed class AxesAdapter : IAxes
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private void TryUpdateAxes()
+    /// <summary>Loads all children. Returns <c>false</c> when only some of them could be loaded.</summary>
+    private bool TryLoadChildren()
+    {
+        if (_loader is not IItemChildrenLoader childrenLoader)
+        {
+            TryUpdateAxes();
+            return true;
+        }
+
+        if (_item.ChildrenData?.Children == null)
+        {
+            // Complete the loaded item first. It may be the cached one, which later requests use.
+            TryUpdateAxes(fetched => IsCompleted(fetched, childrenLoader));
+        }
+
+        return IsCompleted(_item, childrenLoader);
+    }
+
+    private static bool IsCompleted(Item item, IItemChildrenLoader childrenLoader)
+        => item.ChildrenData?.IsPartial != true || childrenLoader.TryLoadRemainingChildren(item);
+
+    private void TryUpdateAxes(Action<Item>? prepare = null)
     {
         if (_item.IsFullyLoaded || _loader == null)
         {
@@ -160,15 +182,15 @@ public sealed class AxesAdapter : IAxes
                 return;
             }
 
-            var fetchedChildren = fetched.ChildrenData?.Children;
-            var fetchedTotal = fetched.ChildrenData?.TotalCount;
+            prepare?.Invoke(fetched);
+            var fetchedData = fetched.ChildrenData;
 
             var cachedIsPartial = _item.ChildrenData?.TotalCount.HasValue == true
                 && _item.ChildrenData.Children?.Count < _item.ChildrenData.TotalCount;
 
-            if ((_item.ChildrenData?.Children == null || cachedIsPartial) && fetchedChildren != null)
+            if ((_item.ChildrenData?.Children == null || cachedIsPartial) && fetchedData?.Children != null)
             {
-                _item.SetChildrenData(fetchedChildren, fetchedTotal);
+                _item.SetChildrenData(fetchedData.Children, fetchedData.TotalCount, fetchedData.EndCursor);
             }
 
             if (fetched.Parent != null)

@@ -54,6 +54,18 @@ public sealed class QueryVariablesTests
         Assert.DoesNotContain("\"", request.Query);
     }
 
+    /// <summary>The address of a link is only in its <c>jsonValue</c>.</summary>
+    [Theory]
+    [MemberData(nameof(Calls))]
+    public async Task Query_AsksForTheJsonValueOfLinks(string call)
+    {
+        var request = await SendAsync(call, new AxlisGraphQLOptions());
+
+        var links = Regex.Matches(request.Query, @"\.\.\. on LinkField \{[^}]*").Select(match => match.Value).ToList();
+        Assert.NotEmpty(links);
+        Assert.All(links, link => Assert.Matches(@"\n\s*jsonValue\s", link));
+    }
+
     /// <summary>The query declares exactly the variables that are used and sent. Servers reject anything else.</summary>
     [Theory]
     [MemberData(nameof(Calls))]

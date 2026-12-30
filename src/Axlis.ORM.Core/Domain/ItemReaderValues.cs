@@ -44,7 +44,9 @@ internal sealed class ItemReaderValues(IItemReader reader)
 
     public IReadOnlyCollection<IItemTemplateField> Fields => _fields.Get(ReadFields);
 
-    public ItemTemplateField? FindField(string name) => _fieldsByName.GetOrAdd(name, reader.FindField);
+    // Without a name there is no field, as for an item that has all its fields already.
+    public ItemTemplateField? FindField(string? name)
+        => name == null ? null : _fieldsByName.GetOrAdd(name, reader.FindField);
 
     // A field that was already read by its name stays the same object.
     private IReadOnlyCollection<IItemTemplateField> ReadFields()

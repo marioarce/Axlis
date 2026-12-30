@@ -17,16 +17,15 @@ public sealed class ItemTemplateField : IItemTemplateField
     private readonly Func<Item?>? _readTargetItem;
     private readonly Func<IReadOnlyList<Item>>? _readTargetItems;
 
-    private ItemFieldValues? _values;
-    private IReadOnlyList<Item>? _targetItems;
-    private Item? _targetItem;
+    private ReadOnce<ItemFieldValues> _values;
+    private ReadOnce<IReadOnlyList<Item>?> _targetItems;
+    private ReadOnce<Item?> _targetItem;
 
     private ItemTemplateField(string id, string name)
     {
         Id = id;
         Name = name;
         Typename = string.Empty;
-        _values = NoValues;
     }
 
     /// <summary>
@@ -63,7 +62,7 @@ public sealed class ItemTemplateField : IItemTemplateField
         Name = name;
         StringValue = value;
         Typename = typename;
-        _values = new ItemFieldValues
+        _values.Set(new ItemFieldValues
         {
             BoolValue = boolValue,
             NumberValue = numberValue,
@@ -82,9 +81,9 @@ public sealed class ItemTemplateField : IItemTemplateField
             Count = count,
             TargetIds = targetIds,
             TargetId = targetId
-        };
-        _targetItems = targetItems;
-        _targetItem = targetItem;
+        });
+        if (targetItems != null) _targetItems.Set(targetItems);
+        if (targetItem != null) _targetItem.Set(targetItem);
         IsTargetItemsLoaded = isTargetItemsLoaded;
         IsTargetItemLoaded = isTargetItemLoaded;
     }
@@ -184,7 +183,6 @@ public sealed class ItemTemplateField : IItemTemplateField
         Unversioned = unversioned;
         IsTargetItemsLoaded = true;
         IsTargetItemLoaded = true;
-        _values = readValues == null ? NoValues : null;
         _readValues = readValues;
         _readTargetItem = readTargetItem;
         _readTargetItems = readTargetItems;
@@ -274,13 +272,13 @@ public sealed class ItemTemplateField : IItemTemplateField
     /// <summary>Gets the referenced item IDs (MultilistField).</summary>
     public IReadOnlyList<string?>? TargetIds => Values.TargetIds;
     /// <summary>Gets the referenced items (MultilistField), already converted to <see cref="Item"/>.</summary>
-    public IReadOnlyList<Item>? TargetItems => ReadOnce(ref _targetItems, _readTargetItems);
+    public IReadOnlyList<Item>? TargetItems => _readTargetItems == null ? _targetItems.Current : _targetItems.Get(_readTargetItems);
 
     // LookupField (ItemReferenceField)
     /// <summary>Gets the referenced item ID (LookupField / Droplink).</summary>
     public string? TargetId => Values.TargetId;
     /// <summary>Gets the referenced item (LookupField / Droplink), already converted to <see cref="Item"/>.</summary>
-    public Item? TargetItem => ReadOnce(ref _targetItem, _readTargetItem);
+    public Item? TargetItem => _readTargetItem == null ? _targetItem.Current : _targetItem.Get(_readTargetItem);
 
     /// <summary>Gets a value indicating whether <see cref="TargetItems"/> was fetched (vs. truncated by query depth).</summary>
     public bool IsTargetItemsLoaded { get; }
@@ -288,22 +286,10 @@ public sealed class ItemTemplateField : IItemTemplateField
     public bool IsTargetItemLoaded { get; }
 
     /// <summary>Gets the referenced item if it is already there. Reads nothing.</summary>
-    internal Item? LoadedTargetItem => Volatile.Read(ref _targetItem);
+    internal Item? LoadedTargetItem => _targetItem.Current;
 
     /// <summary>Gets the referenced items if they are already there. Reads nothing.</summary>
-    internal IReadOnlyList<Item>? LoadedTargetItems => Volatile.Read(ref _targetItems);
+    internal IReadOnlyList<Item>? LoadedTargetItems => _targetItems.Current;
 
-    private ItemFieldValues Values => ReadOnce(ref _values, _readValues) ?? NoValues;
-
-    private static T? ReadOnce<T>(ref T? kept, Func<T?>? read) where T : class
-    {
-        var value = Volatile.Read(ref kept);
-        if (value != null || read == null)
-        {
-            return value;
-        }
-
-        var created = read();
-        return Interlocked.CompareExchange(ref kept, created, null) ?? created;
-    }
+    private ItemFieldValues Values => (_readValues == null ? _values.Current : _values.Get(_readValues)) ?? NoValues;
 }

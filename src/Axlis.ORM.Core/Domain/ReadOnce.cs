@@ -11,7 +11,7 @@ internal struct ReadOnce<T>
     private Box? _box;
 
     /// <summary>Gets the value if it is known. Reads nothing.</summary>
-    public readonly T? Current => _box is { } box ? box.Value : default;
+    public T? Current => Volatile.Read(ref _box) is { } box ? box.Value : default;
 
     /// <summary>Gets the kept value, or reads and keeps it.</summary>
     /// <param name="read">Reads the value. When it throws, nothing is kept, and the next call reads again.</param>

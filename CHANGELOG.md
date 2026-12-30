@@ -9,8 +9,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
+
 ### Fixed
 
+- A full fetch or a lazy load after `GetItemFlat*` returns the parent and children. Flat and full items shared a cache entry, so the item stayed without them until it expired. Flat requests can still use a full entry.
+- `SitecoreItemCacheManager.InvalidateAsync` removes the flat and full entries of an item, by ID and by path. It removed only the exact key it was given.
+- Cached items are found by any GUID format of their ID, and by their path in any letter case, with or without a trailing slash.
 - An item that appears more than once in a response is now converted every time. The second of two fields with the same target was `null`, and so was the parent of every child after the first.
 - The parent of a child is now the item that holds it, with its reference fields filled. The first child had a parent copy without the targets of its reference fields. Parent and children point to each other, so serializing an `Item` directly now meets a cycle.
 - A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.

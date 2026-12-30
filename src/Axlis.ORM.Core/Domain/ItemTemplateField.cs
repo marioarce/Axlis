@@ -1,4 +1,6 @@
+#if NET8_0_OR_GREATER
 using System.Text.Json;
+#endif
 
 namespace Axlis.ORM.Core;
 
@@ -16,6 +18,64 @@ public sealed class ItemTemplateField : IItemTemplateField
         Typename = string.Empty;
     }
 
+    /// <summary>
+    /// Creates a field from its raw text and, where the source has them, its typed values.
+    /// </summary>
+    public ItemTemplateField(
+        string id,
+        string name,
+        string? value,
+        string typename,
+        bool? boolValue = null,
+        double? numberValue = null,
+        long? dateValue = null,
+        string? description = null,
+        string? extension = null,
+        string? keywords = null,
+        int? height = null,
+        int? width = null,
+        int? size = null,
+        string? src = null,
+        string? title = null,
+        string? linkType = null,
+        string? text = null,
+        string? target = null,
+        int? count = null,
+        IReadOnlyList<string?>? targetIds = null,
+        IReadOnlyList<Item>? targetItems = null,
+        string? targetId = null,
+        Item? targetItem = null,
+        bool isTargetItemsLoaded = true,
+        bool isTargetItemLoaded = true)
+    {
+        Id = id;
+        Name = name;
+        StringValue = value;
+        Typename = typename;
+        BoolValue = boolValue;
+        NumberValue = numberValue;
+        DateValue = dateValue;
+        Description = description;
+        Extension = extension;
+        Keywords = keywords;
+        Height = height;
+        Width = width;
+        Size = size;
+        Src = src;
+        Title = title;
+        LinkType = linkType;
+        Text = text;
+        Target = target;
+        Count = count;
+        TargetIds = targetIds;
+        TargetItems = targetItems;
+        TargetId = targetId;
+        TargetItem = targetItem;
+        IsTargetItemsLoaded = isTargetItemsLoaded;
+        IsTargetItemLoaded = isTargetItemLoaded;
+    }
+
+#if NET8_0_OR_GREATER
     /// <summary>
     /// Full constructor used by <c>ItemConverter</c>.
     /// </summary>
@@ -46,34 +106,36 @@ public sealed class ItemTemplateField : IItemTemplateField
         Item? targetItem = null,
         bool isTargetItemsLoaded = true,
         bool isTargetItemLoaded = true)
+        : this(
+            id,
+            name,
+            value,
+            typename,
+            boolValue,
+            numberValue,
+            dateValue,
+            description,
+            extension,
+            keywords,
+            height,
+            width,
+            size,
+            src,
+            title,
+            linkType,
+            text,
+            target,
+            count,
+            targetIds,
+            targetItems,
+            targetId,
+            targetItem,
+            isTargetItemsLoaded,
+            isTargetItemLoaded)
     {
-        Id = id;
-        Name = name;
-        StringValue = value;
         JsonValue = jsonElement;
-        Typename = typename;
-        BoolValue = boolValue;
-        NumberValue = numberValue;
-        DateValue = dateValue;
-        Description = description;
-        Extension = extension;
-        Keywords = keywords;
-        Height = height;
-        Width = width;
-        Size = size;
-        Src = src;
-        Title = title;
-        LinkType = linkType;
-        Text = text;
-        Target = target;
-        Count = count;
-        TargetIds = targetIds;
-        TargetItems = targetItems;
-        TargetId = targetId;
-        TargetItem = targetItem;
-        IsTargetItemsLoaded = isTargetItemsLoaded;
-        IsTargetItemLoaded = isTargetItemLoaded;
     }
+#endif
 
     /// <summary>Returns a sentinel empty field for the given field name (used when a field is missing on an item).</summary>
     public static ItemTemplateField Empty(string fieldName) => new(string.Empty, fieldName);
@@ -101,8 +163,10 @@ public sealed class ItemTemplateField : IItemTemplateField
     public string? StringValue { get; }
     /// <summary>Gets the GraphQL __typename (e.g. "TextField", "ImageField").</summary>
     public string Typename { get; }
+#if NET8_0_OR_GREATER
     /// <summary>Gets the raw JSON element of the field, if available.</summary>
     public JsonElement? JsonValue { get; }
+#endif
 
     // Typed values
     /// <summary>Gets the boolean value (CheckboxField).</summary>

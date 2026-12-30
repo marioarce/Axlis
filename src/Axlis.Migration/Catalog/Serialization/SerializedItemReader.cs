@@ -85,7 +85,7 @@ internal static class SerializedItemReader
             var key = content[..colon];
             var text = content[(colon + 1)..];
             text = text.StartsWith(' ') ? text[1..] : text;
-            var value = text is "|" or "|-" or "|+" ? ReadBlock(lines, ref index) : Unquote(text);
+            var value = StartsBlock(text) ? ReadBlock(lines, ref index) : Unquote(text);
 
             if (isHeader)
             {
@@ -104,32 +104,28 @@ internal static class SerializedItemReader
         return Create(file, lineNumber, header, "ID", "Parent", "Template", "Path", fields);
     }
 
-    /// <summary>Reads the lines of a text block. Its first line sets the indent, which differs between tools.</summary>
+    /// <summary>Whether the text is '|', with or without an indent number and a sign for the last line breaks.</summary>
+    private static bool StartsBlock(string text)
+        => text.StartsWith('|') && text.AsSpan(1).TrimStart("123456789").TrimEnd("+-").IsEmpty;
+
+    /// <summary>
+    /// Reads the lines of a text block: all that are indented deeper than its key. The smallest indent is removed,
+    /// because the indent differs between tools and the value itself can start with spaces.
+    /// </summary>
     private static string ReadBlock(List<string> lines, ref int index)
     {
-        var keyIndent = lines[index].Length - lines[index].TrimStart(' ', '-').Length;
-        var indent = -1;
+        static int Indent(string line) => line.Length - line.TrimStart(' ').Length;
+
+        var keyIndent = Indent(lines[index]);
         var block = new List<string>();
-        while (index + 1 < lines.Count)
+        while (index + 1 < lines.Count && (string.IsNullOrWhiteSpace(lines[index + 1]) || Indent(lines[index + 1]) > keyIndent))
         {
-            var line = lines[index + 1];
-            var lineIndent = line.Length - line.TrimStart(' ').Length;
-            var isBlank = string.IsNullOrWhiteSpace(line);
-            if (!isBlank && indent < 0)
-            {
-                indent = lineIndent > keyIndent ? lineIndent : int.MaxValue;
-            }
-
-            if (!isBlank && lineIndent < indent)
-            {
-                break;
-            }
-
-            block.Add(isBlank ? string.Empty : line[indent..]);
             index++;
+            block.Add(string.IsNullOrWhiteSpace(lines[index]) ? string.Empty : lines[index]);
         }
 
-        return string.Join('\n', block).TrimEnd('\n');
+        var indent = block.Where(line => line.Length > 0).Select(Indent).DefaultIfEmpty().Min();
+        return string.Join('\n', block.Select(line => line.Length > 0 ? line[indent..] : line)).TrimEnd('\n');
     }
 
     private static string Unquote(string value)

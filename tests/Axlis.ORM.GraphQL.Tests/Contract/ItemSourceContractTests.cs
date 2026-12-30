@@ -119,6 +119,8 @@ public sealed class ItemSourceContractTests
     [InlineData("The pages of children are complete")]
     [InlineData("An item without children has an empty page")]
     [InlineData("Another language has other values")]
+    [InlineData("The base templates of an item are known")]
+    [InlineData("Typed navigation gives only items of the template")]
     [InlineData("Another site has other values")]
     [InlineData("An item without a version in the language is null")]
     public async Task WrongSource_FailsTheCheck(string check)
@@ -235,7 +237,7 @@ public sealed class ItemSourceContractTests
     }
 
     /// <summary>Makes the mistakes that a new source can easily make.</summary>
-    private sealed class WrongSource(IItemSource inner) : IItemSource
+    private sealed class WrongSource(IItemSource inner) : IItemSource, IBaseTemplateSource
     {
         public string Name => inner.Name;
 
@@ -252,6 +254,11 @@ public sealed class ItemSourceContractTests
         // Leaves out the items that do not exist.
         public async Task<IReadOnlyList<IItem?>> GetItemsAsync(IReadOnlyList<ItemRequest> requests, CancellationToken ct = default)
             => (await inner.GetItemsAsync(requests, ct)).Where(item => item != null).ToList();
+
+        // Gives only the direct base templates.
+        public async Task<IReadOnlyList<IReadOnlyCollection<string>?>> GetBaseTemplateIdsAsync(
+            IReadOnlyList<ItemRequest> items, CancellationToken ct = default)
+            => (await ((IBaseTemplateSource)inner).GetBaseTemplateIdsAsync(items, ct)).Select(ids => ids?.Take(1).ToList()).ToList();
 
         // Ignores the cursor, and gives null for an empty page.
         public async Task<ItemChildrenPage?> GetChildrenAsync(ItemRequest parent, string? after, CancellationToken ct = default)

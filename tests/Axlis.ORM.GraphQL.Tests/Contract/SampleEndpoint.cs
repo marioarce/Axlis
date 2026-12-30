@@ -23,6 +23,8 @@ internal sealed class SampleEndpoint : HttpMessageHandler
     // What the queries ask for. Lists of targets have no format in the queries, so here they have another one.
     private const string IdFormat = QueryVariables.IdFormat;
 
+    private const string StandardTemplate = "1930bbeb-7805-471a-a3be-4858ac7cf696";
+
     private static readonly Guid Template = CreateId(9000);
 
     private readonly List<SampleItem> _items = CreateItems();
@@ -108,7 +110,15 @@ internal sealed class SampleEndpoint : HttpMessageHandler
         ["path"] = item.Path,
         ["version"] = 1,
         ["hasChildren"] = _items.Exists(other => GetParent(other) == item),
-        ["template"] = new { id = Template.ToString(IdFormat), name = "Sample Page" },
+        ["template"] = new
+        {
+            id = Template.ToString(IdFormat),
+            name = "Sample Page",
+            baseTemplates = new[]
+            {
+                new { id = CreateId(9001).ToString(IdFormat), baseTemplates = new[] { new { id = StandardTemplate } } }
+            }
+        },
         ["fields"] = WriteFields(item, language, withTargets)
     };
 

@@ -65,7 +65,7 @@ public static class CommandLine
             return RejectArguments(error, $"Unknown option '{unknown}'.");
         }
 
-        if (rest.Where(arg => arg != "--json").ToArray() is not [{ Length: > 0 } folder])
+        if (rest.Where(arg => arg != "--json").ToArray() is not [var folder] || string.IsNullOrWhiteSpace(folder))
         {
             return RejectArguments(error, "The command needs one folder.");
         }

@@ -70,6 +70,18 @@ public sealed class CommandLineTests
         Assert.Contains(expected, error, StringComparison.Ordinal);
     }
 
+    /// <summary>A script with an empty variable passes a blank folder.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Scan_RejectsABlankFolder(string folder)
+    {
+        var (exitCode, _, error) = Run("migrate", "scan", folder);
+
+        Assert.Equal(CommandLine.InvalidArguments, exitCode);
+        Assert.Contains("needs one folder", error, StringComparison.Ordinal);
+    }
+
     /// <summary>The help shows the usage of the command.</summary>
     [Theory]
     [InlineData("--help")]

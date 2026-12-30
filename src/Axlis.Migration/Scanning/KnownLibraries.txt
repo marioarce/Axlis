@@ -1,0 +1,418 @@
+// The names that the scan has to recognize, written as C# so that the compiler finds them through using directives,
+// aliases, base classes and members. Only names and shapes matter here: this is never run and never published.
+// Some library classes are interfaces here, which saves repeating their members.
+// "params object[] rest" stands for the arguments that differ between overloads.
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+
+namespace Sitecore
+{
+    using Sitecore.Data;
+    using Sitecore.Data.Items;
+
+    public static class Context
+    {
+        public static Item Item { get; set; }
+        public static Database Database { get; set; }
+        public static Database ContentDatabase { get; set; }
+    }
+}
+
+namespace Sitecore.Data
+{
+    using Sitecore.Data.Items;
+
+    public sealed class ID { }
+
+    public class Database
+    {
+        public Item GetItem(params object[] rest) => null;
+        public Item[] SelectItems(string query) => null;
+        public Item SelectSingleItem(string query) => null;
+    }
+}
+
+namespace Sitecore.Data.Items
+{
+    using Sitecore.Data.Fields;
+
+    public class Item
+    {
+        public ID ID => null;
+        public Item Parent => null;
+        public IEnumerable<Item> Children => null;
+        public IEnumerable<Item> GetChildren(params object[] rest) => null;
+        public Database Database => null;
+        public FieldCollection Fields => null;
+        public string this[string field] { get => null; set { } }
+    }
+}
+
+namespace Sitecore.Data.Fields
+{
+    public class Field { }
+
+    public class FieldCollection
+    {
+        public Field this[string name] => null;
+        public Field this[ID id] => null;
+    }
+}
+
+namespace Sitecore.ContentSearch
+{
+    public interface IProviderSearchContext { }
+}
+
+namespace Glass.Mapper.Sc
+{
+    public interface ISitecoreService
+    {
+        T AddVersion<T>(params object[] rest);
+        T Cast<T>(params object[] rest);
+        T CreateItem<T>(params object[] rest);
+        object CreateItem(params object[] rest);
+        T CreateType<T>(params object[] rest);
+        object CreateType(params object[] rest);
+        IEnumerable<T> GetItems<T>(params object[] rest);
+        IEnumerable<object> GetItems(params object[] rest);
+        T GetItem<T>(params object[] rest);
+        object GetItem(params object[] rest);
+        void Delete<T>(params object[] rest);
+        void DeleteItem(params object[] rest);
+        void Map<T>(params object[] rest);
+        void MoveItem(params object[] rest);
+        void Populate<T>(params object[] rest);
+        IEnumerable<T> Query<T>(params object[] rest);
+        T QuerySingle<T>(params object[] rest);
+        void Save<T>(params object[] rest);
+        void SaveItem(params object[] rest);
+        void WriteToItem<T>(params object[] rest);
+    }
+
+    public interface ISitecoreContext : ISitecoreService
+    {
+        T GetCurrentItem<T>(params object[] rest);
+        object GetCurrentItem(params object[] rest);
+        T GetHomeItem<T>(params object[] rest);
+        T GetRootItem<T>(params object[] rest);
+        IEnumerable<T> QueryRelative<T>(params object[] rest);
+        T QuerySingleRelative<T>(params object[] rest);
+    }
+
+    public interface SitecoreService : ISitecoreService { }
+
+    public interface SitecoreContext : SitecoreService, ISitecoreContext { }
+
+    public interface IGlassHtml
+    {
+        object BeginRenderLink<T>(T model, Expression<Func<T, object>> field, params object[] rest);
+        string Editable<T>(T model, Expression<Func<T, object>> field, params object[] rest);
+        string EditableIf<T>(T model, Func<bool> predicate, Expression<Func<T, object>> field, params object[] rest);
+        object EditFrame(params object[] rest);
+        object EditFrame<T>(T model, params object[] rest);
+        T GetRenderingParameters<T>(params object[] rest);
+        string ProtectMediaUrl(string url);
+        string RenderImage<T>(T model, Expression<Func<T, object>> field, params object[] rest);
+        string RenderImageUrl<T>(T model, Expression<Func<T, object>> field, params object[] rest);
+        string RenderLink<T>(T model, Expression<Func<T, object>> field, params object[] rest);
+    }
+
+    public interface GlassHtml : IGlassHtml { }
+
+    public static class ExtensionMethods
+    {
+        public static bool HasValue(this Fields.Image image) => false;
+        public static bool HasValue(this Fields.Link link) => false;
+    }
+}
+
+namespace Glass.Mapper.Sc.Fields
+{
+    public class File
+    {
+        public Guid Id { get; set; }
+        public string Src { get; set; }
+    }
+
+    public class HtmlEncodedString { }
+
+    public class Image
+    {
+        public string Alt { get; set; }
+        public string Src { get; set; }
+    }
+
+    public class Link
+    {
+        public string Text { get; set; }
+        public string Url { get; set; }
+    }
+}
+
+namespace Glass.Mapper.Sc.Configuration.Attributes
+{
+    public class SitecoreChildrenAttribute : Attribute { }
+    public class SitecoreFieldAttribute : Attribute { }
+    public class SitecoreFieldFieldValueAttribute : Attribute { }
+    public class SitecoreIdAttribute : Attribute { }
+    public class SitecoreIgnoreAttribute : Attribute { }
+    public class SitecoreInfoAttribute : Attribute { }
+    public class SitecoreItemAttribute : Attribute { }
+    public class SitecoreLinkedAttribute : Attribute { }
+    public class SitecoreNodeAttribute : Attribute { }
+    public class SitecoreParentAttribute : Attribute { }
+    public class SitecoreQueryAttribute : Attribute { }
+    public class SitecoreSelfAttribute : Attribute { }
+    public class SitecoreTypeAttribute : Attribute { }
+}
+
+namespace Glass.Mapper.Sc.Configuration.Fluent
+{
+    public class SitecoreType<T> { }
+}
+
+namespace Glass.Mapper.Sc.Maps
+{
+    public abstract class SitecoreGlassMap<T> { }
+}
+
+namespace Glass.Mapper.Sc.Web
+{
+    using Sitecore.Data.Items;
+
+    public interface IRequestContext
+    {
+        ISitecoreService SitecoreService { get; }
+        Item ContextItem { get; }
+        T GetContextItem<T>(params object[] rest);
+        T GetHomeItem<T>(params object[] rest);
+        T GetRootItem<T>(params object[] rest);
+    }
+
+    public interface RequestContext : IRequestContext { }
+}
+
+namespace Glass.Mapper.Sc.Web.Mvc
+{
+    using Sitecore.Data.Items;
+
+    public interface IMvcContext : IRequestContext
+    {
+        new ISitecoreService SitecoreService { get; }
+        IGlassHtml GlassHtml { get; set; }
+        bool HasDataSource { get; }
+        Item DataSourceItem { get; }
+        T GetDataSourceItem<T>(params object[] rest);
+        T GetPageContextItem<T>(params object[] rest);
+        T GetRenderingItem<T>(params object[] rest);
+        T GetRenderingParameters<T>(params object[] rest);
+    }
+
+    public interface MvcContext : RequestContext, IMvcContext { }
+
+    public abstract class GlassController
+    {
+        public IMvcContext MvcContext { get; set; }
+        public ISitecoreContext SitecoreContext { get; set; }
+        public IGlassHtml GlassHtml => null;
+        protected T GetContext<T>(params object[] rest) => default;
+        protected T GetDataSource<T>(params object[] rest) => default;
+        protected T GetLayout<T>(params object[] rest) => default;
+        protected T GetRenderingParameters<T>(params object[] rest) => default;
+    }
+
+    public abstract class GlassView<TModel>
+    {
+        public IMvcContext MvcContext { get; set; }
+        public TModel Model => default;
+        public T GetContext<T>(params object[] rest) => default;
+        public T GetDataSource<T>(params object[] rest) => default;
+        public T GetRenderingParameters<T>(params object[] rest) => default;
+        public object Editable(Expression<Func<TModel, object>> field, params object[] rest) => null;
+        public object Editable<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+        public object RenderImage(Expression<Func<TModel, object>> field, params object[] rest) => null;
+        public object RenderImage<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+        public object RenderLink(Expression<Func<TModel, object>> field, params object[] rest) => null;
+        public object RenderLink<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+    }
+}
+
+namespace Glass.Mapper.Sc.Web.WebForms
+{
+    public interface IWebFormsContext : IRequestContext
+    {
+        IGlassHtml GlassHtml { get; set; }
+        T GetDataSourceItem<T>(params object[] rest);
+    }
+
+    public interface WebFormsContext : RequestContext, IWebFormsContext { }
+}
+
+namespace Glass.Mapper.Sc.Web.WebForms.Ui
+{
+    public abstract class AbstractGlassUserControl
+    {
+        public T GetContext<T>(params object[] rest) => default;
+        public T GetDataSource<T>(params object[] rest) => default;
+        public T GetLayoutItem<T>(params object[] rest) => default;
+        public T GetRenderingParameters<T>(params object[] rest) => default;
+        public string Editable<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+        public string RenderImage<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+        public string RenderLink<T>(T model, Expression<Func<T, object>> field, params object[] rest) => null;
+    }
+
+    public abstract class GlassUserControl<T> : AbstractGlassUserControl
+    {
+        public T Model => default;
+        public string Editable(Expression<Func<T, object>> field, params object[] rest) => null;
+        public string RenderImage(Expression<Func<T, object>> field, params object[] rest) => null;
+        public string RenderLink(Expression<Func<T, object>> field, params object[] rest) => null;
+    }
+
+    public abstract class AbstractGlassWebControl { }
+
+    public abstract class GlassWebControl<T> : AbstractGlassWebControl
+    {
+        public T Model => default;
+    }
+}
+
+namespace Synthesis
+{
+    using System.Linq;
+    using Sitecore.ContentSearch;
+    using Sitecore.Data.Fields;
+    using Sitecore.Data.Items;
+    using Synthesis.FieldTypes;
+
+    public interface IStandardTemplateItem
+    {
+        string Name { get; set; }
+        string DisplayName { get; set; }
+        IEnumerable<IStandardTemplateItem> Children { get; }
+        Item InnerItem { get; }
+        string Url { get; }
+    }
+
+    public abstract class StandardTemplateItem : IStandardTemplateItem
+    {
+        public string Name { get; set; }
+        public string DisplayName { get; set; }
+        public IEnumerable<IStandardTemplateItem> Children => null;
+        public Item InnerItem => null;
+        public string Url => null;
+    }
+
+    public static class ItemExtensions
+    {
+        public static TTemplate As<TTemplate>(this Item item) => default;
+        public static IStandardTemplateItem AsStronglyTyped(this Item item) => null;
+        public static IEnumerable<TTemplate> AsStronglyTypedCollectionOf<TTemplate>(this IEnumerable<Item> items) => null;
+        public static IEnumerable<IStandardTemplateItem> AsStronglyTypedCollection(this IEnumerable<Item> items) => null;
+    }
+
+    public static class FieldExtensions
+    {
+        public static TField As<TField>(this Field field) => default;
+        public static FieldType AsStronglyTyped(this Field field) => null;
+    }
+
+    public static class ContentSearchExtensions
+    {
+        public static IQueryable<TResult> GetSynthesisQueryable<TResult>(this IProviderSearchContext context, params object[] rest) => null;
+        public static IQueryable<TResult> ApplyStandardFilters<TResult>(this IQueryable<TResult> query) => null;
+        public static IEnumerable<TResult> WhereResultIsValidDatabaseItem<TResult>(this IQueryable<TResult> query) => null;
+        public static IEnumerable<TResult> TakeValidDatabaseItems<TResult>(this IQueryable<TResult> query, int count) => null;
+    }
+}
+
+namespace Synthesis.Synchronization
+{
+    public sealed class RepresentsSitecoreTemplateAttribute : Attribute { }
+}
+
+namespace Synthesis.FieldTypes.Interfaces
+{
+    public interface IFieldType { }
+    public interface IBooleanField : IFieldType { }
+    public interface IContentHubImageField : IImageField { }
+    public interface IDateTimeField : IFieldType { }
+    public interface IDictionaryField : IFieldType { }
+    public interface IFileField : IFieldType { }
+    public interface IHyperlinkField : IFieldType { }
+    public interface IImageField : IFileField { }
+    public interface IIntegerField : IFieldType { }
+    public interface IItemReferenceField : IFieldType { }
+    public interface IItemReferenceListField : IFieldType { }
+    public interface INumericField : IFieldType { }
+    public interface IPathItemReferenceField : IFieldType { }
+    public interface IRichTextField : ITextField { }
+    public interface ITextField : IFieldType { }
+    public interface ITristateField : IFieldType { }
+}
+
+namespace Synthesis.FieldTypes
+{
+    using Synthesis.FieldTypes.Interfaces;
+
+    public abstract class FieldType : IFieldType { }
+    public abstract class BooleanField : FieldType, IBooleanField { }
+    public abstract class ContentHubImageField : ImageField, IContentHubImageField { }
+    public abstract class DateTimeField : FieldType, IDateTimeField { }
+    public abstract class DictionaryField : FieldType, IDictionaryField { }
+    public abstract class FileField : FieldType, IFileField { }
+    public abstract class HyperlinkField : FieldType, IHyperlinkField { }
+    public abstract class ImageField : FileField, IImageField { }
+    public abstract class IntegerField : FieldType, IIntegerField { }
+    public abstract class ItemReferenceField : FieldType, IItemReferenceField { }
+    public abstract class ItemReferenceListField : FieldType, IItemReferenceListField { }
+    public abstract class NumericField : FieldType, INumericField { }
+    public abstract class PathItemReferenceField : FieldType, IPathItemReferenceField { }
+    public abstract class RichTextField : TextField, IRichTextField { }
+    public abstract class TextField : FieldType, ITextField { }
+    public abstract class TristateField : FieldType, ITristateField { }
+}
+
+namespace Axlis.ORM
+{
+    public interface IBaseItem { }
+    public interface IExtendedItem : IBaseItem { }
+}
+
+namespace Axlis.ORM.Attributes
+{
+    public sealed class SitecoreFieldAttribute : Attribute { }
+    public sealed class SitecoreTemplateAttribute : Attribute { }
+}
+
+namespace Axlis.ORM.Core
+{
+    using Axlis.ORM.Core.FieldTypes;
+
+    public abstract class BaseItem : IBaseItem { }
+
+    public class ExtendedItem : BaseItem, IExtendedItem
+    {
+        protected TField GetField<TField>(string fieldName) where TField : BaseField => null;
+        protected void SetOverride<T>(T value, string propertyName = "") { }
+        protected bool TryGetOverride<T>(out T value, string propertyName = "") { value = default; return false; }
+    }
+}
+
+namespace Axlis.ORM.Core.FieldTypes
+{
+    public abstract class BaseField { }
+    public class BooleanField : BaseField { }
+    public class DateField : BaseField { }
+    public class FileField : BaseField { }
+    public class HyperlinkField : BaseField { }
+    public class ImageField : BaseField { }
+    public class IntegerField : BaseField { }
+    public class ItemReferenceField : BaseField { }
+    public class MultilistField : BaseField { }
+    public class NameValueListField : BaseField { }
+    public class NumberField : BaseField { }
+    public class TextField : BaseField { }
+}

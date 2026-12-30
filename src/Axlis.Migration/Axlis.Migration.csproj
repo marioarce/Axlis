@@ -7,10 +7,18 @@
     <PackageId>Axlis.Migration</PackageId>
     <PackageVersion>$(AxlisMigrationVersion)</PackageVersion>
     <Title>Axlis.Migration</Title>
-    <Description>The engine for moving Sitecore model classes to Axlis.ORM. First part: the template catalog, a JSON file that lists Sitecore templates with their IDs, base templates and fields.</Description>
+    <Description>The engine for moving Sitecore model classes to Axlis.ORM. It has the template catalog, a JSON file that lists Sitecore templates with their IDs, base templates and fields, and a scan that counts the model classes of a project.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>csharp;dotnet;sitecore;migration;orm;axlis;ecosystem</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Scanning\KnownLibraries.txt" LogicalName="KnownLibraries.txt" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

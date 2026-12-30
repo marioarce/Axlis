@@ -1,0 +1,255 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Axlis.Migration.Scanning;
+
+/// <summary>
+/// Decides which classes and interfaces are models. Synthesis and Axlis models have a base type of the library.
+/// Glass Mapper can use any class, so its models are found through attributes, maps and the calls that ask for them.
+/// </summary>
+internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
+{
+    private readonly HashSet<INamedTypeSymbol> _glass = new(SymbolEqualityComparer.Default);
+    private readonly HashSet<ITypeParameterSymbol> _glassParameters = new(SymbolEqualityComparer.Default);
+    private readonly Queue<INamedTypeSymbol> _newModels = new();
+    private readonly Queue<ITypeParameterSymbol> _newParameters = new();
+
+    /// <summary>Finds the models, each with its library.</summary>
+    public Dictionary<INamedTypeSymbol, ModelLibrary> Find()
+    {
+        FindGlassModels();
+
+        var models = new Dictionary<INamedTypeSymbol, ModelLibrary>(SymbolEqualityComparer.Default);
+        foreach (var type in usage.DeclaredTypes)
+        {
+            var library = GetLibraryOfBaseTypes(type);
+            if (_glass.Contains(type))
+            {
+                library = library == null ? ModelLibrary.Glass : ModelLibrary.Mixed;
+            }
+
+            if (library != null)
+            {
+                models.Add(type, library.Value);
+                ReportRepeatedDeclaration(type);
+            }
+            else
+            {
+                ReportPossibleModel(type);
+            }
+        }
+
+        return models;
+    }
+
+    private static ModelLibrary? GetLibraryOfBaseTypes(INamedTypeSymbol type)
+    {
+        var libraries = GetBaseTypes(type).Concat(type.AllInterfaces)
+            .Select(ancestor =>
+                KnownLibraries.Is(ancestor, "Synthesis.IStandardTemplateItem") ? ModelLibrary.Synthesis
+                : KnownLibraries.Is(ancestor, "Axlis.ORM.IExtendedItem") ? ModelLibrary.Axlis
+                : (ModelLibrary?)null)
+            .Append(HasAttribute(type, "Synthesis.Synchronization.RepresentsSitecoreTemplateAttribute") ? ModelLibrary.Synthesis : null)
+            .OfType<ModelLibrary>()
+            .Distinct()
+            .ToList();
+
+        return libraries.Count switch
+        {
+            0 => null,
+            1 => libraries[0],
+            _ => ModelLibrary.Mixed,
+        };
+    }
+
+    private void FindGlassModels()
+    {
+        foreach (var type in usage.DeclaredTypes.Where(HasGlassAttribute))
+        {
+            AddModel(type);
+        }
+
+        var arguments = usage.TypeArguments.ToLookup(entry => entry.Parameter, SymbolEqualityComparer.Default);
+        foreach (var parameter in usage.TypeArguments.Select(entry => entry.Parameter))
+        {
+            if (KnownLibraries.LibraryOf(parameter) == ModelLibrary.Glass)
+            {
+                AddParameter(parameter);
+            }
+        }
+
+        while (_newModels.Count > 0 || _newParameters.Count > 0)
+        {
+            while (_newParameters.TryDequeue(out var parameter))
+            {
+                foreach (var (_, argument, location) in arguments[parameter])
+                {
+                    AddArgument(argument, location);
+                }
+
+                foreach (var same in FindSameParameters(parameter))
+                {
+                    AddParameter(same);
+                }
+            }
+
+            while (_newModels.TryDequeue(out var model))
+            {
+                AddRelatedModels(model);
+            }
+        }
+
+        foreach (var parameter in _glassParameters.Where(parameter => parameter.DeclaringSyntaxReferences.Length > 0))
+        {
+            var declaredByInterface = parameter.ContainingType.TypeKind == TypeKind.Interface;
+            if (!declaredByInterface && !IsUsed(parameter, arguments))
+            {
+                unclear.Add(
+                    parameter.Locations[0],
+                    $"'{parameter.ContainingSymbol.Name}' passes '{parameter.Name}' to Glass Mapper, but no C# code in this folder shows which models it stands for.");
+            }
+        }
+    }
+
+    private bool IsUsed(
+        ITypeParameterSymbol parameter,
+        ILookup<ISymbol?, (ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> arguments)
+        => arguments.Contains(parameter) || FindSameParameters(parameter).Any(same => arguments.Contains(same));
+
+    private void AddArgument(ITypeSymbol argument, Location location)
+    {
+        var type = ModelReader.GetElementType(argument) ?? argument;
+        switch (type)
+        {
+            case ITypeParameterSymbol parameter:
+                AddParameter(parameter);
+                break;
+            case IErrorTypeSymbol:
+                unclear.Add(location, $"'{type.Name}' is used as a Glass Mapper model, but this folder does not have its class.");
+                break;
+            case INamedTypeSymbol named:
+                AddModel(named);
+                break;
+        }
+    }
+
+    private void AddModel(INamedTypeSymbol type)
+    {
+        type = type.OriginalDefinition;
+        if (usage.DeclaredTypes.Contains(type) && _glass.Add(type))
+        {
+            _newModels.Enqueue(type);
+        }
+    }
+
+    private void AddParameter(ITypeParameterSymbol parameter)
+    {
+        parameter = parameter.OriginalDefinition;
+        if (_glassParameters.Add(parameter))
+        {
+            _newParameters.Enqueue(parameter);
+        }
+    }
+
+    // Glass Mapper also fills inherited properties, and makes models for properties that have a model type.
+    private void AddRelatedModels(INamedTypeSymbol model)
+    {
+        if (GetLibraryOfBaseTypes(model) != null)
+        {
+            return;
+        }
+
+        IEnumerable<INamedTypeSymbol> related = model.TypeKind == TypeKind.Interface
+            ? model.AllInterfaces
+            : GetBaseTypes(model);
+
+        foreach (var type in related)
+        {
+            AddModel(type);
+        }
+
+        foreach (var property in ModelReader.GetFieldProperties(model, ModelLibrary.Glass))
+        {
+            if ((ModelReader.GetElementType(property.Type) ?? property.Type) is INamedTypeSymbol type && GetLibraryOfBaseTypes(type) == null)
+            {
+                AddModel(type);
+            }
+        }
+    }
+
+    /// <summary>The type parameters of base classes, interfaces and overridden methods that stand for the same type.</summary>
+    private static IEnumerable<ITypeParameterSymbol> FindSameParameters(ITypeParameterSymbol parameter)
+    {
+        if (parameter.DeclaringMethod is { } method)
+        {
+            for (var overridden = method.OverriddenMethod; overridden != null; overridden = overridden.OverriddenMethod)
+            {
+                yield return overridden.OriginalDefinition.TypeParameters[parameter.Ordinal];
+            }
+
+            foreach (var declared in method.ContainingType.AllInterfaces.SelectMany(type => type.GetMembers().OfType<IMethodSymbol>()))
+            {
+                if (declared.Arity == method.Arity
+                    && SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(declared), method))
+                {
+                    yield return declared.OriginalDefinition.TypeParameters[parameter.Ordinal];
+                }
+            }
+        }
+        else if (parameter.DeclaringType is { } type)
+        {
+            foreach (var ancestor in GetBaseTypes(type).Concat(type.AllInterfaces))
+            {
+                foreach (var (declared, argument) in ancestor.OriginalDefinition.TypeParameters.Zip(ancestor.TypeArguments))
+                {
+                    if (SymbolEqualityComparer.Default.Equals(argument, parameter))
+                    {
+                        yield return declared;
+                    }
+                }
+            }
+        }
+    }
+
+    private void ReportPossibleModel(INamedTypeSymbol type)
+    {
+        var ancestor = type.Interfaces.Append(type.BaseType)
+            .OfType<INamedTypeSymbol>()
+            .Select(ancestor => ancestor.OriginalDefinition)
+            .FirstOrDefault(_glass.Contains);
+
+        if (ancestor != null)
+        {
+            unclear.Add(
+                type.Locations[0],
+                $"'{type.Name}' has the Glass Mapper model '{ancestor.Name}' as a base, but nothing shows that Glass Mapper uses '{type.Name}' itself. It is not counted.");
+        }
+    }
+
+    private void ReportRepeatedDeclaration(INamedTypeSymbol type)
+    {
+        var declarations = type.DeclaringSyntaxReferences;
+        if (declarations.Length > 1 && !declarations.All(declaration => ModelReader.IsPartial((TypeDeclarationSyntax)declaration.GetSyntax())))
+        {
+            unclear.Add(
+                type.Locations[0],
+                $"'{type.ToDisplayString()}' is declared more than once, maybe in different projects. It is counted once.");
+        }
+    }
+
+    private static bool HasGlassAttribute(INamedTypeSymbol type)
+        => type.GetAttributes()
+            .Concat(type.GetMembers().OfType<IPropertySymbol>().SelectMany(property => property.GetAttributes()))
+            .Any(attribute => KnownLibraries.LibraryOf(attribute.AttributeClass) == ModelLibrary.Glass);
+
+    private static bool HasAttribute(INamedTypeSymbol type, string fullName)
+        => type.GetAttributes().Any(attribute => KnownLibraries.Is(attribute.AttributeClass, fullName));
+
+    private static IEnumerable<INamedTypeSymbol> GetBaseTypes(INamedTypeSymbol type)
+    {
+        for (var ancestor = type.BaseType; ancestor != null; ancestor = ancestor.BaseType)
+        {
+            yield return ancestor;
+        }
+    }
+}

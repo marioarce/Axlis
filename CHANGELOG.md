@@ -14,7 +14,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Axlis.Migration` 0.1.0, the engine for moving Sitecore model classes to `Axlis.ORM`. Its first part is the template catalog, a JSON file that lists templates with their IDs, base templates and fields.
 - `SerializedItemsSource` in `Axlis.Migration`, which builds the template catalog from the serialized items of Unicorn, Sitecore CLI and TDS, and `Export-TemplateCatalog.ps1`, a read-only script that exports the same templates with Sitecore PowerShell Extensions.
 - `AxlisGraphQLOptions.Language`, the language of the items to fetch. The default is `en`, the language that was fixed before.
-- `ItemRequest`, with `GetItemAsync<T>`, `GetItemsAsync<T>` and their `WithResult` variants on `ISitecoreFacade`, to fetch an item in another language than the configured one. A part that the source does not support, such as `Site` with GraphQL, throws `NotSupportedException`.
+- `ItemRequest`, with `GetItemAsync<T>`, `GetItemsAsync<T>` and their `WithResult` variants on `ISitecoreFacade`, to fetch an item in another language than the configured one. A part that the source does not support, such as `Version` with GraphQL, throws `NotSupportedException`.
+- One GraphQL endpoint for each site. `SitecoreService` uses the site of the `ItemRequest`, of `ISiteResolver` or of `ISiteContext`, with its endpoint in `AxlisGraphQLOptions.SiteEndpoints` and its API key in the new `SiteApiKeys`. Each site has its own cache entries.
 - `IItemSource`, the contract for reading items from one kind of Sitecore API. `SitecoreService` implements it. Custom `ISitecoreService` implementations keep working without changes.
 - `SitecoreItemCacheManager.InvalidateAsync(ItemRequest)`, which removes the entries of one language.
 - `Item.Loader`, the loader for the missing parent and children of an item, and `Item.FindField`.
@@ -68,6 +69,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.
 - `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
+- The log no longer has the GraphQL API key. `IHttpClientFactory` logs all request headers at trace level, and the key was one of them.
 
 ---
 

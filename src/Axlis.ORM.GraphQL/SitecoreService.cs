@@ -6,6 +6,7 @@ using Axlis.ORM.GraphQL.Models;
 using Axlis.ORM.GraphQL.Queries;
 using Axlis.ORM.GraphQL.Transport;
 using Axlis.ORM.Services;
+using Axlis.ORM.Site;
 using Axlis.ORM.Transport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,10 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
 
     private readonly IGraphQLTransportFactory _transportFactory;
     private readonly int _batchSize;
+    private readonly AxlisGraphQLOptions _options;
     private readonly string _language;
+    private readonly ISiteResolver? _siteResolver;
+    private readonly ISiteContext? _siteContext;
     private readonly ILogger<SitecoreService>? _logger;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
@@ -48,6 +52,7 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
         ILogger<SitecoreService>? logger = null)
     {
         _transportFactory = transportFactory;
+        _options = options.Value;
         _batchSize = options.Value.BatchSize > 0
             ? Math.Min(options.Value.BatchSize, ChildPageSizes.MaxItemsPerRequest)
             : AxlisGraphQLOptions.DefaultBatchSize;
@@ -55,23 +60,43 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
         _logger = logger;
     }
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SitecoreService"/> that knows the current site.
+    /// </summary>
+    /// <param name="transportFactory">Factory used to obtain an <see cref="IGraphQLTransport"/> per operation.</param>
+    /// <param name="options">GraphQL transport options (endpoint, language, batch size, etc.).</param>
+    /// <param name="siteResolver">Gives the site of requests that name none, or <c>null</c>.</param>
+    /// <param name="siteContext">Gives the site if <paramref name="siteResolver"/> does not, or <c>null</c>.</param>
+    /// <param name="logger">Optional logger; pass <c>null</c> to disable logging.</param>
+    public SitecoreService(
+        IGraphQLTransportFactory transportFactory,
+        IOptions<AxlisGraphQLOptions> options,
+        ISiteResolver? siteResolver,
+        ISiteContext? siteContext,
+        ILogger<SitecoreService>? logger)
+        : this(transportFactory, options, logger)
+    {
+        _siteResolver = siteResolver;
+        _siteContext = siteContext;
+    }
+
     /// <inheritdoc/>
     public string Name => "graphql";
 
     /// <inheritdoc/>
-    public ItemSourceCapabilities Capabilities => ItemSourceCapabilities.Language;
+    public ItemSourceCapabilities Capabilities => ItemSourceCapabilities.Language | ItemSourceCapabilities.Site;
 
     /// <inheritdoc/>
     public ItemRequest Resolve(ItemRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ThrowIfSet(request.Site, nameof(request.Site));
         ThrowIfSet(request.Database, nameof(request.Database));
         ThrowIfSet(request.Version, nameof(request.Version));
 
         return new ItemRequest(request.IdOrPath)
         {
             Language = string.IsNullOrWhiteSpace(request.Language) ? _language : request.Language.Trim(),
+            Site = ResolveSite(request.Site),
             Shape = request.Shape
         };
     }
@@ -117,11 +142,11 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
     {
         var resolved = Resolve(request);
         var path = resolved.IdOrPath;
-        _logger?.LogDebug("{Tag}: GetItem [{Path}] [{Language}] [{Shape}]", Tag, path, resolved.Language, resolved.Shape);
+        _logger?.LogDebug("{Tag}: GetItem [{Path}] [{Site}] [{Language}] [{Shape}]", Tag, path, resolved.Site, resolved.Language, resolved.Shape);
 
         // Sitecore's item(path:) argument accepts both paths and GUIDs.
         var variables = QueryVariables.ForItem(resolved.Language!, path);
-        var transport = _transportFactory.Create();
+        var transport = CreateTransport(resolved);
         GraphQLItemData? data;
         if (resolved.Shape == ItemShape.Flat)
         {
@@ -154,9 +179,9 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
         var resolved = requests.Select(Resolve).ToList();
         var items = new IItem?[resolved.Count];
 
-        // One query has one language and one shape.
+        // One query has one site, one language and one shape.
         var batches = Enumerable.Range(0, resolved.Count)
-            .GroupBy(index => (Language: resolved[index].Language!.ToLowerInvariant(), resolved[index].Shape))
+            .GroupBy(index => (resolved[index].Site, Language: resolved[index].Language!.ToLowerInvariant(), resolved[index].Shape))
             .SelectMany(group => group.Chunk(_batchSize))
             .ToList();
 
@@ -181,10 +206,10 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
     {
         var resolved = Resolve(parent);
         _logger?.LogDebug(
-            "{Tag}: GetChildren [{IdOrPath}] [{Language}] after [{Cursor}]",
-            Tag, resolved.IdOrPath, resolved.Language, after);
+            "{Tag}: GetChildren [{IdOrPath}] [{Site}] [{Language}] after [{Cursor}]",
+            Tag, resolved.IdOrPath, resolved.Site, resolved.Language, after);
 
-        var transport = _transportFactory.Create();
+        var transport = CreateTransport(resolved);
         var variables = QueryVariables.ForItem(resolved.Language!, resolved.IdOrPath).AddPageSizes(ChildPageSizes.Single);
         variables["after"] = after;
         var request = new GraphQLTransportRequest
@@ -217,7 +242,7 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
     /// Executes one batch query with GraphQL aliases, and puts the items in <paramref name="items"/>.
     /// </summary>
     /// <param name="requests">All requests, resolved.</param>
-    /// <param name="indexes">The positions of the requests in this batch. They have the same language and shape.</param>
+    /// <param name="indexes">The positions of the requests in this batch. They have the same site, language and shape.</param>
     /// <param name="items">The results of all requests.</param>
     /// <param name="ct">Cancellation token.</param>
     private async Task ExecuteBatchAsync(
@@ -229,7 +254,7 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
         var first = requests[indexes[0]];
         var paths = indexes.Select(index => requests[index].IdOrPath).ToList();
         var (request, _) = GraphQLQueryBuilder.BuildBatchRequest(paths, first.Language!, first.Shape);
-        var transport = _transportFactory.Create();
+        var transport = CreateTransport(first);
 
         // The batch query response data is a flat dictionary of alias → raw JSON element.
         var data = await transport
@@ -244,6 +269,30 @@ public sealed class SitecoreService : IItemSource, ISitecoreService, ISitecoreCh
                 items[indexes[i]] = ItemConverter.ToItem(itemData);
             }
         }
+    }
+
+    private IGraphQLTransport CreateTransport(ItemRequest resolved)
+        => _transportFactory.Create(string.IsNullOrEmpty(resolved.Site) ? null : resolved.Site);
+
+    /// <summary>
+    /// Returns the site as it is written in the options. The result is empty, and not <c>null</c>, for the default
+    /// endpoint. Otherwise a request that is resolved again later would get the site that is current then.
+    /// </summary>
+    private string ResolveSite(string? requested)
+    {
+        var site = requested ?? _siteResolver?.Resolve() ?? _siteContext?.SiteKey;
+        if (string.IsNullOrWhiteSpace(site))
+        {
+            return string.Empty;
+        }
+
+        var name = _options.FindSiteName(site.Trim());
+        if (name == null)
+        {
+            _logger?.LogDebug("{Tag}: The site [{Site}] has no endpoint of its own, using the default one", Tag, site);
+        }
+
+        return name ?? string.Empty;
     }
 
     private void ThrowIfSet(object? value, string feature)

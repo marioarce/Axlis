@@ -16,7 +16,10 @@ public sealed class ItemRequest
     /// <summary>Gets the language, for example <c>da-DK</c>, or <c>null</c> for the current language of the source.</summary>
     public string? Language { get; init; }
 
-    /// <summary>Gets the site name, or <c>null</c> for the current site of the source.</summary>
+    /// <summary>
+    /// Gets the site name, or <c>null</c> for the current site of the source. An empty text means no site, which is the
+    /// default endpoint for the GraphQL source.
+    /// </summary>
     public string? Site { get; init; }
 
     /// <summary>Gets the database name, or <c>null</c> for the current database of the source.</summary>

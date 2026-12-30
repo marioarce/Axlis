@@ -26,6 +26,7 @@ public sealed partial class ItemSourceContract
         new("The pages of children are complete", contract => contract.PagesOfChildrenAreComplete()),
         new("An item without children has an empty page", contract => contract.ItemWithoutChildrenHasAnEmptyPage()),
         new("Another language has other values", contract => contract.AnotherLanguageHasOtherValues()),
+        new("Another site has other values", contract => contract.AnotherSiteHasOtherValues()),
         new("An item without a version in the language is null", contract => contract.ItemWithoutVersionIsNull()),
         new("A version can be asked for", contract => contract.VersionCanBeAskedFor()),
         new("A field is found by name", contract => contract.FieldIsFoundByName()),
@@ -98,11 +99,11 @@ public sealed partial class ItemSourceContract
     }
 
     private ItemRequest Request(
-        string? idOrPath = null, string? language = null, ItemShape shape = ItemShape.Full, int? version = null)
+        string? idOrPath = null, string? language = null, ItemShape shape = ItemShape.Full, int? version = null, string? site = null)
         => new(idOrPath ?? _settings.Item)
         {
             Language = language ?? NullIfEmpty(_settings.Language),
-            Site = NullIfEmpty(_settings.Site),
+            Site = site ?? NullIfEmpty(_settings.Site),
             Database = NullIfEmpty(_settings.Database),
             Shape = shape,
             Version = version,

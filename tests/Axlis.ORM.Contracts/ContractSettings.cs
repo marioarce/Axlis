@@ -27,6 +27,9 @@ public sealed class ContractSettings
     /// <summary>Gets or sets a language in which the item has no version, and no fallback.</summary>
     public string? LanguageWithoutVersion { get; set; }
 
+    /// <summary>Gets or sets another site that has the same item, in which <see cref="TextField"/> has another value.</summary>
+    public string? SecondSite { get; set; }
+
     /// <summary>Gets or sets the name of a text field with a value.</summary>
     public string? TextField { get; set; }
 

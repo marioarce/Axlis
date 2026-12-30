@@ -69,8 +69,14 @@ public sealed class AxlisGraphQLOptions
 
     /// <summary>
     /// Gets or sets per-site endpoint overrides for multi-site deployments.
-    /// Key: site key string (matches <c>ISiteContext.SiteKey</c>); Value: full endpoint URL.
+    /// Key: site key string (matches <c>ISiteContext.SiteKey</c>, in any letter case); Value: full endpoint URL.
     /// When <c>null</c> or when a site key is not found, <see cref="Endpoint"/> is used.
     /// </summary>
     public Dictionary<string, string>? SiteEndpoints { get; set; }
+
+    /// <summary>
+    /// Gets or sets the API keys of sites in <see cref="SiteEndpoints"/> that have their own.
+    /// A site without one uses <see cref="ApiKey"/>.
+    /// </summary>
+    public Dictionary<string, string>? SiteApiKeys { get; set; }
 }

@@ -28,6 +28,7 @@ foreach (var result in results)
 | `ItemWithoutChildren` | Path of an item without children |
 | `Language`, `Site`, `Database` | Used in every request. Empty means the current one of the source |
 | `SecondLanguage` | Another language of the item, in which `TextField` has another value |
+| `SecondSite` | Another site that has the same item, in which `TextField` has another value |
 | `LanguageWithoutVersion` | A language in which the item has no version, and no fallback |
 | `TextField`, `RichTextField`, `CheckboxField`, ... | Names of fields that have a value |
 | `Expected` | The values of these fields. Use the same ones for two sources to compare them |

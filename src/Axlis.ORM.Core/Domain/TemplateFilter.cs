@@ -25,7 +25,7 @@ internal static class TemplateFilter<T> where T : class, IExtendedItem
         }
 
         var matches = items.Select(IsMatch).ToList();
-        var unknown = items.Where((_, index) => matches[index] == null).ToList();
+        var unknown = items.Where((item, index) => matches[index] == null && CanBeSettled(item)).ToList();
         if (unknown.Count > 0 && loader is IBaseTemplateLoader templateLoader)
         {
             if (!templateLoader.TryLoadBaseTemplates(unknown))
@@ -52,14 +52,17 @@ internal static class TemplateFilter<T> where T : class, IExtendedItem
             return true;
         }
 
-        // The attribute may have a name instead of an ID. It says nothing about an item with an ID.
-        if (!IsGuid(TemplateId) && IsGuid(itemTemplateId))
-        {
-            return null;
-        }
-
-        return (template as ItemTemplate)?.BaseTemplateIds?.Any(id => ItemTemplate.AreSameId(id, TemplateId));
+        return CanBeSettled(item)
+            ? ((ItemTemplate)template).BaseTemplateIds?.Any(id => ItemTemplate.AreSameId(id, TemplateId))
+            : null;
     }
+
+    /// <summary>
+    /// Whether the base templates of the item can answer the question. The attribute may have a name instead of an ID,
+    /// and that says nothing about a template with an ID.
+    /// </summary>
+    private static bool CanBeSettled(Item item)
+        => item.Template is ItemTemplate { TemplateId: { } itemTemplateId } && (IsGuid(TemplateId) || !IsGuid(itemTemplateId));
 
     private static bool IsGuid(string? id) => Guid.TryParse(ItemTemplate.NormalizeGuid(id), out _);
 }

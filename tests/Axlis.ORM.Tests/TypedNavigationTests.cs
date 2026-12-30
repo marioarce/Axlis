@@ -141,6 +141,21 @@ public sealed class TypedNavigationTests : IAxlisDiagnosticsSink
         Assert.Single(home.Axes.GetChildren<BannerItem>());
     }
 
+    /// <summary>A name in the attribute cannot be compared with an ID, so there is nothing to ask.</summary>
+    [Fact]
+    public async Task ClassWithTemplateName_AsksNothing()
+    {
+        _tree.Add("/home/other", Id(3));
+        var home = await GetHomeAsync();
+        _tree.Fails = true;
+
+        Assert.Single(home.Axes.GetChildren<NamedItem>());
+        Assert.Single(home.Axes.GetDescendants<NamedItem>());
+        Assert.True(home.IsOfTemplate<NamedItem>());
+        Assert.Equal(0, _tree.TemplateRequests);
+        Assert.Empty(_events);
+    }
+
     /// <summary>If the item that was asked for is gone, another item of the template can tell.</summary>
     [Fact]
     public async Task DeletedItem_IsReplacedByAnother()
@@ -188,7 +203,7 @@ public sealed class TypedNavigationTests : IAxlisDiagnosticsSink
     }
 
     /// <inheritdoc/>
-    public void OnEvent(AxlisDiagnosticEvent diagnosticEvent) => _events.Add(diagnosticEvent);
+    void IAxlisDiagnosticsSink.OnEvent(AxlisDiagnosticEvent diagnosticEvent) => _events.Add(diagnosticEvent);
 
     private static string Id(int number) => new Guid(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)number).ToString();
 
@@ -205,6 +220,9 @@ public sealed class TypedNavigationTests : IAxlisDiagnosticsSink
 
     [SitecoreTemplate(BannerId)]
     private sealed class BannerItem : ExtendedItem;
+
+    [SitecoreTemplate("Sample Page")]
+    private sealed class NamedItem : ExtendedItem;
 
     private sealed class LogText : ILoggerFactory, ILogger
     {

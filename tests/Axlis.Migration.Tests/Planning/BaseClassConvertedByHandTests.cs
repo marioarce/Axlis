@@ -21,6 +21,7 @@ public sealed class BaseClassConvertedByHandTests : IDisposable
     [InlineData("public class Page : Row { public virtual string Text { get; set; } }")]
     [InlineData("public class Page : Row { public string Text { get; } }")]
     [InlineData("[SitecoreType] public class Page : Row { }")]
+    [InlineData("public class Page : Row { public override string Title { get; set; } }")]
     public void DerivedClass_IsStillToConvert(string page)
     {
         var report = Scan(Converted + page);

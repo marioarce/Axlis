@@ -80,7 +80,9 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
         }
 
         return !HasAttribute(type, "Glass.Mapper.Sc.Configuration.Attributes.SitecoreTypeAttribute")
-            && !GetFieldProperties(type, ModelLibrary.Glass).Any(HasNoCode);
+            && !GetFieldProperties(type, ModelLibrary.Glass).Any(HasNoCode)
+            // An override without code hides the getter of the converted class, and stays empty.
+            && !type.GetMembers().OfType<IPropertySymbol>().Any(property => property.IsOverride && HasNoCode(property));
     }
 
     private static bool HasAttribute(INamedTypeSymbol type, string fullName)

@@ -21,7 +21,8 @@ public sealed class CodeScannerTests : IDisposable
     [Fact]
     public void Sample_HasTheModelsOfTheHandCount()
     {
-        Assert.Equal(9, Report.Files);
+        Assert.Equal(10, Report.Files);
+        Assert.Equal(7, Report.Views);
         Assert.Equal(
             [
                 ("SampleSite.Models.Articles.Article", Synthesis, false),
@@ -31,9 +32,12 @@ public sealed class CodeScannerTests : IDisposable
                 ("SampleSite.Models.ContentBase", Glass, false),
                 ("SampleSite.Models.Converted.Teaser", ModelLibrary.Axlis, false),
                 ("SampleSite.Models.Footer", Glass, false),
+                ("SampleSite.Models.Gallery", Glass, false),
                 ("SampleSite.Models.Header", Glass, false),
+                ("SampleSite.Models.ICard", Glass, true),
                 ("SampleSite.Models.IHasTitle", Glass, true),
                 ("SampleSite.Models.IPromo", Glass, true),
+                ("SampleSite.Models.Quote", Glass, false),
             ],
             Report.Models.Select(model => (model.Name, model.Library, model.IsInterface)));
     }
@@ -43,7 +47,7 @@ public sealed class CodeScannerTests : IDisposable
     public void Sample_HasThePropertyTypesOfTheHandCount()
         => Assert.Equal(
             [
-                new(Glass, "string", 5, true),
+                new(Glass, "string", 8, true),
                 new(Glass, "ExternalValue", 1, false),
                 new(Glass, "Glass.Mapper.Sc.Fields.Image", 1, true),
                 new(Glass, "Glass.Mapper.Sc.Fields.Link", 1, true),
@@ -105,6 +109,8 @@ public sealed class CodeScannerTests : IDisposable
                 "Site/ContentRepository.cs:33 'SiteSettings' is used as a Glass Mapper model, but this folder does not have its class.",
                 "Site/Unclear.cs:4 'SitecoreType' may come from Glass Mapper, but this file does not show it. It is not counted.",
                 "Site/Unclear.cs:11 'GetDataSourceItem' may come from Glass Mapper, but this file does not show it. It is not counted.",
+                "Views/Plain/External.cshtml:1 'ExternalModel' is the model of a view, but this folder does not have its class, or the view does not show its namespace.",
+                "Views/Plain/Search.cshtml:4 'SearchViewModel' is the model of a view, but nothing shows whether Glass Mapper or a controller creates it. It is not counted.",
             ],
             Report.Unclear.Select(entry => $"{entry.Location.File}:{entry.Location.Line} {entry.Reason}"));
 
@@ -222,6 +228,40 @@ public sealed class CodeScannerTests : IDisposable
                 "16 'C' is used by Glass Mapper inside 'System.Collections.Generic.Dictionary<string, C>', so it may be a model. It is not counted.",
             ],
             report.Unclear.Select(entry => $"{entry.Location.Line} {entry.Reason}"));
+    }
+
+    /// <summary>A view can have its own base class, from the project or from a package.</summary>
+    [Fact]
+    public void Views_WithTheirOwnBaseClassAreRead()
+    {
+        Write("Models.cs", """
+            public class A { }
+            public class B { }
+            public abstract class SiteView<T> : Glass.Mapper.Sc.Web.Mvc.GlassView<T> { }
+            """);
+        Write("Views/A.cshtml", "@inherits SiteView<A>");
+        Write("Views/B.cshtml", "\n@inherits Some.Package.OtherView<B>");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Equal(["A"], report.Models.Select(model => model.Name));
+        var unclear = Assert.Single(report.Unclear);
+        Assert.Equal(new CodeLocation("Views/B.cshtml", 2), unclear.Location);
+        Assert.StartsWith("'B' is the model of a view", unclear.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>A configuration file that cannot be read does not stop the scan.</summary>
+    [Fact]
+    public void Views_WithABrokenConfigurationAreRead()
+    {
+        Write("Models.cs", "namespace Site { [Glass.Mapper.Sc.Configuration.Attributes.SitecoreType] public class A { } }");
+        Write("Views/Web.config", "<configuration>");
+        Write("Views/A.cshtml", "@model A");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Single(report.Models);
+        Assert.Contains("does not show its namespace", Assert.Single(report.Unclear).Reason, StringComparison.Ordinal);
     }
 
     /// <summary>Build output and packages are skipped. A source folder with the name <c>packages</c> is not.</summary>

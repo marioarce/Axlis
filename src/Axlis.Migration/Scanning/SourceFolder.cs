@@ -4,14 +4,14 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Axlis.Migration.Scanning;
 
-/// <summary>Reads the <c>.cs</c> files of a folder.</summary>
+/// <summary>Reads the files of a folder.</summary>
 internal static class SourceFolder
 {
-    /// <summary>Parses all files, in the order of their paths. The path of a tree starts at the folder.</summary>
+    /// <summary>Parses all <c>.cs</c> files, in the order of their paths. The path of a tree starts at the folder.</summary>
     public static List<SyntaxTree> Parse(string folder, CancellationToken cancellationToken)
     {
         var trees = new List<SyntaxTree>();
-        foreach (var file in FindFiles(folder).OrderBy(file => file, StringComparer.Ordinal))
+        foreach (var file in FindFiles(folder, ".cs"))
         {
             using var stream = File.OpenRead(Path.Combine(folder, file));
             trees.Add(CSharpSyntaxTree.ParseText(
@@ -24,17 +24,25 @@ internal static class SourceFolder
         return trees;
     }
 
-    private static IEnumerable<string> FindFiles(string folder)
+    /// <summary>
+    /// Finds the files with an extension, in the order of their paths. The paths start at the folder and have
+    /// <c>/</c> as separator.
+    /// </summary>
+    public static List<string> FindFiles(string folder, string extension)
+        => EnumerateFiles(folder)
+            .Where(file => Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase))
+            .Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/'))
+            .OrderBy(file => file, StringComparer.Ordinal)
+            .ToList();
+
+    private static IEnumerable<string> EnumerateFiles(string folder)
     {
         var pending = new Stack<string>([folder]);
         while (pending.TryPop(out var current))
         {
             foreach (var file in Directory.EnumerateFiles(current))
             {
-                if (Path.GetExtension(file).Equals(".cs", StringComparison.OrdinalIgnoreCase))
-                {
-                    yield return Path.GetRelativePath(folder, file).Replace('\\', '/');
-                }
+                yield return file;
             }
 
             foreach (var child in new DirectoryInfo(current).EnumerateDirectories().Where(child => !IsSkipped(child)))

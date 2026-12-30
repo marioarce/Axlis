@@ -47,6 +47,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 $"'{type.Name}' is used by Glass Mapper inside '{outer.ToDisplayString()}', so it may be a model. It is not counted.");
         }
 
+        ReportOtherViewModels(models);
         return models;
     }
 
@@ -86,6 +87,23 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
             }
         }
 
+        FollowReferences(arguments);
+
+        // A controller can pass any class to a view, so the view alone does not make it a Glass Mapper model.
+        // With a model as its base there is little doubt. Each one found this way can be the base of another.
+        while (usage.ViewModels.Select(view => ToDeclaredType(view.Type)).FirstOrDefault(IsNewModelOfView) is { } model)
+        {
+            AddModel(model);
+            FollowReferences(arguments);
+        }
+
+        ReportUnusedParameters(arguments);
+    }
+
+    private bool IsNewModelOfView(INamedTypeSymbol? type) => type != null && !_glass.Contains(type) && FindGlassBase(type) != null;
+
+    private void FollowReferences(ILookup<ISymbol?, (ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> arguments)
+    {
         while (_newModels.Count > 0 || _newParameters.Count > 0)
         {
             while (_newParameters.TryDequeue(out var parameter))
@@ -106,7 +124,10 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 AddRelatedModels(model);
             }
         }
+    }
 
+    private void ReportUnusedParameters(ILookup<ISymbol?, (ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> arguments)
+    {
         foreach (var parameter in _glassParameters.Where(parameter => parameter.DeclaringSyntaxReferences.Length > 0))
         {
             var declaredByInterface = parameter.ContainingType.TypeKind == TypeKind.Interface;
@@ -169,12 +190,17 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
 
     private void AddModel(INamedTypeSymbol type)
     {
-        type = type.OriginalDefinition;
-        if (usage.DeclaredTypes.Contains(type) && _glass.Add(type))
+        if (ToDeclaredType(type) is { } declared && _glass.Add(declared))
         {
-            _newModels.Enqueue(type);
+            _newModels.Enqueue(declared);
         }
     }
+
+    /// <summary>The class or interface of the project that a type or a collection stands for.</summary>
+    private INamedTypeSymbol? ToDeclaredType(ITypeSymbol type)
+        => (ModelReader.GetElementType(type) ?? type).OriginalDefinition is INamedTypeSymbol named && usage.DeclaredTypes.Contains(named)
+            ? named
+            : null;
 
     private void AddParameter(ITypeParameterSymbol parameter)
     {
@@ -248,16 +274,37 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
 
     private void ReportPossibleModel(INamedTypeSymbol type)
     {
-        var ancestor = type.Interfaces.Append(type.BaseType)
-            .OfType<INamedTypeSymbol>()
-            .Select(ancestor => ancestor.OriginalDefinition)
-            .FirstOrDefault(_glass.Contains);
-
-        if (ancestor != null)
+        if (FindGlassBase(type) is { } ancestor)
         {
             unclear.Add(
                 type.Locations[0],
                 $"'{type.Name}' has the Glass Mapper model '{ancestor.Name}' as a base, but nothing shows that Glass Mapper uses '{type.Name}' itself. It is not counted.");
+        }
+    }
+
+    private INamedTypeSymbol? FindGlassBase(INamedTypeSymbol type)
+        => type.Interfaces.Append(type.BaseType)
+            .OfType<INamedTypeSymbol>()
+            .Select(ancestor => ancestor.OriginalDefinition)
+            .FirstOrDefault(_glass.Contains);
+
+    // One entry for each class is enough, also when many views use it.
+    private void ReportOtherViewModels(Dictionary<INamedTypeSymbol, ModelLibrary> models)
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (type, location) in usage.ViewModels)
+        {
+            var element = ModelReader.GetElementType(type) ?? type;
+            var declared = ToDeclaredType(type);
+            var reason = declared == null
+                ? "but this folder does not have its class, or the view does not show its namespace"
+                : "but nothing shows whether Glass Mapper or a controller creates it. It is not counted";
+
+            var isKnown = declared == null ? element is not IErrorTypeSymbol { Name.Length: > 0 } : models.ContainsKey(declared);
+            if (!isKnown && reported.Add(element.ToDisplayString()))
+            {
+                unclear.Add(location, $"'{element.Name}' is the model of a view, {reason}.");
+            }
         }
     }
 

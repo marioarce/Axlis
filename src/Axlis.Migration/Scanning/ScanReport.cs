@@ -6,6 +6,9 @@ public sealed class ScanReport
     /// <summary>The number of <c>.cs</c> files that were read.</summary>
     public required int Files { get; init; }
 
+    /// <summary>The number of <c>.cshtml</c> files whose model was read.</summary>
+    public required int Views { get; init; }
+
     /// <summary>The model classes and interfaces.</summary>
     public required IReadOnlyList<ScannedModel> Models { get; init; }
 

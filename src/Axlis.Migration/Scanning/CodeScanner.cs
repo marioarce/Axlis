@@ -5,12 +5,13 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Axlis.Migration.Scanning;
 
 /// <summary>
-/// Reads the C# code of a project and reports its model classes and how it uses the old library. It changes
-/// nothing, and needs neither a project file that builds nor the packages of the project.
+/// Reads the C# code and the model types of the Razor views of a project, and reports its model classes and how
+/// it uses the old library. It changes nothing, and needs neither a project file that builds nor the packages of
+/// the project.
 /// </summary>
 public static class CodeScanner
 {
-    /// <summary>Scans all <c>.cs</c> files in a folder and its subfolders.</summary>
+    /// <summary>Scans all <c>.cs</c> and <c>.cshtml</c> files in a folder and its subfolders.</summary>
     /// <remarks>
     /// Folders named <c>bin</c>, <c>obj</c> and <c>node_modules</c>, folders with NuGet packages, links to other
     /// folders and folders that start with a dot are skipped.
@@ -27,9 +28,10 @@ public static class CodeScanner
         }
 
         var trees = SourceFolder.Parse(folder, cancellationToken);
+        var views = RazorViews.Parse(folder, cancellationToken);
         var compilation = CSharpCompilation.Create(
             "Scan",
-            trees,
+            trees.Concat(views),
             [.. PlatformReferences.All, KnownLibraries.Compilation.ToMetadataReference()],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
@@ -45,10 +47,16 @@ public static class CodeScanner
             usage.Read(tree.GetCompilationUnitRoot(cancellationToken), compilation.GetSemanticModel(tree), cancellationToken);
         }
 
+        foreach (var view in views)
+        {
+            usage.ReadView(view.GetCompilationUnitRoot(cancellationToken), compilation.GetSemanticModel(view));
+        }
+
         var models = new ModelFinder(usage, unclear).Find();
         return new ScanReport
         {
             Files = trees.Count,
+            Views = views.Count,
             Models = models
                 .Select(model => ModelReader.Describe(model.Key, model.Value))
                 .OrderBy(model => model.Name, StringComparer.Ordinal)

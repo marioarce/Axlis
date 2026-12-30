@@ -11,7 +11,8 @@ public class TextField : BaseField, ITextField
     public TextField(ItemTemplateField innerField) : base(innerField) { }
 
     /// <inheritdoc/>
-    public string? Value => RawValue;
+    /// <remarks>Internal links in the text are replaced by addresses when the source does that. <see cref="BaseField.RawValue"/> is the original.</remarks>
+    public string? Value => InnerField.ResolvedValue ?? RawValue;
 
     /// <inheritdoc/>
     public override bool IsEmpty => string.IsNullOrEmpty(Value);

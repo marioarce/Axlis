@@ -11,11 +11,22 @@ namespace Axlis.ORM.Core;
 /// </summary>
 public sealed class ItemTemplateField : IItemTemplateField
 {
+    private static readonly ItemFieldValues NoValues = new();
+
+    private readonly Func<ItemFieldValues>? _readValues;
+    private readonly Func<Item?>? _readTargetItem;
+    private readonly Func<IReadOnlyList<Item>>? _readTargetItems;
+
+    private ItemFieldValues? _values;
+    private IReadOnlyList<Item>? _targetItems;
+    private Item? _targetItem;
+
     private ItemTemplateField(string id, string name)
     {
         Id = id;
         Name = name;
         Typename = string.Empty;
+        _values = NoValues;
     }
 
     /// <summary>
@@ -52,25 +63,28 @@ public sealed class ItemTemplateField : IItemTemplateField
         Name = name;
         StringValue = value;
         Typename = typename;
-        BoolValue = boolValue;
-        NumberValue = numberValue;
-        DateValue = dateValue;
-        Description = description;
-        Extension = extension;
-        Keywords = keywords;
-        Height = height;
-        Width = width;
-        Size = size;
-        Src = src;
-        Title = title;
-        LinkType = linkType;
-        Text = text;
-        Target = target;
-        Count = count;
-        TargetIds = targetIds;
-        TargetItems = targetItems;
-        TargetId = targetId;
-        TargetItem = targetItem;
+        _values = new ItemFieldValues
+        {
+            BoolValue = boolValue,
+            NumberValue = numberValue,
+            DateValue = dateValue,
+            Description = description,
+            Extension = extension,
+            Keywords = keywords,
+            Height = height,
+            Width = width,
+            Size = size,
+            Src = src,
+            Title = title,
+            LinkType = linkType,
+            Text = text,
+            Target = target,
+            Count = count,
+            TargetIds = targetIds,
+            TargetId = targetId
+        };
+        _targetItems = targetItems;
+        _targetItem = targetItem;
         IsTargetItemsLoaded = isTargetItemsLoaded;
         IsTargetItemLoaded = isTargetItemLoaded;
     }
@@ -137,6 +151,45 @@ public sealed class ItemTemplateField : IItemTemplateField
     }
 #endif
 
+    /// <summary>
+    /// Creates a field that gets everything except its raw text on first use. For sources that have the item at
+    /// hand, where the other values need work. Every function runs once, or once for each of several threads that
+    /// need the value at the same moment. All of them get the same result.
+    /// </summary>
+    /// <param name="id">The field ID.</param>
+    /// <param name="name">The field name.</param>
+    /// <param name="value">The raw text.</param>
+    /// <param name="typename">The field type.</param>
+    /// <param name="shared">Whether all languages and versions share the field.</param>
+    /// <param name="unversioned">Whether all versions of a language share the field.</param>
+    /// <param name="readValues">Returns the other values, or <c>null</c> for a field that has only its text.</param>
+    /// <param name="readTargetItem">Returns the item of a field that references one item.</param>
+    /// <param name="readTargetItems">Returns the items of a field that references several items.</param>
+    public ItemTemplateField(
+        string id,
+        string name,
+        string? value,
+        string typename,
+        bool shared,
+        bool unversioned,
+        Func<ItemFieldValues>? readValues = null,
+        Func<Item?>? readTargetItem = null,
+        Func<IReadOnlyList<Item>>? readTargetItems = null)
+    {
+        Id = id;
+        Name = name;
+        StringValue = value;
+        Typename = typename;
+        Shared = shared;
+        Unversioned = unversioned;
+        IsTargetItemsLoaded = true;
+        IsTargetItemLoaded = true;
+        _values = readValues == null ? NoValues : null;
+        _readValues = readValues;
+        _readTargetItem = readTargetItem;
+        _readTargetItems = readTargetItems;
+    }
+
     /// <summary>Returns a sentinel empty field for the given field name (used when a field is missing on an item).</summary>
     public static ItemTemplateField Empty(string fieldName) => new(string.Empty, fieldName);
 
@@ -150,9 +203,9 @@ public sealed class ItemTemplateField : IItemTemplateField
     /// <inheritdoc/>
     public string? FieldType => Typename;
     /// <inheritdoc/>
-    public bool Shared => false;
+    public bool Shared { get; }
     /// <inheritdoc/>
-    public bool Unversioned => false;
+    public bool Unversioned { get; }
 
     // Raw/internal properties accessed by field-type wrappers
     /// <summary>Gets the field ID.</summary>
@@ -168,56 +221,89 @@ public sealed class ItemTemplateField : IItemTemplateField
     public JsonElement? JsonValue { get; }
 #endif
 
+    /// <summary>
+    /// Gets the text for the reader, with internal links replaced by addresses. <c>null</c> if it is the same as
+    /// <see cref="StringValue"/>.
+    /// </summary>
+    public string? ResolvedValue => Values.ResolvedValue;
+
     // Typed values
     /// <summary>Gets the boolean value (CheckboxField).</summary>
-    public bool? BoolValue { get; }
+    public bool? BoolValue => Values.BoolValue;
     /// <summary>Gets the number value (NumberField).</summary>
-    public double? NumberValue { get; }
+    public double? NumberValue => Values.NumberValue;
     /// <summary>Gets the date value as Unix ms (DateField).</summary>
-    public long? DateValue { get; }
+    public long? DateValue => Values.DateValue;
 
     // ImageField
     /// <summary>Gets the image description / alt text.</summary>
-    public string? Description { get; }
+    public string? Description => Values.Description;
     /// <summary>Gets the file extension.</summary>
-    public string? Extension { get; }
+    public string? Extension => Values.Extension;
     /// <summary>Gets the image keywords.</summary>
-    public string? Keywords { get; }
+    public string? Keywords => Values.Keywords;
     /// <summary>Gets the image height in pixels.</summary>
-    public int? Height { get; }
+    public int? Height => Values.Height;
     /// <summary>Gets the image width in pixels.</summary>
-    public int? Width { get; }
+    public int? Width => Values.Width;
     /// <summary>Gets the file size in bytes.</summary>
-    public int? Size { get; }
+    public int? Size => Values.Size;
     /// <summary>Gets the image or file source URL.</summary>
-    public string? Src { get; }
+    public string? Src => Values.Src;
     /// <summary>Gets the image title attribute.</summary>
-    public string? Title { get; }
+    public string? Title => Values.Title;
 
     // LinkField (HyperlinkField)
     /// <summary>Gets the link type (e.g. "external", "internal").</summary>
-    public string? LinkType { get; }
+    public string? LinkType => Values.LinkType;
     /// <summary>Gets the link display text.</summary>
-    public string? Text { get; }
+    public string? Text => Values.Text;
     /// <summary>Gets the link target attribute (e.g. "_blank").</summary>
-    public string? Target { get; }
+    public string? Target => Values.Target;
+
+    /// <summary>Gets the anchor of the link, without the leading #.</summary>
+    public string? Anchor => Values.Anchor;
+    /// <summary>Gets the CSS class of the link.</summary>
+    public string? CssClass => Values.CssClass;
+    /// <summary>Gets the query text of the link, without the leading question mark.</summary>
+    public string? QueryString => Values.QueryString;
 
     // MultilistField
     /// <summary>Gets the count of referenced items.</summary>
-    public int? Count { get; }
+    public int? Count => Values.Count;
     /// <summary>Gets the referenced item IDs (MultilistField).</summary>
-    public IReadOnlyList<string?>? TargetIds { get; }
+    public IReadOnlyList<string?>? TargetIds => Values.TargetIds;
     /// <summary>Gets the referenced items (MultilistField), already converted to <see cref="Item"/>.</summary>
-    public IReadOnlyList<Item>? TargetItems { get; }
+    public IReadOnlyList<Item>? TargetItems => ReadOnce(ref _targetItems, _readTargetItems);
 
     // LookupField (ItemReferenceField)
     /// <summary>Gets the referenced item ID (LookupField / Droplink).</summary>
-    public string? TargetId { get; }
+    public string? TargetId => Values.TargetId;
     /// <summary>Gets the referenced item (LookupField / Droplink), already converted to <see cref="Item"/>.</summary>
-    public Item? TargetItem { get; }
+    public Item? TargetItem => ReadOnce(ref _targetItem, _readTargetItem);
 
     /// <summary>Gets a value indicating whether <see cref="TargetItems"/> was fetched (vs. truncated by query depth).</summary>
     public bool IsTargetItemsLoaded { get; }
     /// <summary>Gets a value indicating whether <see cref="TargetItem"/> was fetched (vs. truncated by query depth).</summary>
     public bool IsTargetItemLoaded { get; }
+
+    /// <summary>Gets the referenced item if it is already there. Reads nothing.</summary>
+    internal Item? LoadedTargetItem => Volatile.Read(ref _targetItem);
+
+    /// <summary>Gets the referenced items if they are already there. Reads nothing.</summary>
+    internal IReadOnlyList<Item>? LoadedTargetItems => Volatile.Read(ref _targetItems);
+
+    private ItemFieldValues Values => ReadOnce(ref _values, _readValues) ?? NoValues;
+
+    private static T? ReadOnce<T>(ref T? kept, Func<T?>? read) where T : class
+    {
+        var value = Volatile.Read(ref kept);
+        if (value != null || read == null)
+        {
+            return value;
+        }
+
+        var created = read();
+        return Interlocked.CompareExchange(ref kept, created, null) ?? created;
+    }
 }

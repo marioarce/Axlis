@@ -37,10 +37,13 @@ public class HyperlinkField : BaseField, IHyperlinkField
         // individual scalar fields (text, linkType, etc.) depending on the query shape.
         return new HyperlinkFieldValue
         {
-            Href = InnerField.StringValue,
+            Href = InnerField.ResolvedValue ?? InnerField.StringValue,
             Text = InnerField.Text,
             Linktype = InnerField.LinkType,
-            Title = InnerField.Title
+            Title = InnerField.Title,
+            Anchor = InnerField.Anchor,
+            Class = InnerField.CssClass,
+            Querystring = InnerField.QueryString
         };
     }
 }

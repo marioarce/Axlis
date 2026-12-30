@@ -11,11 +11,11 @@ public sealed class AxesAdapter : IAxes
     private readonly IItemLazyLoader? _loader;
 
     /// <param name="item">The item whose axes this adapter represents.</param>
-    /// <param name="loader">Optional lazy-loader for on-demand parent/children re-fetch.</param>
+    /// <param name="loader">Optional loader for the missing parent and children. Default: <see cref="Item.Loader"/>.</param>
     public AxesAdapter(Item item, IItemLazyLoader? loader = null)
     {
         _item = item;
-        _loader = loader;
+        _loader = loader ?? item?.Loader;
     }
 
     /// <inheritdoc/>

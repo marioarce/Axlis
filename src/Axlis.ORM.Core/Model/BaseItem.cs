@@ -47,7 +47,6 @@ public abstract class BaseItem : IBaseItem
     /// <inheritdoc/>
     public IItemTemplateField? GetField(string fieldName)
     {
-        return _innerItem?.Fields?
-            .FirstOrDefault(f => string.Equals(f.FieldName, fieldName, StringComparison.OrdinalIgnoreCase));
+        return _innerItem?.FindField(fieldName);
     }
 }

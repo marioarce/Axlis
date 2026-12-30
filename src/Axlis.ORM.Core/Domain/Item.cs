@@ -13,6 +13,7 @@ public sealed class Item : IItem
 
     private IItemTemplate? _template;
     private IReadOnlyCollection<IItemTemplateField>? _fields;
+    private IItemLazyLoader? _loader;
 
     /// <param name="id">Item GUID string.</param>
     /// <param name="path">Full Sitecore path.</param>
@@ -88,6 +89,12 @@ public sealed class Item : IItem
         }
     }
 
+    /// <summary>
+    /// Gets the loader for the parent and children that were not fetched with this item. It loads them from the
+    /// same source and in the same language. <c>null</c> for an item that was not fetched by <c>Axlis.ORM</c>.
+    /// </summary>
+    public IItemLazyLoader? Loader => Volatile.Read(ref _loader);
+
     /// <summary>Gets the raw children data container (includes partial-load metadata).</summary>
     public ItemChildrenData? ChildrenData => _childrenData;
 
@@ -116,7 +123,16 @@ public sealed class Item : IItem
         }
     }
 
+    /// <summary>Finds a field by its name.</summary>
+    /// <param name="name">The Sitecore field name (case-insensitive).</param>
+    /// <returns>The field, or <c>null</c> if the item has no field with that name.</returns>
+    public IItemTemplateField? FindField(string name)
+        => _fields?.FirstOrDefault(f => string.Equals(f.FieldName, name, StringComparison.OrdinalIgnoreCase));
+
     // ── Mutators (used by ItemConverter and AxesAdapter) ─────────────────────
+
+    /// <summary>Sets the loader, unless the item has one. See <see cref="ItemGraph.AttachLoader"/>.</summary>
+    internal void SetLoader(IItemLazyLoader loader) => Interlocked.CompareExchange(ref _loader, loader, null);
 
     /// <summary>Sets the parent item (called by <c>ItemConverter</c> to wire up the tree).</summary>
     public void SetParent(IItem? parent) => _parent = parent;

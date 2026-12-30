@@ -17,19 +17,19 @@ namespace Axlis.ORM.Core;
 /// </summary>
 public class ExtendedItem : BaseItem, IExtendedItem
 {
-    // Ambient lazy-loader injected by the Axlis (facade) package on startup.
+    // Only for items without a loader of their own, such as items built by hand.
     private static IItemLazyLoader? _lazyLoader;
 
     private FieldObjects? _fieldObjects;
     private ConcurrentDictionary<string, object?>? _overrides;
 
-    /// <summary>Initializes the ambient lazy-loader used by <see cref="ExtendedItem.RawInnerItem"/> and <see cref="AxesAdapter"/>.</summary>
-    /// <remarks>Call this once at application startup — the <c>Axlis.ORM</c> package's
-    /// <c>UseAxlis(IServiceProvider)</c> extension method calls this for you; you should not
-    /// need to call it directly unless you are wiring a custom host without that extension.</remarks>
+    /// <summary>Sets the loader for items that have none of their own. It is shared by the whole process.</summary>
+    /// <remarks>Items that <c>Axlis.ORM</c> fetches have their own loader, see <see cref="Item.Loader"/>.</remarks>
+    [Obsolete("Items that Axlis.ORM fetches load their own parents and children. This will be removed in 1.0.")]
     public static void Initialize(IItemLazyLoader loader) => _lazyLoader = loader;
 
-    /// <summary>Clears the ambient lazy-loader (for testing).</summary>
+    /// <summary>Clears the loader that <see cref="Initialize"/> set (for testing).</summary>
+    [Obsolete("Items that Axlis.ORM fetches load their own parents and children. This will be removed in 1.0.")]
     public static void Reset() => _lazyLoader = null;
 
     /// <summary>Initializes an empty instance (inner item set later).</summary>
@@ -57,7 +57,14 @@ public class ExtendedItem : BaseItem, IExtendedItem
     }
 
     /// <inheritdoc/>
-    public IAxes Axes => new AxesAdapter(RawInnerItem!, _lazyLoader);
+    public IAxes Axes
+    {
+        get
+        {
+            var item = RawInnerItem;
+            return new AxesAdapter(item!, item?.Loader ?? _lazyLoader);
+        }
+    }
 
     /// <inheritdoc/>
     public string GetCacheKeyValue()
@@ -88,17 +95,17 @@ public class ExtendedItem : BaseItem, IExtendedItem
     /// <param name="fieldName">The Sitecore field name (case-insensitive).</param>
     protected TField GetField<TField>(string fieldName) where TField : BaseField
     {
-        var fields = RawInnerItem?.Fields;
+        var item = RawInnerItem;
         while (true)
         {
             var current = Volatile.Read(ref _fieldObjects);
-            if (current != null && ReferenceEquals(current.Source, fields))
+            if (current?.IsFor(item) == true)
             {
                 return current.Get<TField>(fieldName);
             }
 
             // Only one of several threads replaces the objects. The others use its result.
-            Interlocked.CompareExchange(ref _fieldObjects, new FieldObjects(fields), current);
+            Interlocked.CompareExchange(ref _fieldObjects, new FieldObjects(item), current);
         }
     }
 

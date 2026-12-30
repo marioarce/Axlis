@@ -3,11 +3,8 @@ namespace Axlis.ORM.Core;
 /// <summary>
 /// Abstraction for on-demand item fetching, used by <see cref="ExtendedItem"/>
 /// and <see cref="AxesAdapter"/> to lazy-load missing parent/children data.
-/// Replaces the ambient static <c>SitecoreFactory</c> from the original implementation,
-/// making the lazy-fetch seam testable via DI.
-/// Register an implementation in DI (provided by the <c>Axlis.ORM</c> package) and
-/// call <see cref="ExtendedItem.Initialize"/> on application startup — in practice via
-/// the <c>UseAxlis(IServiceProvider)</c> extension method, which wires this for you.
+/// Every item that the <c>Axlis.ORM</c> package fetches has one, see <see cref="Item.Loader"/>. The one that is
+/// registered in DI is a fallback for other items. The <c>UseAxlis(IServiceProvider)</c> extension method sets it.
 /// </summary>
 public interface IItemLazyLoader
 {

@@ -14,6 +14,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Axlis.Migration` 0.1.0, the engine for moving Sitecore model classes to `Axlis.ORM`. Its first part is the template catalog, a JSON file that lists templates with their IDs, base templates and fields.
 - `SerializedItemsSource` in `Axlis.Migration`, which builds the template catalog from the serialized items of Unicorn, Sitecore CLI and TDS, and `Export-TemplateCatalog.ps1`, a read-only script that exports the same templates with Sitecore PowerShell Extensions.
 - `AxlisGraphQLOptions.Language`, the language of the items to fetch. The default is `en`, the language that was fixed before.
+- `Axlis.Cli` 0.1.0, a .NET tool with the command `axlis migrate scan <folder>`. It counts the Glass Mapper and Synthesis models of a project, their property types, own logic and library calls, and lists what is unclear. It changes nothing. `CodeScanner` in `Axlis.Migration` gives the same report to code.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - `Axlis.ORM.Core` also targets `netstandard2.0`, so projects on .NET Framework 4.8 can use the model classes and field types. `ItemConverter`, the types that read GraphQL responses and `ItemTemplateField.JsonValue` are on .NET 8 only.
 - An `ItemTemplateField` constructor without the `JsonElement?` parameter.

@@ -1,0 +1,71 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Axlis.Migration.Scanning;
+
+/// <summary>
+/// Reads the C# code of a project and reports its model classes and how it uses the old library. It changes
+/// nothing, and needs neither a project file that builds nor the packages of the project.
+/// </summary>
+public static class CodeScanner
+{
+    /// <summary>Scans all <c>.cs</c> files in a folder and its subfolders.</summary>
+    /// <remarks>
+    /// Folders named <c>bin</c>, <c>obj</c> and <c>node_modules</c>, folders with NuGet packages, links to other
+    /// folders and folders that start with a dot are skipped.
+    /// </remarks>
+    /// <param name="folder">The folder.</param>
+    /// <param name="cancellationToken">Stops the scan.</param>
+    /// <exception cref="DirectoryNotFoundException">The folder does not exist.</exception>
+    public static ScanReport ScanFolder(string folder, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (!Directory.Exists(folder))
+        {
+            throw new DirectoryNotFoundException($"The folder '{folder}' does not exist.");
+        }
+
+        var trees = SourceFolder.Parse(folder, cancellationToken);
+        var compilation = CSharpCompilation.Create(
+            "Scan",
+            trees,
+            [.. PlatformReferences.All, KnownLibraries.Compilation.ToMetadataReference()],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var unclear = new UnclearList();
+        var usage = new LibraryUsage(unclear);
+        foreach (var tree in trees)
+        {
+            if (tree.GetDiagnostics(cancellationToken).FirstOrDefault(found => found.Severity == DiagnosticSeverity.Error) is { } error)
+            {
+                unclear.Add(error.Location, "The file has a syntax error, so parts of it may be missing from the counts.");
+            }
+
+            usage.Read(tree.GetCompilationUnitRoot(cancellationToken), compilation.GetSemanticModel(tree), cancellationToken);
+        }
+
+        var models = new ModelFinder(usage, unclear).Find();
+        return new ScanReport
+        {
+            Files = trees.Count,
+            Models = models
+                .Select(model => ModelReader.Describe(model.Key, model.Value))
+                .OrderBy(model => model.Name, StringComparer.Ordinal)
+                .ToList(),
+            PropertyTypes = ModelReader.CountPropertyTypes(models),
+            LibraryCalls = usage.Calls
+                .GroupBy(call => call)
+                .Select(calls => new LibraryCallCount(calls.Key.Library, calls.Key.Method, calls.Count()))
+                .OrderBy(call => call.Library)
+                .ThenByDescending(call => call.Count)
+                .ThenBy(call => call.Method, StringComparer.Ordinal)
+                .ToList(),
+            Unclear = unclear.ToList(),
+        };
+    }
+
+    /// <summary>Gets the place of a syntax node.</summary>
+    internal static CodeLocation ToCodeLocation(Location location)
+        => new(location.SourceTree!.FilePath, location.GetLineSpan().StartLinePosition.Line + 1);
+}

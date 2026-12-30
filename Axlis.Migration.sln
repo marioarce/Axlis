@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{24981E3A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.Migration.Tests", "tests\Axlis.Migration.Tests\Axlis.Migration.Tests.csproj", "{302A9115-470B-4FCF-B593-25FAD4C7C026}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.Cli", "src\Axlis.Cli\Axlis.Cli.csproj", "{67DF2632-08B8-48EE-B275-BD03E5EB7A31}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +30,14 @@ Global
 		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Release|Any CPU.Build.0 = Release|Any CPU
+		{67DF2632-08B8-48EE-B275-BD03E5EB7A31}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{67DF2632-08B8-48EE-B275-BD03E5EB7A31}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{67DF2632-08B8-48EE-B275-BD03E5EB7A31}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{67DF2632-08B8-48EE-B275-BD03E5EB7A31}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{0DCCA324-933E-44DA-85AD-E8D7D7537F86} = {CD5EADDE-DA70-4665-9A26-1A5851DD5201}
 		{302A9115-470B-4FCF-B593-25FAD4C7C026} = {24981E3A-879A-43B2-8313-FC5264B371F0}
+		{67DF2632-08B8-48EE-B275-BD03E5EB7A31} = {CD5EADDE-DA70-4665-9A26-1A5851DD5201}
 	EndGlobalSection
 EndGlobal

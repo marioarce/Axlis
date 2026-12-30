@@ -29,6 +29,7 @@ internal static class ReportWriter
             {
                 SchemaVersion,
                 report.Files,
+                report.Views,
                 report.Models,
                 report.PropertyTypes,
                 report.LibraryCalls,
@@ -41,7 +42,7 @@ internal static class ReportWriter
     public static string ToText(ScanReport report)
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"C# files: {report.Files}\n");
+        text.Append(CultureInfo.InvariantCulture, $"C# files: {report.Files}\nRazor views: {report.Views}\n");
 
         var withLogic = report.Models.Where(model => model.OwnLogic.Count > 0).ToList();
         AddSection(text, "Models", report.Models

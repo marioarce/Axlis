@@ -60,6 +60,12 @@ namespace Sitecore.Data.Fields
     }
 }
 
+namespace Sitecore.Mvc.Presentation
+{
+    public interface IRenderingModel { }
+    public class RenderingModel : IRenderingModel { }
+}
+
 namespace Sitecore.ContentSearch
 {
     public interface IProviderSearchContext { }

@@ -16,6 +16,32 @@ internal sealed class LibraryUsage(UnclearList unclear)
     /// <summary>Every type that the code passes for a type parameter, such as <c>Banner</c> in <c>GetItem&lt;Banner&gt;()</c>.</summary>
     public List<(ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> TypeArguments { get; } = [];
 
+    /// <summary>The types that Razor views name as their model.</summary>
+    public List<(ITypeSymbol Type, Location Location)> ViewModels { get; } = [];
+
+    /// <summary>Reads the code that <see cref="RazorViews"/> made for a view.</summary>
+    public void ReadView(CompilationUnitSyntax view, SemanticModel model)
+    {
+        var type = view.Members.OfType<ClassDeclarationSyntax>().Single();
+        foreach (var name in type.DescendantNodes().OfType<SimpleNameSyntax>())
+        {
+            ReadName(name, model);
+        }
+
+        // A base class that is not from Glass Mapper says as much as "@model".
+        var written = type.Members.OfType<FieldDeclarationSyntax>().FirstOrDefault()?.Declaration.Type
+            ?? type.BaseList?.Types[0].Type.DescendantNodesAndSelf().OfType<GenericNameSyntax>()
+                .FirstOrDefault(name => !IsFromGlass(FindSymbol(model.GetSymbolInfo(name)) as INamedTypeSymbol))?.TypeArgumentList.Arguments[0];
+
+        if (written != null && model.GetTypeInfo(written).Type is { } found)
+        {
+            ViewModels.Add((found, written.GetLocation()));
+        }
+    }
+
+    private static bool IsFromGlass(INamedTypeSymbol? type)
+        => type != null && (KnownLibraries.LibraryOf(type) == ModelLibrary.Glass || IsFromGlass(type.BaseType));
+
     /// <summary>Reads one file.</summary>
     public void Read(CompilationUnitSyntax file, SemanticModel model, CancellationToken cancellationToken)
     {

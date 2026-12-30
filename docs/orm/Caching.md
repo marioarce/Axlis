@@ -19,12 +19,16 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
     └── miss: factory() → ISitecoreService → GraphQL → Item
                 │
                 ▼
-         ICacheService.Set(key, item, ttl)
-         ICacheService.Set(item.Id, item, ttl)    ← dual-index
-         ICacheService.Set(item.Path, item, ttl)  ← dual-index
+         ICacheService.SetAsync(key, item, ttl)
+         ICacheService.SetAsync(key by item.Id, item, ttl)    ← dual-index
+         ICacheService.SetAsync(key by item.Path, item, ttl)  ← dual-index
 ```
 
 **Dual-indexing:** Each item is stored under up to three keys — the original lookup key, the item ID, and the item path. This means a subsequent lookup by either ID or path resolves from cache without a second fetch.
+
+**Flat and full items:** `GetItemFlat*` returns an item without its parent and children, so flat and full items are stored in separate entries. A flat request also accepts a full entry. A full request never accepts a flat one.
+
+**Keys:** A key contains the source, database, site, language, version and shape of the item, and its ID or path. IDs match in any GUID format. Paths match in any letter case, with or without a trailing slash. The key text is an internal detail, so do not build it or remove it through `ICacheService` yourself.
 
 **Null-safety:** If the factory returns `null` (item not found on the server), nothing is written to cache. The next request will re-attempt the fetch — which is the correct behavior after a Sitecore publish.
 
@@ -98,7 +102,7 @@ The order does not matter. `AddAxlisORM()` adds the built-in `NoOpCacheService` 
 
 ## Cache invalidation
 
-Call `SitecoreItemCacheManager.InvalidateAsync(key)` to evict a single item. Inject the manager directly:
+Call `SitecoreItemCacheManager.InvalidateAsync(key)` with the item ID or path to evict a single item. It removes the flat and the full entry. If the item is in the cache, its entries by ID and by path are removed together. If it may have been evicted under one of them, as after a publish or a move, invalidate both. Inject the manager directly:
 
 ```csharp
 public class PublishWebhookController : ControllerBase

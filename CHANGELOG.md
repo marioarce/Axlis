@@ -16,12 +16,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 - Added `Axlis.Customizations.Handlers.Sitecore102` to `Axlis.Customizations.sln`; released with the rest of the `Axlis.Customizations` family via `customizations-v*` tags (no workflow changes needed — the build, test, and pack steps already operate on the whole solution).
 - Widened the `Axlis.Customizations.Abstractions` package description to mention request handler customizations.
 - Updated root `README.md`, `CLAUDE.md` (§1, the §3 architecture diagram, and the inward-dependency rule), and `WORKFLOWS.md` SOP 4 for the three-package family.
 
 ### Fixed
 
+- A full fetch or a lazy load after `GetItemFlat*` returns the parent and children. Flat and full items shared a cache entry, so the item stayed without them until it expired. Flat requests can still use a full entry.
+- `SitecoreItemCacheManager.InvalidateAsync` removes the flat and full entries of an item, by ID and by path. It removed only the exact key it was given.
+- Cached items are found by any GUID format of their ID, and by their path in any letter case, with or without a trailing slash.
 - `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
 - Granted `packages: write` to `release.yml`, `release-customizations.yml`, and `release-sitecore-context.yml`. Each listed only `contents: write` under `permissions`, which sets every other scope to none, so the final "Publish to GitHub Packages" step was rejected with `403 Forbidden` after the NuGet.org publish had already succeeded (observed on the `Axlis.Sitecore.Context` 1.0.0 release run; the other two workflows have the identical `permissions` block and push step). Packages reached NuGet.org but not GitHub Packages, and the run ended red.

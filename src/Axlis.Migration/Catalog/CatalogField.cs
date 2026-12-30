@@ -13,7 +13,10 @@ public sealed class CatalogField
     [JsonPropertyOrder(1)]
     public required string Name { get; init; }
 
-    /// <summary>The Sitecore field type, for example <c>Single-Line Text</c>.</summary>
+    /// <summary>
+    /// The Sitecore field type, for example <c>Single-Line Text</c>. It is empty when Sitecore stores no type for
+    /// the field. Code that needs the type must then report the field as unclear, not guess a type.
+    /// </summary>
     [JsonPropertyOrder(2)]
     public required string Type { get; init; }
 

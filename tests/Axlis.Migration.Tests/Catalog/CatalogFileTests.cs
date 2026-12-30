@@ -165,6 +165,33 @@ public sealed class CatalogFileTests : IDisposable
         Assert.Contains("shared", exception.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Some projects have fields for which Sitecore stores no type. They must not block the catalog.</summary>
+    [Fact]
+    public void Load_KeepsAnEmptyFieldType()
+    {
+        File.WriteAllText(_path, BannerJson.Replace("Single-Line Text", string.Empty, StringComparison.Ordinal));
+
+        var catalog = TemplateCatalog.Load(_path);
+        catalog.Save(_path);
+
+        Assert.Equal(string.Empty, catalog.Templates[0].Fields[0].Type);
+        Assert.Contains("\"type\": \"\"", File.ReadAllText(_path), StringComparison.Ordinal);
+    }
+
+    /// <summary>A type that is missing or blank is an error. Only an empty text says that there is none.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"type\": null,")]
+    [InlineData("\"type\": \" \",")]
+    public void Parse_RejectsAMissingFieldType(string type)
+    {
+        var json = BannerJson.Replace("\"type\": \"Single-Line Text\",", type, StringComparison.Ordinal);
+
+        var exception = Assert.Throws<CatalogFormatException>(() => TemplateCatalog.Parse(json));
+
+        Assert.Contains("type", exception.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>The error of a file names the file.</summary>
     [Fact]
     public void Load_NamesTheFileInTheError()

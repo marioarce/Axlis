@@ -50,6 +50,7 @@ catalog.Save("templates.json");
 - The same templates always give the same bytes, so the file can be compared and kept in source control. Templates are sorted by path and ID, and fields by section, name and ID. Base templates keep the order they have in Sitecore.
 - IDs are lower case, with hyphens and no braces. The file is UTF-8 without a byte order mark, with `\n` line endings.
 - `fields` holds only the fields that the template defines itself.
+- An empty `type` means that Sitecore stores no type for the field. Commands that need the type list such a field as unclear and do not guess.
 - Loading fails with a `CatalogFormatException` for an unknown `schemaVersion`, an ID that appears twice, a missing property or an unknown property.
 
 A source of templates implements `ICatalogSource`.

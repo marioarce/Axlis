@@ -21,9 +21,7 @@ internal readonly record struct ChildPageSizes(int Children, int NestedChildren)
     // The item itself and two levels of parents.
     private const int EntitiesWithoutChildren = 3;
 
-    /// <summary>
-    /// The page sizes for a single item. The queries have the same numbers as variable defaults.
-    /// </summary>
+    /// <summary>The page sizes for a single item.</summary>
     public static ChildPageSizes Single { get; } = new(50, 10);
 
     /// <summary>Gets the number of entities for one item when every page is full, without reference targets.</summary>

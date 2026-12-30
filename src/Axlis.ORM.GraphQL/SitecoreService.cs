@@ -23,6 +23,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
 
     private readonly IGraphQLTransportFactory _transportFactory;
     private readonly int _batchSize;
+    private readonly string _language;
     private readonly ILogger<SitecoreService>? _logger;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
@@ -39,7 +40,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
     /// Initializes a new instance of <see cref="SitecoreService"/>.
     /// </summary>
     /// <param name="transportFactory">Factory used to obtain an <see cref="IGraphQLTransport"/> per operation.</param>
-    /// <param name="options">GraphQL transport options (endpoint, batch size, etc.).</param>
+    /// <param name="options">GraphQL transport options (endpoint, language, batch size, etc.).</param>
     /// <param name="logger">Optional logger; pass <c>null</c> to disable logging.</param>
     public SitecoreService(
         IGraphQLTransportFactory transportFactory,
@@ -50,6 +51,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
         _batchSize = options.Value.BatchSize > 0
             ? Math.Min(options.Value.BatchSize, ChildPageSizes.MaxItemsPerRequest)
             : AxlisGraphQLOptions.DefaultBatchSize;
+        _language = options.Value.Language;
         _logger = logger;
     }
 
@@ -62,7 +64,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
         var request = new GraphQLTransportRequest
         {
             Query = GetItemByPathQuery.Query,
-            Variables = new { path }
+            Variables = QueryVariables.ForItem(_language, path).AddPageSizes(ChildPageSizes.Single)
         };
 
         var response = await transport
@@ -86,7 +88,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
         var request = new GraphQLTransportRequest
         {
             Query = GetItemByPathQuery.Query,
-            Variables = new { path = id }
+            Variables = QueryVariables.ForItem(_language, id).AddPageSizes(ChildPageSizes.Single)
         };
 
         var response = await transport
@@ -149,7 +151,7 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
         var request = new GraphQLTransportRequest
         {
             Query = GetItemFlatQuery.Query,
-            Variables = new { path }
+            Variables = QueryVariables.ForItem(_language, path)
         };
 
         var response = await transport
@@ -171,10 +173,12 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
         _logger?.LogDebug("{Tag}: GetChildrenPage [{IdOrPath}] after [{Cursor}]", Tag, idOrPath, after);
 
         var transport = _transportFactory.Create();
+        var variables = QueryVariables.ForItem(_language, idOrPath).AddPageSizes(ChildPageSizes.Single);
+        variables["after"] = after;
         var request = new GraphQLTransportRequest
         {
             Query = GetItemChildrenQuery.Query,
-            Variables = new { path = idOrPath, after }
+            Variables = variables
         };
 
         var response = await transport
@@ -212,16 +216,8 @@ public sealed class SitecoreService : ISitecoreService, ISitecoreChildrenService
             "{Tag}: Batch [{Current}/{Total}] — {Count} item(s).",
             Tag, batchIndex + 1, totalBatches, paths.Count);
 
-        var (query, aliasToPath) = GraphQLQueryBuilder.BuildBatchQuery(paths);
-
-        if (string.IsNullOrEmpty(query))
-        {
-            foreach (var path in paths) result[path] = null;
-            return result;
-        }
-
+        var (request, aliasToPath) = GraphQLQueryBuilder.BuildBatchRequest(paths, _language);
         var transport = _transportFactory.Create();
-        var request = new GraphQLTransportRequest { Query = query };
 
         // The batch query response data is a flat dictionary of alias → raw JSON element.
         var data = await transport

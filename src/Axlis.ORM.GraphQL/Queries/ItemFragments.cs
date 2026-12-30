@@ -1,6 +1,6 @@
 namespace Axlis.ORM.GraphQL.Queries;
 
-/// <summary>Fragments shared by the queries that load an item with its children.</summary>
+/// <summary>Fragments shared by the queries that load an item with its children. All of them use the variable <c>$idFormat</c>.</summary>
 internal static class ItemFragments
 {
     /// <summary>
@@ -26,34 +26,34 @@ internal static class ItemFragments
     /// <summary>All fields of an item, with the items that its reference fields point to.</summary>
     public const string Details = @"fragment ItemDetails on Item {
   __typename
-  id(format: """")
+  id(format: $idFormat)
   name
   displayName
   path
   version
   hasChildren
   template {
-    id(format: """")
+    id(format: $idFormat)
     name
   }
   fields {
     ... on TextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on RichTextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on CheckboxField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       boolValue
@@ -61,7 +61,7 @@ internal static class ItemFragments
     }
     ... on NumberField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       numberValue
@@ -69,7 +69,7 @@ internal static class ItemFragments
     }
     ... on DateField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       dateValue
@@ -77,7 +77,7 @@ internal static class ItemFragments
     }
     ... on ImageField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       description
       extension
@@ -92,7 +92,7 @@ internal static class ItemFragments
     }
     ... on LinkField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       #jsonValue
@@ -105,7 +105,7 @@ internal static class ItemFragments
     }
     ... on MultilistField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       count
       value
@@ -117,9 +117,9 @@ internal static class ItemFragments
     }
     ... on LookupField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
-      targetId(format: """")
+      targetId(format: $idFormat)
       targetItem {
         ...ItemDetailsDepth2
       }
@@ -134,34 +134,34 @@ internal static class ItemFragments
     /// <summary>All fields of an item, without the items that its reference fields point to.</summary>
     public const string DetailsDepth2 = @"fragment ItemDetailsDepth2 on Item {
   __typename
-  id(format: """")
+  id(format: $idFormat)
   name
   displayName
   path
   version
   hasChildren
   template {
-    id(format: """")
+    id(format: $idFormat)
     name
   }
   fields {
     ... on TextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on RichTextField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       jsonValue
     }
     ... on CheckboxField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       boolValue
@@ -169,7 +169,7 @@ internal static class ItemFragments
     }
     ... on NumberField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       numberValue
@@ -177,7 +177,7 @@ internal static class ItemFragments
     }
     ... on DateField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       dateValue
@@ -185,7 +185,7 @@ internal static class ItemFragments
     }
     ... on ImageField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       description
       extension
@@ -200,7 +200,7 @@ internal static class ItemFragments
     }
     ... on LinkField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       value
       #jsonValue
@@ -210,7 +210,7 @@ internal static class ItemFragments
     }
     ... on MultilistField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
       count
       value
@@ -219,9 +219,9 @@ internal static class ItemFragments
     }
     ... on LookupField {
       __typename
-      id(format: """")
+      id(format: $idFormat)
       name
-      targetId(format: """")
+      targetId(format: $idFormat)
       value
       #jsonValue
     }

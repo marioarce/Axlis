@@ -18,16 +18,6 @@ public sealed class ChildPageSizesTests
         }
     }
 
-    /// <summary>The queries for a single item use the same page sizes as variable defaults.</summary>
-    [Theory]
-    [InlineData(GetItemByPathQuery.Query)]
-    [InlineData(GetItemChildrenQuery.Query)]
-    public void Queries_DefaultPageSizes_MatchSingle(string query)
-    {
-        Assert.Contains($"$childrenFirst: Int = {ChildPageSizes.Single.Children}", query);
-        Assert.Contains($"$nestedChildrenFirst: Int = {ChildPageSizes.Single.NestedChildren}", query);
-    }
-
     /// <summary>Only the item and its children have children in the response. Each further level multiplies them.</summary>
     [Fact]
     public void GetItemByPathQuery_AsksForChildrenTwice()

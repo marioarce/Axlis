@@ -6,6 +6,8 @@ namespace Axlis.ORM.GraphQL.Transport;
 /// </summary>
 public sealed class AxlisGraphQLOptions
 {
+    private string _language = DefaultLanguage;
+
     /// <summary>The default configuration section name.</summary>
     public const string SectionName = "AxlisGraphQL";
 
@@ -17,6 +19,9 @@ public sealed class AxlisGraphQLOptions
 
     /// <summary>Default pooled connection lifetime in minutes.</summary>
     public const int DefaultPooledConnectionLifetimeMinutes = 5;
+
+    /// <summary>Default item language.</summary>
+    public const string DefaultLanguage = "en";
 
     /// <summary>Sitecore API key header name.</summary>
     public const string ApiKeyHeaderName = "sc_apikey";
@@ -32,6 +37,16 @@ public sealed class AxlisGraphQLOptions
     /// Prefer injecting this from a secrets manager rather than plain config.
     /// </summary>
     public string? ApiKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets the language of the items to fetch, for example <c>da-DK</c>. An empty value means the default.
+    /// Default: <see cref="DefaultLanguage"/>.
+    /// </summary>
+    public string Language
+    {
+        get => _language;
+        set => _language = string.IsNullOrWhiteSpace(value) ? DefaultLanguage : value.Trim();
+    }
 
     /// <summary>
     /// Gets or sets the maximum number of items included in a single batch GraphQL query.

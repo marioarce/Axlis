@@ -8,11 +8,12 @@ public static class GetItemByPathQuery
 {
     /// <summary>
     /// GraphQL query to retrieve an item by path or ID, with its parents, the first page of children,
-    /// and field target items. The page sizes are optional variables. See <see cref="ChildPageSizes"/>.
+    /// and field target items. All arguments are variables, because Experience Edge does not allow a mix
+    /// of variables and literals. <see cref="ChildPageSizes"/> has the page sizes.
     /// </summary>
     public const string Query = @"
-query GetItemByPath($path: String!, $childrenFirst: Int = 50, $nestedChildrenFirst: Int = 10) {
-  item(path: $path, language: ""en"") {
+query GetItemByPath($path: String!, $language: String!, $idFormat: String, $childrenFirst: Int, $nestedChildrenFirst: Int) {
+  item(path: $path, language: $language) {
     ...ItemData
   }
 }

@@ -11,6 +11,9 @@ namespace Axlis.Migration.Scanning;
 /// </summary>
 internal static class KnownLibraries
 {
+    /// <summary>The attribute with the template ID that Synthesis writes on a generated interface.</summary>
+    public const string SynthesisTemplate = "Synthesis.Synchronization.RepresentsSitecoreTemplateAttribute";
+
     private const string AssemblyName = "Axlis.Migration.KnownLibraries";
 
     // Short names that other libraries and projects also use. Alone they say nothing about the library.

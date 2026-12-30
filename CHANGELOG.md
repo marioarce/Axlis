@@ -19,6 +19,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SitecoreItemCacheManager.InvalidateAsync(ItemRequest)`, which removes the entries of one language.
 - `Item.Loader`, the loader for the missing parent and children of an item, and `Item.FindField`.
 - `Axlis.Cli` 0.1.0, a .NET tool with the command `axlis migrate scan <folder>`. It counts the Glass Mapper and Synthesis models of a project, their property types, own logic and library calls, and lists what is unclear. It also reads the model types of Razor views. It changes nothing. `CodeScanner` in `Axlis.Migration` gives the same report to code.
+- `axlis migrate map` in `Axlis.Cli`, which finds the template of each model and keeps the result and the decisions of people in `axlis-migration.json`. `axlis migrate map confirm` and `axlis migrate map skip` record a decision. `ModelMapper` and `MappingFile` in `Axlis.Migration` do the same for code.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - `Axlis.ORM.Core` also targets `netstandard2.0`, so projects on .NET Framework 4.8 can use the model classes and field types. `ItemConverter`, the types that read GraphQL responses and `ItemTemplateField.JsonValue` are on .NET 8 only.
 - An `ItemTemplateField` constructor without the `JsonElement?` parameter.

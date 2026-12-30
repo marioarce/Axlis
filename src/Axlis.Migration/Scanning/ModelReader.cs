@@ -5,16 +5,27 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Axlis.Migration.Scanning;
 
 /// <summary>Reads the properties and the own code of a model.</summary>
-internal static class ModelReader
+internal sealed class ModelReader(AttributeReader attributes, GlassMapReader maps)
 {
     private static readonly SymbolDisplayFormat TypeFormat = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
 
-    /// <summary>Makes the report entry of a model.</summary>
-    public static ScannedModel Describe(INamedTypeSymbol type, ModelLibrary library)
+    // Glass Mapper fills properties with these names from the item, unless an attribute says something else.
+    // Besides the first three, these are the values of its SitecoreInfoType.
+    private static readonly HashSet<string> ItemProperties = new(StringComparer.OrdinalIgnoreCase)
     {
+        "Id", "Parent", "Children",
+        "NotSet", "ContentPath", "DisplayName", "FullPath", "Key", "ItemUri", "MediaUrl", "Path", "TemplateId", "TemplateName",
+        "Url", "Version", "Name", "Language", "BaseTemplateIds", "OriginalLanguage", "OriginatorId",
+    };
+
+    /// <summary>Makes the report entry of a model.</summary>
+    public ScannedModel Describe(INamedTypeSymbol type, IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models)
+    {
+        var map = maps.Read(type);
+        var library = models[type];
         var declarations = GetDeclarations(type).ToList();
 
         // The part that someone wrote is more useful than the generated one.
@@ -25,6 +36,17 @@ internal static class ModelReader
             Library = library,
             IsInterface = type.TypeKind == TypeKind.Interface,
             Location = CodeScanner.ToCodeLocation(main.Identifier.GetLocation()),
+            IsConverted = type.AllInterfaces.Any(parent => KnownLibraries.Is(parent, "Axlis.ORM.IExtendedItem")),
+            TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId,
+            BaseModels = GetBaseTypes(type).Concat(type.AllInterfaces)
+                .Select(parent => parent.OriginalDefinition)
+                .Where(models.ContainsKey)
+                .Select(parent => parent.ToDisplayString())
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+                .ToList(),
+            HasUnknownBase = HasUnknownBase(type),
+            Fields = GetFields(type, library, map),
             OwnLogic = declarations
                 .Where(declaration => !IsGenerated(declaration))
                 .SelectMany(declaration => declaration.Members)
@@ -62,6 +84,62 @@ internal static class ModelReader
                 && (!HasOwnCode(syntax)
                     || (library != ModelLibrary.Axlis
                         && (property.SetMethod != null || IsGenerated((TypeDeclarationSyntax)syntax.Parent!)))));
+
+    private List<ScannedField> GetFields(INamedTypeSymbol type, ModelLibrary library, GlassMap map)
+    {
+        // Derived types come first, because their attributes replace those of the base types.
+        var owners = (type.TypeKind == TypeKind.Interface ? type.AllInterfaces : GetBaseTypes(type))
+            .Prepend(type)
+            .Where(owner => KnownLibraries.LibraryOf(owner) == null)
+            .ToList();
+        var fields = new List<ScannedField>();
+        foreach (var property in owners.SelectMany(owner => GetFieldProperties(owner, library)).DistinctBy(property => property.Name))
+        {
+            if (map.Properties.TryGetValue(property.Name, out var mapped))
+            {
+                fields.AddRange(mapped == null ? [] : [mapped]);
+                continue;
+            }
+
+            // Glass Mapper also reads the attribute that the property has in an interface of the class.
+            var attribute = owners.Concat(type.AllInterfaces)
+                .SelectMany(owner => owner.GetMembers(property.Name).OfType<IPropertySymbol>())
+                .Select(AttributeReader.GetPropertyAttribute)
+                .FirstOrDefault(found => found != null);
+            var isFilledFromItem = attribute == null && library != ModelLibrary.Synthesis
+                && (ItemProperties.Contains(property.Name) || IsItem(property));
+            if (isFilledFromItem || AttributeReader.IsFilledWithoutField(attribute))
+            {
+                continue;
+            }
+
+            var (name, id) = attribute == null ? default : attributes.GetField(attribute);
+            fields.Add(new ScannedField(property.Name, name, id));
+        }
+
+        return fields.OrderBy(field => field.Property, StringComparer.Ordinal).ToList();
+    }
+
+    private static bool IsItem(IPropertySymbol property)
+        => property.Name.Equals("Item", StringComparison.OrdinalIgnoreCase)
+            && property.Type.ToDisplayString(TypeFormat) == "Sitecore.Data.Items.Item";
+
+    private static IEnumerable<INamedTypeSymbol> GetBaseTypes(INamedTypeSymbol type)
+    {
+        for (var parent = type.BaseType; parent != null; parent = parent.BaseType)
+        {
+            yield return parent;
+        }
+    }
+
+    private static bool HasUnknownBase(INamedTypeSymbol type)
+        => type.TypeKind == TypeKind.Interface
+            ? type.AllInterfaces.Any(parent => parent is IErrorTypeSymbol)
+            : GetBaseTypes(type).Any(parent => parent is IErrorTypeSymbol && !LooksLikeInterface(parent.Name));
+
+    // The compiler takes an unknown first type for the base class. An interface adds no property, because the class
+    // has to declare them itself.
+    private static bool LooksLikeInterface(string name) => name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]);
 
     /// <summary>The type of the elements when a type is a collection with one element type, otherwise <c>null</c>.</summary>
     public static ITypeSymbol? GetElementType(ITypeSymbol type)

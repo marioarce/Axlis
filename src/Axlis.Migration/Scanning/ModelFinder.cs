@@ -16,8 +16,14 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
     private readonly Queue<ITypeParameterSymbol> _newParameters = new();
 
     /// <summary>Finds the models, each with its library.</summary>
-    public Dictionary<INamedTypeSymbol, ModelLibrary> Find()
+    /// <param name="knownModels">The names of models that the code does not have to show.</param>
+    public Dictionary<INamedTypeSymbol, ModelLibrary> Find(IReadOnlySet<string> knownModels)
     {
+        foreach (var type in usage.DeclaredTypes.Where(type => knownModels.Contains(type.ToDisplayString()) && GetLibraryOfBaseTypes(type) == null))
+        {
+            AddModel(type);
+        }
+
         FindGlassModels();
 
         var models = new Dictionary<INamedTypeSymbol, ModelLibrary>(SymbolEqualityComparer.Default);
@@ -44,7 +50,8 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
         {
             unclear.Add(
                 location,
-                $"'{type.Name}' is used by Glass Mapper inside '{outer.ToDisplayString()}', so it may be a model. It is not counted.");
+                $"'{type.Name}' is used by Glass Mapper inside '{outer.ToDisplayString()}', so it may be a model. It is not counted.",
+                type);
         }
 
         ReportOtherViewModels(models);
@@ -58,7 +65,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 KnownLibraries.Is(ancestor, "Synthesis.IStandardTemplateItem") ? ModelLibrary.Synthesis
                 : KnownLibraries.Is(ancestor, "Axlis.ORM.IExtendedItem") ? ModelLibrary.Axlis
                 : (ModelLibrary?)null)
-            .Append(HasAttribute(type, "Synthesis.Synchronization.RepresentsSitecoreTemplateAttribute") ? ModelLibrary.Synthesis : null)
+            .Append(HasAttribute(type, KnownLibraries.SynthesisTemplate) ? ModelLibrary.Synthesis : null)
             .OfType<ModelLibrary>()
             .Distinct()
             .ToList();
@@ -287,7 +294,8 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
         {
             unclear.Add(
                 type.Locations[0],
-                $"'{type.Name}' has the Glass Mapper model '{ancestor.Name}' as a base, but nothing shows that Glass Mapper uses '{type.Name}' itself. It is not counted.");
+                $"'{type.Name}' has the Glass Mapper model '{ancestor.Name}' as a base, but nothing shows that Glass Mapper uses '{type.Name}' itself. It is not counted.",
+                type);
         }
     }
 
@@ -306,14 +314,15 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
             var element = ModelReader.GetElementType(view) ?? view;
             foreach (var type in GetInnerTypes(element).Prepend(element.OriginalDefinition).OfType<INamedTypeSymbol>())
             {
-                var reason = usage.DeclaredTypes.Contains(type)
+                var isDeclared = usage.DeclaredTypes.Contains(type);
+                var reason = isDeclared
                     ? "but nothing shows whether Glass Mapper or a controller creates it. It is not counted"
                     : "but this folder does not have its class, or the view does not show its namespace";
 
-                var isUnclear = usage.DeclaredTypes.Contains(type) ? !models.ContainsKey(type) : type is IErrorTypeSymbol { Name.Length: > 0 };
+                var isUnclear = isDeclared ? !models.ContainsKey(type) : type is IErrorTypeSymbol { Name.Length: > 0 };
                 if (isUnclear && reported.Add(type.ToDisplayString()))
                 {
-                    unclear.Add(location, $"'{type.Name}' is the model of a view, {reason}.");
+                    unclear.Add(location, $"'{type.Name}' is the model of a view, {reason}.", isDeclared ? type : null);
                 }
             }
         }

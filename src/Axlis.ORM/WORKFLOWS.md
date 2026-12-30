@@ -15,7 +15,7 @@ Project-scoped SOPs. See the repo-root [`WORKFLOWS.md`](../../WORKFLOWS.md) for 
 
 This is a high-caution SOP — every consumer's `Program.cs` depends on the current registration order and lifetime choices.
 
-1. Preserve registration order semantics: `AddAxlisORM()` must register its `NoOpCacheService` fallback in a way that a consumer's earlier `ICacheService` registration still wins (ASP.NET Core "first registration wins" behavior). Do not reorder without testing both "consumer registered their own cache" and "consumer registered nothing" scenarios.
+1. Preserve the cache fallback semantics: `AddAxlisORM()` registers `NoOpCacheService` with `TryAddSingleton`, so a consumer's own `ICacheService` wins whether it is registered before or after. Keep the tests for all three scenarios green: registered before, registered after, and not registered.
 2. Preserve service lifetimes exactly (`AddSingleton` for `SitecoreItemCacheManager`, `IItemLazyLoader`, `IAxlisDiagnosticsSink`, `ISitecoreFacade`) unless there's a deliberate, documented reason to change one — a lifetime change is a breaking behavioral change, not a refactor.
 3. If adding a new required service, provide it a sensible default registration so `AddAxlisORM()` remains a one-call "it just works" experience — don't force new mandatory configuration on existing consumers.
 4. `UseAxlis()` must remain idempotent-safe to call once and must continue to be the single wiring point for `ExtendedItem`'s static loader — do not introduce a second code path that also calls `ExtendedItem.Initialize`.

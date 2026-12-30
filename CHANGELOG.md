@@ -22,6 +22,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
 - Granted `packages: write` to `release.yml`, `release-customizations.yml`, and `release-sitecore-context.yml`. Each listed only `contents: write` under `permissions`, which sets every other scope to none, so the final "Publish to GitHub Packages" step was rejected with `403 Forbidden` after the NuGet.org publish had already succeeded (observed on the `Axlis.Sitecore.Context` 1.0.0 release run; the other two workflows have the identical `permissions` block and push step). Packages reached NuGet.org but not GitHub Packages, and the run ended red.
 

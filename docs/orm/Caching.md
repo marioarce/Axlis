@@ -76,14 +76,14 @@ dotnet add package PowerCSharp.Feature.Cache.BitFaster
 using PowerCSharp.Feature.Cache.BitFaster;
 
 builder.Services
-    .AddCacheBitFaster(builder.Configuration)   // registers ICacheService — must come BEFORE AddAxlisORM()
+    .AddCacheBitFaster(builder.Configuration)   // registers ICacheService
     .AddAxlisORM()
     .AddAxlisORMGraphQL(...);
 ```
 
 ### Custom provider
 
-Implement `ICacheService` from `PowerCSharp.Feature.Cache.Abstractions` and register it before `AddAxlisORM()`:
+Implement `ICacheService` from `PowerCSharp.Feature.Cache.Abstractions` and register it:
 
 ```csharp
 builder.Services
@@ -92,7 +92,7 @@ builder.Services
     .AddAxlisORMGraphQL(...);
 ```
 
-Because ASP.NET Core DI resolves the **first** matching registration, any `ICacheService` registered before `AddAxlisORM()` takes precedence over the built-in `NoOpCacheService` fallback.
+The order does not matter. `AddAxlisORM()` adds the built-in `NoOpCacheService` only when no `ICacheService` is registered yet, and a provider registered after `AddAxlisORM()` replaces that fallback.
 
 ---
 

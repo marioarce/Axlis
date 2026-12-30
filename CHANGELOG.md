@@ -54,7 +54,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The log no longer has the GraphQL API key. `IHttpClientFactory` logs all request headers at trace level, and the key was one of them.
 - `Axlis.ORM.Abstractions` and `Axlis.ORM.Core`: a `netstandard2.0` library that sets the properties of `ItemRequest` or another type with `init` properties failed with a `MissingMethodException` in an application on .NET 8.
 - `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
 - Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
@@ -69,6 +68,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A failed `Get*WithResultAsync` call returns its error event in `AxlisResult<T>.Diagnostics`. The error was recorded, but the returned result had `Diagnostics` set to `null`.
 - `AddAxlisORM()` no longer replaces an `ICacheService` that was registered before it. The built-in `NoOpCacheService` was added last and won, so caching was silently off when the documented order was followed. **Behavior change to read before upgrading:** applications that register a cache before `AddAxlisORM()` now start caching items. `CacheTtl` (60 minutes by default) sets the expiry time, but `PowerCSharp.Feature.Cache.BitFaster` 1.3.2 ignores it and keeps an item until it is evicted or invalidated.
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
+- The log no longer has the GraphQL API key. `IHttpClientFactory` logs all request headers at trace level, and the key was one of them.
 
 ---
 

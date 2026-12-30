@@ -7,7 +7,7 @@ Project-scoped SOPs. See the repo-root [`WORKFLOWS.md`](../../WORKFLOWS.md) for 
 Use when `ISitecoreFacade`/`ISitecoreService` needs a new data-access capability (e.g. a new "get items by template" operation).
 
 1. Add the contract method to `ISitecoreService` in `Axlis.ORM.Abstractions` first (see that project's SOP A1/A2 — this is a breaking-change-review candidate since `ISitecoreService` is a public interface).
-2. Add the raw GraphQL query text under `Queries/` as a `static class` with a `const string Query`, following `GetItemByPathQuery`/`GetItemFlatQuery`.
+2. Add the raw GraphQL query text under `Queries/` as a `static class` with a `const string Query`, following `GetItemByPathQuery`/`GetItemFlatQuery`. Use variables for all arguments, and add the call to `QueryVariablesTests`.
 3. Add request/response POCOs under `Models/` if the shape isn't already covered by `GraphQLItemData`/existing response types.
 4. Implement the method on `SitecoreService`, following the existing pattern exactly: create transport via `_transportFactory.Create()`, build a `GraphQLTransportRequest`, `await transport.ExecuteAsync<TResponse>(...)`, convert via `ItemConverter.ToItem(...)`, log via `LogItemResult`. Do not add a `try/catch` here (see this project's `CLAUDE.md`).
 5. Add tests in `tests/Axlis.ORM.GraphQL.Tests/SitecoreServiceTests.cs`, covering: success, "not found" (null item), and a transport-level error (verify it propagates as `GraphQLClientException`, not swallowed).
@@ -15,7 +15,7 @@ Use when `ISitecoreFacade`/`ISitecoreService` needs a new data-access capability
 
 ## SOP G2 — Modifying the Batch Query Builder
 
-Use when changing how `GraphQLQueryBuilder.BuildBatchQuery` constructs aliased multi-item queries, or how batch responses are parsed.
+Use when changing how `GraphQLQueryBuilder.BuildBatchRequest` constructs aliased multi-item queries, or how batch responses are parsed.
 
 1. Treat `GraphQLQueryBuilder` (alias generation) and `SitecoreService.ExecuteBatchAsync` (alias parsing) as **one unit of change** — never modify one without the other in the same commit.
 2. Verify batch-size chunking still respects `AxlisGraphQLOptions.BatchSize` (`DefaultBatchSize` fallback when unset or ≤ 0).

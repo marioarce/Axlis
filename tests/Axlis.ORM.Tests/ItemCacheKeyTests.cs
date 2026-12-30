@@ -12,7 +12,7 @@ public sealed class ItemCacheKeyTests
     [Fact]
     public void ToString_AnyPartDiffers_GivesDifferentKeys()
     {
-        var key = ItemCacheKey.Create(Path, ItemShape.Full);
+        var key = ItemCacheKey.Create(Path, "en", ItemShape.Full);
         var keys = new[]
         {
             key,
@@ -33,7 +33,7 @@ public sealed class ItemCacheKeyTests
     [Fact]
     public void ToString_PartsContainSeparators_GivesDifferentKeys()
     {
-        var key = ItemCacheKey.Create(Path, ItemShape.Full);
+        var key = ItemCacheKey.Create(Path, "en", ItemShape.Full);
         var probe = (key with { Database = "a", Site = "b" }).ToString();
         var database = (key with { Database = "a|1:b", Site = string.Empty }).ToString();
         var site = (key with { Database = string.Empty, Site = "a|1:b" }).ToString();
@@ -45,12 +45,12 @@ public sealed class ItemCacheKeyTests
     [Fact]
     public void ForAlias_KeepsAllOtherParts()
     {
-        var key = ItemCacheKey.Create(Path, ItemShape.Flat) with
+        var key = ItemCacheKey.Create(Path, "en", ItemShape.Flat) with
         {
             Source = "other", Database = "web", Site = "main", Language = "da", Version = 3
         };
 
-        var expected = ItemCacheKey.Create(Id, ItemShape.Flat) with
+        var expected = ItemCacheKey.Create(Id, "en", ItemShape.Flat) with
         {
             Source = "other", Database = "web", Site = "main", Language = "da", Version = 3
         };

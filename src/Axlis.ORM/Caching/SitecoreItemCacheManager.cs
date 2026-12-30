@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Axlis.ORM.GraphQL.Transport;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
@@ -24,6 +25,7 @@ public sealed class SitecoreItemCacheManager
 
     private readonly ICacheService _cacheService;
     private readonly TimeSpan? _ttl;
+    private readonly string _language = AxlisGraphQLOptions.DefaultLanguage;
     private readonly ILogger<SitecoreItemCacheManager>? _logger;
 
     // The fetches that callers can join. Every invalidation replaces the dictionary.
@@ -46,6 +48,30 @@ public sealed class SitecoreItemCacheManager
     }
 
     /// <summary>
+    /// Initializes a new instance of <see cref="SitecoreItemCacheManager"/> for items in the language of
+    /// <paramref name="graphQLOptions"/>.
+    /// </summary>
+    /// <param name="cacheService">The underlying in-memory cache service.</param>
+    /// <param name="options">Axlis options providing the item cache TTL.</param>
+    /// <param name="graphQLOptions">GraphQL options providing the language that items are fetched in.</param>
+    /// <param name="logger">Optional logger.</param>
+    public SitecoreItemCacheManager(
+        ICacheService cacheService,
+        IOptions<AxlisOptions> options,
+        IOptions<AxlisGraphQLOptions> graphQLOptions,
+        ILogger<SitecoreItemCacheManager>? logger = null)
+        : this(cacheService, options, logger)
+    {
+        _language = graphQLOptions.Value.Language;
+    }
+
+    /// <summary>Creates the key of an item in the configured language.</summary>
+    /// <param name="idOrPath">The item ID (any GUID format) or Sitecore path.</param>
+    /// <param name="shape">How much of the item is stored.</param>
+    internal ItemCacheKey CreateKey(string idOrPath, ItemShape shape)
+        => ItemCacheKey.Create(idOrPath, _language, shape);
+
+    /// <summary>
     /// Returns the cached <see cref="IItem"/> for <paramref name="key"/>, or invokes
     /// <paramref name="factory"/> to fetch and store it.
     /// A <c>null</c> result from the factory is returned without being stored in cache.
@@ -65,7 +91,7 @@ public sealed class SitecoreItemCacheManager
         string key,
         Func<Task<IItem?>> factory,
         CancellationToken ct = default)
-        => GetOrCreateAsync(ItemCacheKey.Create(key, ItemShape.Full), factory, ct);
+        => GetOrCreateAsync(CreateKey(key, ItemShape.Full), factory, ct);
 
     /// <summary>
     /// Returns the cached item for <paramref name="key"/>, or invokes <paramref name="factory"/> to
@@ -124,7 +150,7 @@ public sealed class SitecoreItemCacheManager
         // A fetch that is already running may return the old content. Later callers must not join it.
         _runningFetches = new ConcurrentDictionary<ItemCacheKey, Task<IItem?>>();
 
-        var flatKey = ItemCacheKey.Create(key, ItemShape.Flat);
+        var flatKey = CreateKey(key, ItemShape.Flat);
         var fullKey = flatKey with { Shape = ItemShape.Full };
 
         // Both entries are read before anything is removed, because either one can hold an alias.

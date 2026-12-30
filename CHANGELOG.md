@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [1.0.0] — 2026-11-28
+
 ### Added
 
 - Added `Axlis.Customizations.Handlers.Sitecore102` (`net48`) to the `Axlis.Customizations` family — `MissingMediaRequestHandler`, a replacement for the stock Sitecore media request handler that answers a media request it cannot serve (the media is not found, has no content, or is not accessible to the requesting user) with an in-place plain-text `404` and no redirect, so a missing-media request no longer relies on `Response.Redirect`/`Response.End` and cannot surface a `ThreadAbortException`. A request that resolves to media with content is delegated to the stock handler unchanged. Built against Sitecore 10.2.x (`Sitecore.Kernel`/`Sitecore.Web` `[10.2.0,10.3.0)`). Registered manually in the site's `Web.config` (a commented snippet ships as `content/Setup/WebConfigHandlerSnippet.xml.template`); nothing is registered by installing the package. **Behavior change to read before installing:** media the requesting user may not read returns `404`, not a login redirect.
@@ -16,6 +20,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Bumped `AxlisCustomizationsVersion` to `1.0.0` — the family's first major release. That one property versions all three packages (`Axlis.Customizations.Abstractions`, `Axlis.Customizations.Controls.Sitecore102`, `Axlis.Customizations.Handlers.Sitecore102`). The published `0.1.0` packages are not deprecated or removed.
+- `Axlis.Customizations.Controls.Sitecore102` has no code changes since `0.1.0`; it is re-published at `1.0.0` only because the family shares a single version property.
 - Added `Axlis.Customizations.Handlers.Sitecore102` to `Axlis.Customizations.sln`; released with the rest of the `Axlis.Customizations` family via `customizations-v*` tags (no workflow changes needed — the build, test, and pack steps already operate on the whole solution).
 - Widened the `Axlis.Customizations.Abstractions` package description to mention request handler customizations.
 - Updated root `README.md`, `CLAUDE.md` (§1, the §3 architecture diagram, and the inward-dependency rule), and `WORKFLOWS.md` SOP 4 for the three-package family.

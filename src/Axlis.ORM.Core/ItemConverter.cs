@@ -4,8 +4,8 @@ namespace Axlis.ORM.Core;
 
 /// <summary>
 /// Converts <see cref="GraphQLItemData"/> trees into <see cref="Item"/> domain objects.
-/// Handles circular-reference protection via a <c>processedIds</c> hash set
-/// that is threaded through recursive calls.
+/// Ends real cycles by tracking the data objects that are being converted on the current branch.
+/// The same item can appear any number of times in a response, and every occurrence is converted.
 /// Cache integration is handled externally (by <c>SitecoreService</c> in <c>Axlis.ORM.GraphQL</c>).
 /// </summary>
 public static class ItemConverter
@@ -18,7 +18,7 @@ public static class ItemConverter
     /// <param name="itemData">The GraphQL item data to convert.</param>
     /// <returns>The converted <see cref="Item"/>, or <c>null</c> if <paramref name="itemData"/> is <c>null</c>.</returns>
     public static Item? ToItem(GraphQLItemData? itemData)
-        => ToItem(itemData, processedIds: null, currentDepth: InitialDepth);
+        => ToItem(itemData, new HashSet<GraphQLItemData>(), InitialDepth);
 
     /// <summary>
     /// Converts a list of ancestor <see cref="GraphQLItemData"/> to a list of <see cref="Item"/> objects.
@@ -39,7 +39,7 @@ public static class ItemConverter
 
     internal static Item? ToItem(
         GraphQLItemData? itemData,
-        HashSet<string>? processedIds,
+        HashSet<GraphQLItemData> activeItems,
         int currentDepth)
     {
         if (itemData == null)
@@ -47,14 +47,29 @@ public static class ItemConverter
             return null;
         }
 
-        processedIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        // Circular reference guard — return null (caller can substitute from cache if available)
-        if (!string.IsNullOrEmpty(itemData.Id) && processedIds.Contains(itemData.Id))
+        // Cycle guard. It compares object instances, not item IDs: a response can repeat an item
+        // (two fields with the same target, the parent of each child), and those are not cycles.
+        if (!activeItems.Add(itemData))
         {
             return null;
         }
 
+        try
+        {
+            return ConvertItem(itemData, activeItems, currentDepth);
+        }
+        finally
+        {
+            // Only the current branch counts, so a sibling branch can convert this object again.
+            activeItems.Remove(itemData);
+        }
+    }
+
+    private static Item ConvertItem(
+        GraphQLItemData itemData,
+        HashSet<GraphQLItemData> activeItems,
+        int currentDepth)
+    {
         // Template
         ItemTemplate? template = null;
         if (itemData.Template != null)
@@ -63,10 +78,10 @@ public static class ItemConverter
         }
 
         // Fields
-        var fields = ConvertFields(itemData.Fields, processedIds, currentDepth);
+        var fields = ConvertFields(itemData.Fields, activeItems, currentDepth);
 
         // Parent (goes up — depth does not increase)
-        var parent = ToItem(itemData.Parent, processedIds, currentDepth);
+        var parent = ToItem(itemData.Parent, activeItems, currentDepth);
 
         // Children (go down — depth increases)
         List<Item>? children = null;
@@ -76,14 +91,14 @@ public static class ItemConverter
         {
             children = itemData.Children.Results
                 .Where(c => c != null)
-                .Select(c => ToItem(c, processedIds, currentDepth + 1)!)
+                .Select(c => ToItem(c, activeItems, currentDepth + 1)!)
                 .Where(c => c != null)
                 .ToList();
 
             childrenTotalCount = itemData.Children.Total;
         }
 
-        var item = new Item(
+        return new Item(
             itemData.Id,
             itemData.Path ?? string.Empty,
             itemData.Name,
@@ -95,18 +110,11 @@ public static class ItemConverter
             fields,
             children,
             childrenTotalCount);
-
-        if (!string.IsNullOrEmpty(itemData.Id))
-        {
-            processedIds.Add(itemData.Id);
-        }
-
-        return item;
     }
 
     private static List<ItemTemplateField>? ConvertFields(
         List<GraphQLFieldData>? fields,
-        HashSet<string>? processedIds,
+        HashSet<GraphQLItemData> activeItems,
         int currentDepth)
     {
         if (fields == null || fields.Count == 0)
@@ -118,7 +126,7 @@ public static class ItemConverter
         foreach (var fieldData in fields)
         {
             if (fieldData == null) continue;
-            result.Add(ConvertField(fieldData, processedIds, currentDepth));
+            result.Add(ConvertField(fieldData, activeItems, currentDepth));
         }
 
         return result.Count > 0 ? result : null;
@@ -126,18 +134,18 @@ public static class ItemConverter
 
     private static ItemTemplateField ConvertField(
         GraphQLFieldData fieldData,
-        HashSet<string>? processedIds,
+        HashSet<GraphQLItemData> activeItems,
         int currentDepth)
     {
         var targetItems = fieldData.TargetItems?
             .Where(ti => ti != null)
-            .Select(ti => ToItem(ti, processedIds, currentDepth + 1)!)
+            .Select(ti => ToItem(ti, activeItems, currentDepth + 1)!)
             .Where(i => i != null)
             .ToList()
             .AsReadOnly();
 
         var targetItem = fieldData.TargetItem != null
-            ? ToItem(fieldData.TargetItem, processedIds, currentDepth + 1)
+            ? ToItem(fieldData.TargetItem, activeItems, currentDepth + 1)
             : null;
 
         return new ItemTemplateField(

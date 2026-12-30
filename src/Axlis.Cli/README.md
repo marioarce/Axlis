@@ -14,7 +14,7 @@ Shows how much work it is to move the Glass Mapper or Synthesis models of a proj
 axlis migrate scan <folder> [--json]
 ```
 
-It reads the `.cs` files of the folder and its subfolders, and changes nothing. The project does not have to build, and its packages, Sitecore and Visual Studio are not needed. The report has:
+It reads the `.cs` files of the folder and its subfolders, and the `@model` or `@inherits` line of the Razor views (`.cshtml`). It changes nothing. The project does not have to build, and its packages, Sitecore and Visual Studio are not needed. The report has:
 
 - **Models**: classes and interfaces for each library. Models that already use `Axlis.ORM` are counted as `Axlis`.
 - **Property types**: how many model properties have each type. A type that is not in the folder is marked with "type not found".
@@ -26,10 +26,11 @@ It reads the `.cs` files of the folder and its subfolders, and changes nothing. 
 
 - **Synthesis and Axlis**: by their base class or interface.
 - **Glass Mapper**: by its attributes, by a `SitecoreGlassMap<T>`, and by the types that the code asks Glass Mapper for, also through generic methods and classes of the project. Their base classes and the classes in their properties are models too.
+- **Razor views**: the class in a view that inherits from `GlassView<T>`, directly, through a base class of the project or through its `web.config`, is a Glass Mapper model. With only `@model`, it counts if it has a Glass Mapper model as its base. Otherwise it is listed as unclear, because controllers pass their own view models the same way.
 
 ### Limits
 
-- Views (`.cshtml`, `.ascx`) and code in an inactive `#if` block are not read. A model that only a view uses is missing from the counts.
+- Only the `@model` or `@inherits` line of a Razor view is read, so calls inside views are not counted. Web Forms files (`.ascx`, `.aspx`) and code in an inactive `#if` block are not read.
 - Classes that are registered in another way, for example by name in a configuration file, are not found.
 - `bin`, `obj` and `node_modules`, folders with NuGet packages, links to other folders and folders that start with a dot are skipped.
 

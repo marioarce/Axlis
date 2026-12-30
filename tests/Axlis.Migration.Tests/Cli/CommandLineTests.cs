@@ -15,10 +15,10 @@ public sealed class CommandLineTests
         var (exitCode, output, error) = Run("migrate", "scan", Sample);
 
         Assert.Equal(CommandLine.Success, exitCode);
-        Assert.Contains("C# files: 9\n", output, StringComparison.Ordinal);
-        Assert.Contains("  Glass: 5 classes, 2 interfaces\n", output, StringComparison.Ordinal);
+        Assert.Contains("C# files: 10\nRazor views: 7\n", output, StringComparison.Ordinal);
+        Assert.Contains("  Glass: 7 classes, 3 interfaces\n", output, StringComparison.Ordinal);
         Assert.Contains("Glass          1  ExternalValue  (type not found)\n", output, StringComparison.Ordinal);
-        Assert.Contains("Unclear, please check: 6\n", output, StringComparison.Ordinal);
+        Assert.Contains("Unclear, please check: 8\n", output, StringComparison.Ordinal);
         Assert.Empty(error);
     }
 
@@ -32,8 +32,9 @@ public sealed class CommandLineTests
         var root = document.RootElement;
         Assert.Equal(CommandLine.Success, exitCode);
         Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
-        Assert.Equal(9, root.GetProperty("files").GetInt32());
-        Assert.Equal("""{"library":"glass","type":"string","count":5,"resolved":true}""", Compact(root.GetProperty("propertyTypes")[0]));
+        Assert.Equal(10, root.GetProperty("files").GetInt32());
+        Assert.Equal(7, root.GetProperty("views").GetInt32());
+        Assert.Equal("""{"library":"glass","type":"string","count":8,"resolved":true}""", Compact(root.GetProperty("propertyTypes")[0]));
         Assert.Equal("""{"library":"glass","method":"IMvcContext.GetDataSourceItem","count":2}""", Compact(root.GetProperty("libraryCalls")[0]));
         Assert.Equal(
             """{"name":"SampleSite.Models.Articles.Article","library":"synthesis","isInterface":false,"location":{"file":"Models/Article.Custom.cs","line":3},"ownLogic":["ShortHeading"]}""",

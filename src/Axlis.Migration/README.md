@@ -8,7 +8,7 @@ This is an early version. It holds the template catalog and a scan of existing c
 
 ## Code scan
 
-`CodeScanner` reads the `.cs` files of a project and counts its Glass Mapper, Synthesis and Axlis models, their property types, their own logic and the calls to the old library. What it cannot decide is in `Unclear`, with file and line.
+`CodeScanner` reads the `.cs` files and the model types of the Razor views of a project, and counts its Glass Mapper, Synthesis and Axlis models, their property types, their own logic and the calls to the old library. What it cannot decide is in `Unclear`, with file and line.
 
 ```csharp
 var report = CodeScanner.ScanFolder("src");

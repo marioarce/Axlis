@@ -69,6 +69,7 @@ A runnable-once-deployed usage example lives in [`samples/Axlis.Sitecore.Context
 
 ### Planned Components
 
+- **[Axlis.Migration](src/Axlis.Migration/README.md)** — in progress: tools for moving existing Sitecore model classes to `Axlis.ORM`
 - **Axlis.Context** — reserved for a future, more general ambient-context/ecosystem-wiring component; not to be confused with the already-shipped `Axlis.Sitecore.Context` above, which solves the specific `Sitecore.Context` thread-safety problem
 - **Axlis.Diagnostics** — Enhanced diagnostics and monitoring for Sitecore applications
 - **Axlis.Caching** — Advanced caching strategies for Sitecore data

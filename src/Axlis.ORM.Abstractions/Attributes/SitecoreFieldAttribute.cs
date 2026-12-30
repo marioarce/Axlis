@@ -19,6 +19,12 @@ public sealed class SitecoreFieldAttribute : Attribute
     /// <summary>Gets the Sitecore field name as defined on the template (case-insensitive at runtime).</summary>
     public string FieldName { get; }
 
+    /// <summary>
+    /// Gets or sets the ID of the Sitecore field. It is optional, and tools can use it when the name of the field
+    /// changes. Fields are still read by <see cref="FieldName"/>.
+    /// </summary>
+    public string? FieldId { get; set; }
+
     /// <summary>Initializes the attribute with the Sitecore field name.</summary>
     /// <param name="fieldName">The exact Sitecore field name (e.g. "Heading", "Body Text").</param>
     public SitecoreFieldAttribute(string fieldName)

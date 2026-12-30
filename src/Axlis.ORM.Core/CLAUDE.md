@@ -4,7 +4,7 @@ Scoped guidance for this project. Inherits everything in the repo-root [`CLAUDE.
 
 ## Role of This Project
 
-`Axlis.ORM.Core` is the de-branded domain model: `Item`, `ItemTemplate`, `ItemTemplateField`, the concrete field types (`TextField`, `ImageField`, `MultilistField`, `ItemReferenceField`, `HyperlinkField`, `BooleanField`, `FileField`), `ExtendedItem`/`BaseItem`, `AxesAdapter`, `ItemConverter`, and the built-in templates (`DictionaryEntry`, `DictionaryFolder`, `Folder`).
+`Axlis.ORM.Core` is the de-branded domain model: `Item`, `ItemTemplate`, `ItemTemplateField`, the concrete field types (`TextField`, `ImageField`, `MultilistField`, `ItemReferenceField`, `HyperlinkField`, `BooleanField`, `FileField`, `IntegerField`, `NumberField`, `DateField`, `NameValueListField`), `ExtendedItem`/`BaseItem`, `AxesAdapter`, `ItemConverter`, and the built-in templates (`DictionaryEntry`, `DictionaryFolder`, `Folder`).
 
 This is where raw GraphQL JSON becomes a typed object graph, and where consumer template POCOs get their tree-traversal (`Axes`) and field-access (`GetField<TField>`) behavior. **This project contains the two most fragile zones in the entire codebase** — see §"Fragile Zones" below before editing `ItemConverter.cs`, `AxesAdapter.cs`, or `ExtendedItem.cs`.
 

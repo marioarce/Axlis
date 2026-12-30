@@ -15,4 +15,8 @@ public class TextField : BaseField, ITextField
 
     /// <inheritdoc/>
     public override bool IsEmpty => string.IsNullOrEmpty(Value);
+
+    /// <summary>Gets the text, or <c>null</c> when there is none.</summary>
+    /// <param name="field">The field, or <c>null</c>.</param>
+    public static implicit operator string?(TextField? field) => field?.Value;
 }

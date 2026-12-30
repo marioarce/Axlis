@@ -7,6 +7,8 @@ namespace Axlis.ORM.Core.FieldTypes;
 /// </summary>
 public class MultilistField : BaseField, IMultilistField
 {
+    private readonly ReferencedModels _models = new();
+
     /// <param name="innerField">The raw field data.</param>
     public MultilistField(ItemTemplateField innerField) : base(innerField) { }
 
@@ -41,14 +43,7 @@ public class MultilistField : BaseField, IMultilistField
             return Array.Empty<T>();
         }
 
-        var result = new List<T>(items.Count);
-        foreach (var item in items)
-        {
-            var instance = (T?)Activator.CreateInstance(typeof(T));
-            if (instance == null) continue;
-            instance.SetInnerItem(item);
-            result.Add(instance);
-        }
-        return result.AsReadOnly();
+        return _models.GetOrAdd<T, IReadOnlyList<T>>(
+            () => items.Select(ReferencedModels.Create<T>).ToList().AsReadOnly());
     }
 }

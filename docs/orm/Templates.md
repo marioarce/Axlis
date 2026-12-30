@@ -33,7 +33,7 @@ public class ArticlePage : ExtendedItem
 - Decorate the class with `[SitecoreTemplate("guid")]` — use the raw Sitecore template GUID.
 - Each field property calls `GetField<TField>("Sitecore field name")` and returns the field type.
 - Field names are **case-insensitive** at lookup time.
-- Properties are `get`-only (computed on each access; the underlying `Item` holds the data).
+- Properties are usually `get`-only: the underlying `Item` holds the data. See below for settable ones.
 
 ---
 
@@ -48,6 +48,10 @@ public class ArticlePage : ExtendedItem
 | `HyperlinkField` | General Link | `Url`, `Text`, `Target`, `LinkType` |
 | `BooleanField` | Checkbox | `IsChecked` |
 | `FileField` | File | `Src`, `Name` |
+| `IntegerField` | Integer | `Value` (`int?`) |
+| `NumberField` | Number | `Value` (`decimal?`) |
+| `DateField` | Date, Datetime | `Value` (`DateTime?`) |
+| `NameValueListField` | Name Value List | `Value` (`NameValueCollection`) |
 
 All field types inherit `BaseField` and expose `FieldName`, `RawValue`, and `IsEmpty`.
 
@@ -64,6 +68,43 @@ bool    isEmpty = article?.Title.IsEmpty ?? true;
 foreach (var tag in article?.Tags.Items ?? [])
     Console.WriteLine(tag.Name);
 ```
+
+---
+
+## Properties with plain .NET types
+
+A property can have a plain type instead of a field type. This helps when existing code already uses the class:
+
+```csharp
+public string? Title => GetField<TextField>("Title");
+public bool IsActive => GetField<BooleanField>("IsActive");
+public int Columns => GetField<IntegerField>("Columns");
+public decimal? Price => GetField<NumberField>("Price");
+public DateTime? StartDate => GetField<DateField>("StartDate");
+```
+
+- The conversion never throws. Without a usable value, `int?`, `decimal?` and `DateTime?` give `null`, and `int`, `decimal` and `DateTime` give their default.
+- `NumberField` also converts to `double` and `float`.
+- Numbers use a point as the decimal separator, whatever the culture of the server.
+- A date that ends in `Z` is in UTC. Any other date has `DateTimeKind.Unspecified`.
+
+### Settable properties
+
+`SetOverride` keeps a value in the object, and `TryGetOverride` reads it:
+
+```csharp
+public string? Title
+{
+    get => TryGetOverride(out string? value) ? value : GetField<TextField>("Title");
+    set => SetOverride(value);
+}
+```
+
+The value belongs to that one object. The item, other objects of the same item and Sitecore do not change. `null` is a value too.
+
+### Field IDs
+
+`[SitecoreField("Title", FieldId = "{...}")]` can record the ID of the field, for tools. Fields are still read by name.
 
 ---
 

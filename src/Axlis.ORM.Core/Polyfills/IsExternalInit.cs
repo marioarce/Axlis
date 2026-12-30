@@ -1,6 +1,10 @@
-// Polyfill required for C# 9 'init' accessor on netstandard2.0 targets.
-// The type is part of the BCL in .NET 5+; define it here for older TFMs.
-#if !NET5_0_OR_GREATER
+// 'init' needs this type, which .NET Framework and netstandard2.0 do not have. On .NET it is forwarded: an assembly
+// that was compiled against the netstandard2.0 build looks for it here, and cannot set 'init' properties without it.
+#if NET5_0_OR_GREATER
+using System.Runtime.CompilerServices;
+
+[assembly: TypeForwardedTo(typeof(IsExternalInit))]
+#else
 namespace System.Runtime.CompilerServices;
 
 internal static class IsExternalInit { }

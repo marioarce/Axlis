@@ -29,9 +29,14 @@ internal sealed class ReadContext(User? user, SiteContext? site, Language langua
     /// <summary>Runs a function in this context. It switches only what is different, which is normally nothing.</summary>
     public T Run<T>(Func<T> read)
     {
+        var isOtherSite = site != null && !IsSame(site.Name, Context.Site?.Name);
+
+        // The language comes before the site, and is switched with every switch of the site. Context.Language has no
+        // value until it is read, and then takes the one of the current site and keeps it for the request. After a
+        // switch of the site first, the rest of the request could get the language of the other site.
         using (user == null || IsSame(user.Name, Context.User?.Name) ? null : new UserSwitcher(user))
-        using (site == null || IsSame(site.Name, Context.Site?.Name) ? null : new SiteContextSwitcher(site))
-        using (IsSame(Language.Name, Context.Language?.Name) ? null : new LanguageSwitcher(Language))
+        using (!isOtherSite && IsSame(Language.Name, Context.Language?.Name) ? null : new LanguageSwitcher(Language))
+        using (isOtherSite ? new SiteContextSwitcher(site) : null)
         using (IsSame(Database.Name, Context.Database?.Name) ? null : new DatabaseSwitcher(Database))
         {
             return read();

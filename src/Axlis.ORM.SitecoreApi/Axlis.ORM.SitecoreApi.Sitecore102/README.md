@@ -85,7 +85,7 @@ var article = item == null ? null : new ArticlePage(item);
 | `Site` | The current site, if there is one |
 | `Version` | The latest version |
 
-- **A name that does not exist** throws `ArgumentException`. Without a Sitecore context, for example in a scheduled job, `Database` must be set, or the call throws `InvalidOperationException`. There is no silent fallback to `web`.
+- **A name that does not exist** throws `ArgumentException`. Without a Sitecore context, for example in a scheduled job, `Database` and `Language` must be set, or the call throws `InvalidOperationException`. There is no silent fallback to `web`.
 - **`null`** means that the item does not exist, that the user may not read it, or that it has no version in the language. Children and referenced items without a version in the language are left out for the same reason. The parent is always there, because folders often exist in one language only.
 - **Other exceptions are not hidden.** `ISitecoreFacade` returns `null` for errors, because it calls a network. Here an exception is a real fault.
 - **Fields are read when you use them**, and each one is read once. `ItemRequest.Shape` makes no difference.

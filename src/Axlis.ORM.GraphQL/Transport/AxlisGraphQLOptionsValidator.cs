@@ -18,6 +18,9 @@ public sealed class AxlisGraphQLOptionsValidator : IValidateOptions<AxlisGraphQL
             .Concat((options.SiteApiKeys ?? []).Keys
                 .Where(site => options.FindSiteName(site) == null)
                 .Select(site => $"The site '{site}' in {nameof(options.SiteApiKeys)} is not in {nameof(options.SiteEndpoints)}."))
+            .Concat((options.SiteApiKeys ?? [])
+                .Where(site => string.IsNullOrWhiteSpace(site.Value))
+                .Select(site => $"The API key of the site '{site.Key}' in {nameof(options.SiteApiKeys)} is empty. Leave the site out to use {nameof(options.ApiKey)}."))
             .ToList();
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }

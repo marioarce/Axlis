@@ -48,7 +48,7 @@ builder.Services
 
 ## Several sites
 
-Give each site its endpoint. A site without a key of its own uses `ApiKey`:
+Give each site its endpoint. Leave a site out of `SiteApiKeys` to use `ApiKey` for it. An empty key is an error:
 
 ```json
 {

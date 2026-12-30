@@ -73,6 +73,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Corrected the registration examples in the `Axlis.ORM` docs, which named methods that do not exist. The BitFaster cache provider is registered with `AddCacheBitFaster(configuration)`, and options are configured through `AddAxlisORM()`.
 - An ID with dashes and the same ID without them are equal in `ItemTemplate.Equals`, `ItemTemplate.NormalizeGuid` and `ExtendedItemIdComparer`.
 - The log no longer has the GraphQL API key. `IHttpClientFactory` logs all request headers at trace level, and the key was one of them.
+- `Axes.Siblings` no longer includes the item itself, as its documentation says.
 
 ---
 

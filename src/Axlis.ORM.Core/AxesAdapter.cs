@@ -82,7 +82,8 @@ public sealed class AxesAdapter : IAxes
             var result = new List<IExtendedItem>(parentChildren.Count);
             foreach (var sibling in parentChildren)
             {
-                if (sibling == null) continue;
+                // The parent may hold another object for this item, so the IDs are compared.
+                if (sibling == null || ItemTemplate.AreSameId(sibling.InnerItem?.Id, _item.Id)) continue;
                 result.Add(sibling);
             }
             return result.AsReadOnly();

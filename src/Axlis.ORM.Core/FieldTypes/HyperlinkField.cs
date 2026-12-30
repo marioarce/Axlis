@@ -41,6 +41,7 @@ public class HyperlinkField : BaseField, IHyperlinkField
             Text = InnerField.Text,
             Linktype = InnerField.LinkType,
             Title = InnerField.Title,
+            Target = InnerField.Target,
             Anchor = InnerField.Anchor,
             Class = InnerField.CssClass,
             Querystring = InnerField.QueryString

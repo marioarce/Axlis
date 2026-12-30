@@ -23,6 +23,9 @@ public class HyperlinkFieldValue
     /// <summary>Gets or sets the link title attribute (rendered as a tooltip).</summary>
     public string? Title { get; set; }
 
+    /// <summary>Gets or sets where the link opens (e.g. "_blank").</summary>
+    public string? Target { get; set; }
+
     /// <summary>Gets or sets the query string appended to the URL (without the leading ?).</summary>
     public string? Querystring { get; set; }
 

@@ -45,7 +45,7 @@ public class ArticlePage : ExtendedItem
 | `ImageField` | Image fields | `Src`, `Alt`, `Width`, `Height` |
 | `MultilistField` | Multilist, Treelist, Checklist | `Items` (`IEnumerable<IItem>`), `ItemIds` |
 | `ItemReferenceField` | Droptree, Droplink | `Item` (`IItem?`), `ItemId` |
-| `HyperlinkField` | General Link | `Value` with `Href`, `Text`, `Linktype`, `Title`, `Anchor`, `Class`, `Querystring` |
+| `HyperlinkField` | General Link | `Value` with `Href`, `Text`, `Linktype`, `Title`, `Target`, `Anchor`, `Class`, `Querystring` |
 | `BooleanField` | Checkbox | `IsChecked` |
 | `FileField` | File | `Src`, `Name` |
 | `IntegerField` | Integer | `Value` (`int?`) |

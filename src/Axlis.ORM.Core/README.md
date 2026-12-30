@@ -24,7 +24,7 @@ dotnet add package Axlis.ORM.Core
 - `ImageField` — `Src`, `Alt`, `Width`, `Height`
 - `MultilistField` — `Items` (`IEnumerable<IItem>`), `ItemIds`
 - `ItemReferenceField` — `Item` (`IItem?`), `ItemId`
-- `HyperlinkField` — `Value` with `Href`, `Text`, `Linktype`, `Title`, `Anchor`, `Class`, `Querystring`
+- `HyperlinkField` — `Value` with `Href`, `Text`, `Linktype`, `Title`, `Target`, `Anchor`, `Class`, `Querystring`
 - `BooleanField` — `IsChecked`
 - `FileField` — `Src`, `Name`
 - `IntegerField`, `NumberField`, `DateField`, `NameValueListField` — `Value`

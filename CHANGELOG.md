@@ -29,7 +29,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
-- Requests stay below the Experience Edge limit of 1,000 entities, apart from very long reference fields. A single item asked for up to 50 children with 50 children each.
+- Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
 - `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
 - An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync` is no longer cached, because it may hold the old content.

@@ -21,6 +21,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `IItemReader` and an `Item` constructor for it, for item sources that have the item at hand. The item reads each part on first use and keeps it. A matching `ItemTemplateField` constructor does the same for the values and target items of a field.
 - `ItemTemplateField.ResolvedValue`, the text with internal links replaced by addresses, for sources that do this. `TextField.Value` and `HyperlinkField.Value.Href` return it, and `RawValue` stays the original. GraphQL items are the same as before.
 - `HyperlinkFieldValue.Target`, where the link opens, such as `_blank`.
+- `Axlis.ORM.SitecoreApi.Sitecore102` 0.1.0, which reads items for the model classes through the Sitecore API, for Sitecore 10.2 sites on .NET Framework 4.8. It supports language, site, database and version, and `Wrap` makes a model item from a Sitecore item. A page in `samples` compares its results with the Sitecore API on a real site.
+- `ISitecoreFacadeSync` in `Axlis.ORM.Abstractions`, strongly-typed access to items without `async`, for sources that have the items at hand. It does not hide exceptions.
 - `Axlis.Cli` 0.1.0, a .NET tool with the command `axlis migrate scan <folder>`. It counts the Glass Mapper and Synthesis models of a project, their property types, own logic and library calls, and lists what is unclear. It also reads the model types of Razor views. It changes nothing. `CodeScanner` in `Axlis.Migration` gives the same report to code.
 - `axlis migrate map` in `Axlis.Cli`, which finds the template of each model and keeps the result and the decisions of people in `axlis-migration.json`. `axlis migrate map confirm` and `axlis migrate map skip` record a decision. `ModelMapper` and `MappingFile` in `Axlis.Migration` do the same for code.
 - `axlis migrate plan` in `Axlis.Cli`, which puts the models in batches in the order to convert them, and `axlis migrate status`, which counts how far a migration is. `MigrationPlanner` in `Axlis.Migration` does the same for code.
@@ -52,6 +54,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - `HyperlinkField.Value.Href` of GraphQL items is the address of the link. It could be the XML that Sitecore stores. Without an address it is empty, and `RawValue` still has the stored text. `Anchor`, `Class`, `Title` and `Querystring` are filled too.
+- `Axlis.ORM.Abstractions` and `Axlis.ORM.Core`: a `netstandard2.0` library that sets the properties of `ItemRequest` or another type with `init` properties failed with a `MissingMethodException` in an application on .NET 8.
 - `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
 - Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.

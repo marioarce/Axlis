@@ -5,6 +5,7 @@
     <AxlisORMVersion>0.3.0</AxlisORMVersion>
     <AxlisCustomizationsVersion>1.0.0</AxlisCustomizationsVersion>
     <AxlisSitecoreContextVersion>1.0.0</AxlisSitecoreContextVersion>
+    <AxlisORMSitecoreApiVersion>0.1.0</AxlisORMSitecoreApiVersion>
     <AxlisMigrationVersion>0.1.0</AxlisMigrationVersion>
 
     <!-- Common package metadata -->

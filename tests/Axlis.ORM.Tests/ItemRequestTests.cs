@@ -103,6 +103,21 @@ public sealed class ItemRequestTests
         Assert.All(_store.GetKeys(), key => Assert.Contains("|2:da|", key));
     }
 
+    /// <summary>Simultaneous requests that write the language in another letter case share one fetch.</summary>
+    [Fact]
+    public async Task GetItemAsync_OtherLetterCase_SharesTheFetch()
+    {
+        var gate = new TaskCompletionSource();
+        _store.BeforeSet = () => gate.Task;
+
+        var first = _facade.GetItemAsync<SampleItem>(new ItemRequest(Path) { Language = "da-DK" });
+        var second = _facade.GetItemAsync<SampleItem>(new ItemRequest(Path) { Language = "da-dk" });
+        gate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(1, _source.Fetches);
+    }
+
     /// <summary>A request removes one language. A text removes the current language of the source.</summary>
     [Fact]
     public async Task InvalidateAsync_RemovesOneLanguage()

@@ -28,7 +28,7 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
 
 **Flat and full items:** `GetItemFlat*` returns an item without its parent and children, so flat and full items are stored in separate entries. A flat request also accepts a full entry. A full request never accepts a flat one.
 
-**Keys:** A key contains the source, database, site, language, version and shape of the item, and its ID or path. IDs match in any GUID format. Paths match in any letter case, with or without a trailing slash. The key text is an internal detail, so do not build it or remove it through `ICacheService` yourself.
+**Keys:** A key contains the source, database, site, language, version and shape of the item, and its ID or path. IDs match in any GUID format. Everything else matches in any letter case, and paths with or without a trailing slash. The key text is an internal detail, so do not build it or remove it through `ICacheService` yourself.
 
 **Language:** Items are fetched and cached in the language of the `ItemRequest`, or of `AxlisGraphQLOptions.Language` (`en` by default) when the request has none. Each language has its own entries. `InvalidateAsync` removes the entries of one language: the default one for a text, and the one of the request for an `ItemRequest`. If several applications with different languages share one cache, each of them must invalidate its own entries.
 

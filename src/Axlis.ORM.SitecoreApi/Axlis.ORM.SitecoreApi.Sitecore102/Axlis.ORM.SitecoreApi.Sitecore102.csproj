@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- The same in the package for every Sitecore version, so a Sitecore upgrade changes no code. -->
+    <RootNamespace>Axlis.ORM.SitecoreApi</RootNamespace>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>Axlis.ORM.SitecoreApi.Sitecore102</PackageId>
+    <PackageVersion>$(AxlisORMSitecoreApiVersion)</PackageVersion>
+    <Title>Axlis.ORM — Sitecore API source for Sitecore 10.2.x</Title>
+    <Description>Reads items for the Axlis.ORM model classes through the Sitecore API, for sites on .NET Framework 4.8. Compiled against Sitecore 10.2.x (Sitecore.Kernel [10.2.0,10.3.0)).</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>csharp;dotnet;sitecore;orm;axlis;ecosystem;net48</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- One package for each Sitecore minor version, as in the other package families. -->
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Axlis.ORM.Abstractions\Axlis.ORM.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Axlis.ORM.Core\Axlis.ORM.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The source that all Sitecore versions share. What differs between versions goes in this folder. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

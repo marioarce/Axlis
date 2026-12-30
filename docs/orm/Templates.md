@@ -41,31 +41,31 @@ public class ArticlePage : ExtendedItem
 
 | Type | Use for | Key members |
 |---|---|---|
-| `TextField` | Single-line text, multi-line text, rich text (raw) | `RawValue` |
-| `ImageField` | Image fields | `Src`, `Alt`, `Width`, `Height` |
-| `MultilistField` | Multilist, Treelist, Checklist | `Items` (`IEnumerable<IItem>`), `ItemIds` |
-| `ItemReferenceField` | Droptree, Droplink | `Item` (`IItem?`), `ItemId` |
+| `TextField` | Single-line text, multi-line text, rich text | `Value` (`string?`) |
+| `ImageField` | Image | `Value` with `AlternativeText` and `Sources.Small`, the address of the image |
+| `MultilistField` | Multilist, Treelist, Checklist | `Ids`, `As<T>()` for the items as models |
+| `ItemReferenceField` | Droptree, Droplink | `Value` with `Id`, `Name`, `Path`, `Url` and more, `AsItem<T>()` for the item as a model |
 | `HyperlinkField` | General Link | `Value` with `Href`, `Text`, `Linktype`, `Title`, `Target`, `Anchor`, `Class`, `Querystring` |
-| `BooleanField` | Checkbox | `IsChecked` |
-| `FileField` | File | `Src`, `Name` |
+| `BooleanField` | Checkbox | `Value` (`bool`) |
+| `FileField` | File | `Src` |
 | `IntegerField` | Integer | `Value` (`int?`) |
 | `NumberField` | Number | `Value` (`decimal?`) |
 | `DateField` | Date, Datetime | `Value` (`DateTime?`) |
 | `NameValueListField` | Name Value List | `Value` (`NameValueCollection`) |
 
-All field types inherit `BaseField` and expose `FieldName`, `RawValue`, and `IsEmpty`.
+All field types inherit `BaseField` and expose `FieldName`, `RawValue`, and `IsEmpty`. `InnerField` has everything that the source returned, for example `InnerField.Width` and `InnerField.Height` of an image.
 
 ### Accessing field values
 
 ```csharp
 var article = await _facade.GetItemByPathAsync<ArticlePage>("/content/articles/my-article");
 
-string? title   = article?.Title.RawValue;
-string? imgSrc  = article?.HeroImage.Src;
+string? title   = article?.Title.Value;
+string? imgSrc  = article?.HeroImage.Value?.Sources.Small;
 bool    isEmpty = article?.Title.IsEmpty ?? true;
 
-// Multilist gives you typed IItem references
-foreach (var tag in article?.Tags.Items ?? [])
+// The referenced items, as models of a class you choose
+foreach (var tag in article?.Tags.As<TagItem>() ?? [])
     Console.WriteLine(tag.Name);
 ```
 

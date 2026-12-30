@@ -32,6 +32,12 @@ public static class CodeScanner
     /// <param name="cancellationToken">Stops the scan.</param>
     public static ScanReport ScanFolder(string folder, IEnumerable<string> knownModels, CancellationToken cancellationToken = default)
     {
+        return Read(folder, knownModels, cancellationToken).Report;
+    }
+
+    /// <summary>Scans a folder and keeps the code, for work that needs more than the report.</summary>
+    internal static ScannedCode Read(string folder, IEnumerable<string> knownModels, CancellationToken cancellationToken)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!Directory.Exists(folder))
         {
@@ -65,8 +71,10 @@ public static class CodeScanner
 
         var models = new ModelFinder(usage, unclear).Find(knownModels.ToHashSet(StringComparer.Ordinal));
         var values = new ValueReader(compilation);
-        var reader = new ModelReader(new AttributeReader(values), new GlassMapReader(usage.DeclaredTypes, values));
-        return new ScanReport
+        var attributes = new AttributeReader(values);
+        var maps = new GlassMapReader(usage.DeclaredTypes, values);
+        var reader = new ModelReader(attributes, maps);
+        var report = new ScanReport
         {
             Files = trees.Count,
             Views = views.Count,
@@ -85,9 +93,21 @@ public static class CodeScanner
             Unclear = unclear.ToList(),
             DeclaredTypes = usage.DeclaredTypes.Select(type => type.ToDisplayString()).ToHashSet(StringComparer.Ordinal),
         };
+        return new ScannedCode(compilation, trees, models, usage, reader, maps, attributes, report);
     }
 
     /// <summary>Gets the place of a syntax node.</summary>
     internal static CodeLocation ToCodeLocation(Location location)
         => new(location.SourceTree!.FilePath, location.GetLineSpan().StartLinePosition.Line + 1);
 }
+
+/// <summary>The code of a folder, with the meaning of its names.</summary>
+internal sealed record ScannedCode(
+    CSharpCompilation Compilation,
+    IReadOnlyList<SyntaxTree> Trees,
+    IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> Models,
+    LibraryUsage Usage,
+    ModelReader Reader,
+    GlassMapReader Maps,
+    AttributeReader Attributes,
+    ScanReport Report);

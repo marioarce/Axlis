@@ -65,7 +65,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
 
     // A class below a converted class of the project is an Axlis class for the compiler. Its own properties are not
     // converted by that, and stay empty until someone changes them.
-    private static bool IsConverted(INamedTypeSymbol type)
+    internal static bool IsConverted(INamedTypeSymbol type)
     {
         if (!type.AllInterfaces.Any(parent => KnownLibraries.Is(parent, "Axlis.ORM.IExtendedItem")))
         {
@@ -143,7 +143,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .Select(AttributeReader.GetPropertyAttribute)
                 .FirstOrDefault(found => found != null);
             var isFilledFromItem = attribute == null && library != ModelLibrary.Synthesis
-                && (ItemProperties.Contains(property.Name) || IsItem(property));
+                && IsItemProperty(property);
             if (isFilledFromItem || AttributeReader.IsFilledWithoutField(attribute))
             {
                 continue;
@@ -155,6 +155,9 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
 
         return fields.OrderBy(field => field.Property, StringComparer.Ordinal).ToList();
     }
+
+    /// <summary>Whether Glass Mapper fills a property without an attribute from the item itself, and not from a field.</summary>
+    public static bool IsItemProperty(IPropertySymbol property) => ItemProperties.Contains(property.Name) || IsItem(property);
 
     private static bool IsItem(IPropertySymbol property)
         => property.Name.Equals("Item", StringComparison.OrdinalIgnoreCase)
@@ -215,13 +218,15 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
         _ => true,
     };
 
-    private static IEnumerable<TypeDeclarationSyntax> GetDeclarations(INamedTypeSymbol type)
+    /// <summary>The parts of a type, in a fixed order.</summary>
+    public static IEnumerable<TypeDeclarationSyntax> GetDeclarations(INamedTypeSymbol type)
         => type.DeclaringSyntaxReferences
             .Select(reference => (TypeDeclarationSyntax)reference.GetSyntax())
             .OrderBy(declaration => declaration.SyntaxTree.FilePath, StringComparer.Ordinal)
             .ThenBy(declaration => declaration.SpanStart);
 
-    private static bool IsGenerated(TypeDeclarationSyntax declaration)
+    /// <summary>Whether a program wrote a part of a type.</summary>
+    public static bool IsGenerated(TypeDeclarationSyntax declaration)
     {
         var file = Path.GetFileName(declaration.SyntaxTree.FilePath);
         return file.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
@@ -233,7 +238,8 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .Any(attribute => attribute.Name.ToString().Split('.', ':')[^1] is "GeneratedCode" or "GeneratedCodeAttribute");
     }
 
-    private static bool HasOwnCode(MemberDeclarationSyntax member) => member switch
+    /// <summary>Whether a member has code that someone wrote.</summary>
+    public static bool HasOwnCode(MemberDeclarationSyntax member) => member switch
     {
         ConstructorDeclarationSyntax constructor => constructor.ExpressionBody != null || constructor.Body?.Statements.Count > 0,
         BaseMethodDeclarationSyntax method => method.Body != null || method.ExpressionBody != null,

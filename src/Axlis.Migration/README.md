@@ -4,7 +4,7 @@
 
 The engine for moving Sitecore model classes to [Axlis.ORM](https://github.com/marioarce/Axlis). Targets `net8.0`. It does not reference Axlis.ORM or Sitecore.
 
-This is an early version. It holds the template catalog, a scan of existing code, and the mapping between the two. Converting code comes later.
+This is an early version. It holds the template catalog, a scan of existing code, the mapping between the two, and the plan and progress of a migration. Converting code comes later.
 
 ## Code scan
 
@@ -33,6 +33,20 @@ new MappingFile(file.Source, file.Catalog, result.Models).Save("axlis-migration.
 - Only complete evidence gives a match. Everything else is a suggestion with a reason. The README of Axlis.Cli has the rules.
 - The same models always give the same bytes, sorted by name.
 - Loading fails with a `MappingFormatException` that names the entry, for example after a merge that went wrong.
+
+## Plan and progress
+
+`MigrationPlanner` works on a scan and a mapping file. It keeps no state of its own:
+
+```csharp
+var plan = MigrationPlanner.CreatePlan(report, file, batchSize: 10);
+var next = plan.Batches.FirstOrDefault();
+
+var status = MigrationPlanner.GetStatus(report, file);
+Console.WriteLine($"{status.Converted} of {status.Total}");
+```
+
+A model comes after the models that it needs. The README of Axlis.Cli has the rules.
 
 ## Template catalog
 

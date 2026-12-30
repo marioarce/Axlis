@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Reflection;
 using Axlis.Migration.Catalog;
 using Axlis.Migration.Mapping;
+using Axlis.Migration.Planning;
 using Axlis.Migration.Scanning;
 
 namespace Axlis.Cli;
@@ -23,6 +25,8 @@ public static class CommandLine
           axlis migrate map <folder> --catalog <file> [--file <file>] [--json]
           axlis migrate map confirm <model> <template ID or path> [--file <file>]
           axlis migrate map skip <model> [--file <file>]
+          axlis migrate plan [--file <file>] [--size <number>] [--json]
+          axlis migrate status [--file <file>] [--json]
 
         scan     Counts the model classes in the C# files of a folder, by library, with their
                  property types, their own logic and the calls to the old library. Lists what the
@@ -31,10 +35,14 @@ public static class CommandLine
                  that are already in the file. It never changes code.
         confirm  Records the template that a person chose for a model.
         skip     Records that a model is not to be converted.
+        plan     Puts the models of the mapping file in batches, in the order to convert them.
+                 It only reads.
+        status   Counts how many models are converted. It only reads.
 
         Options:
           --catalog <file>  The template catalog.
           --file <file>     The mapping file. The default is axlis-migration.json in the current folder.
+          --size <number>   The most models in a batch. The default is 10.
           --json            Writes the result as JSON.
           -h, --help        Shows this text.
           --version         Shows the version.
@@ -95,6 +103,8 @@ public static class CommandLine
         ["migrate", "map", "confirm", .. var rest] => Confirm(Arguments.Parse(rest, "--file="), cancellationToken),
         ["migrate", "map", "skip", .. var rest] => Skip(Arguments.Parse(rest, "--file="), cancellationToken),
         ["migrate", "map", .. var rest] => Map(Arguments.Parse(rest, "--catalog=", "--file=", "--json"), cancellationToken),
+        ["migrate", "plan", .. var rest] => Plan(Arguments.Parse(rest, "--file=", "--size=", "--json"), cancellationToken),
+        ["migrate", "status", .. var rest] => ShowStatus(Arguments.Parse(rest, "--file=", "--json"), cancellationToken),
         [] => throw new ArgumentsException("No command."),
         _ => throw new ArgumentsException($"Unknown command '{string.Join(' ', args)}'."),
     };
@@ -120,6 +130,31 @@ public static class CommandLine
 
     private static string Skip(Arguments arguments, CancellationToken cancellationToken)
         => MapCommand.Skip(GetValues(arguments, 1, "The command needs one model.")[0], GetMappingFile(arguments), cancellationToken);
+
+    private static string Plan(Arguments arguments, CancellationToken cancellationToken)
+    {
+        GetValues(arguments, 0, "The command takes no folder. The mapping file names it.");
+        var size = MigrationPlanner.DefaultBatchSize;
+        if (arguments.Get("--size") is { } text
+            && (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out size) || size == 0))
+        {
+            throw new ArgumentsException("The option '--size' needs a number above 0.");
+        }
+
+        var file = GetMappingFile(arguments);
+        var mapping = MappingStore.Load(file);
+        var plan = MigrationPlanner.CreatePlan(MappingStore.Scan(mapping, file, cancellationToken), mapping, size);
+        return arguments.Has("--json") ? PlanWriter.ToJson(plan) : PlanWriter.ToText(plan);
+    }
+
+    private static string ShowStatus(Arguments arguments, CancellationToken cancellationToken)
+    {
+        GetValues(arguments, 0, "The command takes no folder. The mapping file names it.");
+        var file = GetMappingFile(arguments);
+        var mapping = MappingStore.Load(file);
+        var status = MigrationPlanner.GetStatus(MappingStore.Scan(mapping, file, cancellationToken), mapping);
+        return arguments.Has("--json") ? PlanWriter.ToJson(status) : PlanWriter.ToText(status);
+    }
 
     private static List<string> GetValues(Arguments arguments, int count, string message)
         => arguments.Values.Count == count && !arguments.Values.Any(string.IsNullOrWhiteSpace)

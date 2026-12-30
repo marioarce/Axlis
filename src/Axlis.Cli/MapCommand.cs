@@ -12,21 +12,21 @@ internal static class MapCommand
     {
         var catalog = TemplateCatalog.Load(catalogFile);
         var previous = File.Exists(mappingFile) ? MappingFile.Load(mappingFile).Models : [];
-        var report = CodeScanner.ScanFolder(folder, GetConfirmed(previous), cancellationToken);
+        var report = CodeScanner.ScanFolder(folder, MappingStore.GetConfirmed(previous), cancellationToken);
         var result = ModelMapper.Map(report, catalog, previous);
-        new MappingFile(ToStoredPath(folder, mappingFile), ToStoredPath(catalogFile, mappingFile), result.Models).Save(mappingFile);
+        new MappingFile(
+            MappingStore.ToStoredPath(folder, mappingFile), MappingStore.ToStoredPath(catalogFile, mappingFile), result.Models).Save(mappingFile);
         return asJson ? MapWriter.ToJson(result) : MapWriter.ToText(result, mappingFile);
     }
 
     /// <summary>Records the template that a person chose for a model.</summary>
     public static string Confirm(string model, string template, string mappingFile, CancellationToken cancellationToken)
     {
-        var mapping = Load(mappingFile);
-        var chosen = FindTemplate(TemplateCatalog.Load(FromStoredPath(mapping.Catalog, mappingFile)), template);
+        var mapping = MappingStore.Load(mappingFile);
+        var chosen = FindTemplate(TemplateCatalog.Load(MappingStore.FromStoredPath(mapping.Catalog, mappingFile)), template);
 
         // The scan may not count this class as a model. The person says that it is one.
-        var report = CodeScanner.ScanFolder(
-            FromStoredPath(mapping.Source, mappingFile), GetConfirmed(mapping.Models).Append(model), cancellationToken);
+        var report = MappingStore.Scan(mapping, mappingFile, cancellationToken, model);
         RequireModel(report, model);
         mapping.Confirm(model, chosen).Save(mappingFile);
         return $"'{model}' is confirmed for '{chosen.Path}'.\n";
@@ -35,20 +35,12 @@ internal static class MapCommand
     /// <summary>Records that a model is not to be converted.</summary>
     public static string Skip(string model, string mappingFile, CancellationToken cancellationToken)
     {
-        var mapping = Load(mappingFile);
-        var report = CodeScanner.ScanFolder(FromStoredPath(mapping.Source, mappingFile), [model], cancellationToken);
+        var mapping = MappingStore.Load(mappingFile);
+        var report = MappingStore.Scan(mapping, mappingFile, cancellationToken, model);
         RequireModel(report, model);
         mapping.Skip(model).Save(mappingFile);
         return $"'{model}' is skipped.\n";
     }
-
-    private static MappingFile Load(string mappingFile)
-        => File.Exists(mappingFile)
-            ? MappingFile.Load(mappingFile)
-            : throw new CommandException($"The mapping file '{mappingFile}' does not exist. Run 'axlis migrate map' first.");
-
-    private static IEnumerable<string> GetConfirmed(IEnumerable<MappedModel> models)
-        => models.Where(model => model.State == MappingState.Confirmed).Select(model => model.Model);
 
     private static void RequireModel(ScanReport report, string model)
     {
@@ -75,14 +67,6 @@ internal static class MapCommand
             _ => throw new CommandException($"The catalog has {found.Count} templates '{text}'. Write the ID."),
         };
     }
-
-    // The file is in source control, so its paths have to work on every computer.
-    private static string ToStoredPath(string path, string mappingFile)
-        => Path.GetRelativePath(GetFolder(mappingFile), Path.GetFullPath(path)).Replace('\\', '/');
-
-    private static string FromStoredPath(string path, string mappingFile) => Path.GetFullPath(path, GetFolder(mappingFile));
-
-    private static string GetFolder(string mappingFile) => Path.GetDirectoryName(Path.GetFullPath(mappingFile))!;
 }
 
 /// <summary>A command cannot do its work. The message says why, and what helps.</summary>

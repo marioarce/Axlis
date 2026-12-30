@@ -50,6 +50,7 @@ internal sealed class AttributeReader(ValueReader values)
     private string? ReadTemplateId(INamedTypeSymbol type)
         => GetAttribute(type, GlassAttributes + "SitecoreTypeAttribute") is { } glass ? GetArgument(glass, "TemplateId", "templateId", 1)
             : GetAttribute(type, KnownLibraries.SynthesisTemplate) is { } synthesis ? GetArgument(synthesis, "TemplateId", "templateId", 0)
+            : GetAttribute(type, "Axlis.ORM.Attributes.SitecoreTemplateAttribute") is { } axlis ? GetArgument(axlis, "TemplateId", "templateId", 0)
             : null;
 
     private static AttributeData? GetAttribute(ISymbol symbol, string fullName)

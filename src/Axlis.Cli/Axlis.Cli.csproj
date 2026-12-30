@@ -17,7 +17,7 @@
     <PackageVersion>$(AxlisMigrationVersion)</PackageVersion>
     <Version>$(AxlisMigrationVersion)</Version>
     <Title>Axlis.Cli</Title>
-    <Description>The axlis command line tool. axlis migrate scan counts the Glass Mapper and Synthesis models of a project and lists what needs a closer look. axlis migrate map finds the Sitecore template of each model. Neither changes code.</Description>
+    <Description>The axlis command line tool. axlis migrate scan counts the Glass Mapper and Synthesis models of a project and lists what needs a closer look. axlis migrate map finds the Sitecore template of each model. axlis migrate plan and axlis migrate status show the order and the progress of the migration. None of them changes code.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>csharp;dotnet;sitecore;migration;orm;cli;axlis;ecosystem</PackageTags>
   </PropertyGroup>

@@ -84,6 +84,9 @@ public sealed class ScannedModel
     /// </summary>
     public required IReadOnlyList<ScannedField> Fields { get; init; }
 
+    /// <summary>The own properties of the model whose type, or the type of whose elements, is a model.</summary>
+    public required IReadOnlyList<ScannedReference> References { get; init; }
+
     /// <summary>
     /// The members with code that someone wrote, such as methods and calculated properties. A conversion has to
     /// keep them. Members of generated code are not listed.
@@ -96,6 +99,12 @@ public sealed class ScannedModel
 /// <param name="FieldName">The field name in the attribute of the property. Without one, the property has the name of its field.</param>
 /// <param name="FieldId">The field ID in the attribute of the property.</param>
 public sealed record ScannedField(string Property, string? FieldName = null, string? FieldId = null);
+
+/// <summary>A model property that has another model as its type.</summary>
+/// <param name="Property">The name of the property.</param>
+/// <param name="Type">The model. For a collection, this is the type of its elements.</param>
+/// <param name="IsInterface">Whether <paramref name="Type"/> is an interface.</param>
+public sealed record ScannedReference(string Property, string Type, bool IsInterface);
 
 /// <summary>How many model properties have a type.</summary>
 /// <param name="Library">The library of the models.</param>

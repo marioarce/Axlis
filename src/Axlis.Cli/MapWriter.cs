@@ -30,16 +30,16 @@ internal static class MapWriter
     {
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"Mapping file: {mappingFile}\n");
-        text.AddSection( "Models", Enum.GetValues<MappingState>()
+        text.AddSection("Models", Enum.GetValues<MappingState>()
             .Select(state => $"{state.ToString().ToLowerInvariant(),-9}  {result.Models.Count(model => model.State == state),5}"));
 
         var open = result.Models.Where(model => model.State is MappingState.Suggested or MappingState.Unmatched).ToList();
-        text.AddSection( $"Needs a template: {open.Count}", open.SelectMany(Describe));
-        text.AddSection( $"May be a model: {result.PossibleModels.Count}", result.PossibleModels
+        text.AddSection($"Needs a template: {open.Count}", open.SelectMany(Describe));
+        text.AddSection($"May be a model: {result.PossibleModels.Count}", result.PossibleModels
             .Select(entry => $"{entry.Model}\n    {entry.Location.File}:{entry.Location.Line}  {entry.Reason}"));
-        text.AddSection( $"Templates with more than one model: {result.SharedTemplates.Count}", result.SharedTemplates
+        text.AddSection($"Templates with more than one model: {result.SharedTemplates.Count}", result.SharedTemplates
             .Select(shared => $"{shared.Template}: {string.Join(", ", shared.Models)}"));
-        text.AddSection( $"Decisions to check: {result.Notes.Count}", result.Notes);
+        text.AddSection($"Decisions to check: {result.Notes.Count}", result.Notes);
 
         if (open.Count + result.PossibleModels.Count > 0)
         {

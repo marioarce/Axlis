@@ -47,6 +47,12 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .ToList(),
             HasUnknownBase = HasUnknownBase(type),
             Fields = GetFields(type, library, map),
+            References = GetFieldProperties(type, library)
+                .Select(property => (property.Name, Type: (GetElementType(property.Type) ?? property.Type).OriginalDefinition as INamedTypeSymbol))
+                .Where(property => property.Type != null && models.ContainsKey(property.Type))
+                .Select(property => new ScannedReference(property.Name, property.Type!.ToDisplayString(), property.Type.TypeKind == TypeKind.Interface))
+                .OrderBy(reference => reference.Property, StringComparer.Ordinal)
+                .ToList(),
             OwnLogic = declarations
                 .Where(declaration => !IsGenerated(declaration))
                 .SelectMany(declaration => declaration.Members)

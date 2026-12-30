@@ -30,18 +30,18 @@ public sealed class ModelMapperTests : IDisposable
         Assert.Equal("/sitecore/templates/Project/Sample/Hero", model.Template);
     }
 
-    /// <summary>An ID that does not lead to a template stops the search. The name could give a wrong answer.</summary>
+    /// <summary>An ID that does not lead to a template prevents a match by name. If its value is not known, the name gives candidates.</summary>
     [Theory]
     [InlineData("\"{00000000-0000-0000-0000-000000000009}\"", "has the template ID 00000000-0000-0000-0000-000000000009, but the catalog")]
-    [InlineData("Package.Ids.Banner", "has the template ID 'Package.Ids.Banner', which is not an ID")]
-    public void AnIdWithoutATemplateIsOnlySuggested(string id, string reason)
+    [InlineData("Package.Ids.Banner", "has the template ID 'Package.Ids.Banner', which is not an ID", "Banner")]
+    public void AnIdWithoutATemplateIsOnlySuggested(string id, string reason, params string[] candidates)
     {
         var model = MapOne(
             $$"""[SitecoreType(TemplateId = {{id}})] public class Banner { public virtual string Title { get; set; } }""",
             Template(2, "Banner", null, Field(20, "Title")));
 
         Assert.Equal(MappingState.Suggested, model.State);
-        Assert.Empty(model.Candidates);
+        Assert.Equal(candidates, model.Candidates.Select(candidate => candidate.Template.Split('/')[^1]));
         Assert.Contains(reason, model.Reason, StringComparison.Ordinal);
     }
 

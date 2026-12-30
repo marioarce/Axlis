@@ -4,7 +4,12 @@
 
 The `axlis` command line tool of the [Axlis](https://github.com/marioarce/Axlis) packages. It needs .NET 8 or later.
 
-This is an early version. It has two commands: `scan` counts the models of a project, and `map` finds their templates.
+This is an early version. Its commands prepare the migration of a project and never change code:
+
+1. `scan` counts the models.
+2. `map` finds the template of each model.
+3. `plan` puts the models in batches, in the order to convert them.
+4. `status` shows how far the migration is.
 
 ## `axlis migrate scan`
 
@@ -36,7 +41,7 @@ It reads the `.cs` files of the folder and its subfolders, and the `@model` or `
 
 ### Output for programs
 
-`--json` writes the same report as JSON, with a `schemaVersion`. It also has all models with their file and line, their base models, the template ID in the code, and the properties that read a field.
+`--json` writes the same report as JSON, with a `schemaVersion`. It also has all models with their file and line, their base models, the template ID in the code, the properties that read a field, and the properties with another model as their type.
 
 ## `axlis migrate map`
 
@@ -69,6 +74,7 @@ Everything else is a suggestion with a reason and the best candidates. Names are
 - Properties that Glass Mapper fills from the item, such as `Id`, `Url` or `[SitecoreChildren]`, do not count for or against a template.
 - Classes that may be models are listed under "May be a model", without an entry. `confirm` and `skip` accept every class and interface of the folder, by its name with the namespace.
 - A new run keeps what people decided and computes everything else again. It reports a decision whose class or template is gone.
+- If a confirmed or skipped class has a new name, rename its entry in the file. Delete the entry if the class is gone.
 - The paths in the mapping file start at the folder of the file.
 - For a folder with the name `confirm` or `skip`, write `./confirm`.
 
@@ -76,6 +82,38 @@ Everything else is a suggestion with a reason and the best candidates. Names are
 
 - Of a `SitecoreGlassMap<T>`, only the template ID, field names, field IDs and imported maps are read. Other ways to configure Glass Mapper in code are not.
 - An ID or a field name is read from constants and static fields of the folder. If the value is somewhere else, the model is a suggestion.
+
+## `axlis migrate plan`
+
+Puts the models that are not converted yet in batches. The first batch is what to do next:
+
+```
+axlis migrate plan [--file axlis-migration.json] [--size 10] [--json]
+```
+
+It scans the folder that the mapping file names, and writes nothing. The plan is new on every run, so a converted class drops out of it.
+
+- A model comes after its base models and after the models that its properties have as their type. A converted class then refers only to converted classes. An interface stands for the classes that implement it, unless the model itself has that interface.
+- Models that need each other in a circle stay in one batch, also above the limit of `--size`.
+- Models of the same folder stay together where the order allows it.
+- **Not ready**: a model of the batch still needs a template. Settle it with `map confirm` or `map skip`.
+- **Review by hand**: models with their own code.
+- **Named directly**: properties of other models that have a class of the batch as their type, and not an interface. The old library would try to create the converted class itself.
+- **Can hold any model**: interfaces that models of the batch have themselves and also use as a property type, with the number of properties. Such a property can return a class that is not converted yet, so it needs the old library until the last class with the interface is converted.
+- **Skipped, but needed**: skipped models that a planned model refers to. These references need the old library until the end.
+
+## `axlis migrate status`
+
+Counts how far the migration is:
+
+```
+axlis migrate status [--file axlis-migration.json] [--json]
+```
+
+- **Converted** are the `Axlis.ORM` classes with `[SitecoreTemplate]`. New classes that were never old models count too, because the code does not show the difference.
+- The percentage is for all models except the skipped ones.
+- **Calls to the old library** are those in C# files. Calls inside views are not counted, so check the views before you remove the library.
+- `plan` and `status` say when the mapping file is out of date.
 
 ## Exit codes
 

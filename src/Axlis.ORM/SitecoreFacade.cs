@@ -43,6 +43,8 @@ public sealed class SitecoreFacade : ISitecoreFacade
         _logger = logger;
     }
 
+    // Callers share fetches, so the token of one caller only ends its own wait, never the fetch.
+
     // ── Clean API ─────────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
@@ -55,7 +57,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 path,
-                () => _sitecoreService.GetItemByPathAsync(path, ct),
+                () => _sitecoreService.GetItemByPathAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return MapToTyped<T>(item);
@@ -77,7 +79,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 id,
-                () => _sitecoreService.GetItemByIdAsync(id, ct),
+                () => _sitecoreService.GetItemByIdAsync(id, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return MapToTyped<T>(item);
@@ -119,7 +121,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
                 if (item != null)
                 {
-                    await _cacheManager.GetOrCreateAsync(path, () => Task.FromResult<IItem?>(item), ct)
+                    await _cacheManager.AddAsync(ItemCacheKey.Create(path, ItemShape.Full), item, ct)
                         .ConfigureAwait(false);
                 }
 
@@ -145,7 +147,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 ItemCacheKey.Create(path, ItemShape.Flat),
-                () => _sitecoreService.GetItemFlatAsync(path, ct),
+                () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return MapToTyped<T>(item);
@@ -171,7 +173,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 path,
-                () => _sitecoreService.GetItemByPathAsync(path, ct),
+                () => _sitecoreService.GetItemByPathAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return BuildResult<T>(item, path, diagnostics);
@@ -195,7 +197,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 id,
-                () => _sitecoreService.GetItemByIdAsync(id, ct),
+                () => _sitecoreService.GetItemByIdAsync(id, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return BuildResult<T>(item, id, diagnostics);
@@ -258,7 +260,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         {
             var item = await _cacheManager.GetOrCreateAsync(
                 ItemCacheKey.Create(path, ItemShape.Flat),
-                () => _sitecoreService.GetItemFlatAsync(path, ct),
+                () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
             return BuildResult<T>(item, path, diagnostics);

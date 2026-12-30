@@ -1,7 +1,7 @@
-namespace Axlis.ORM.Caching;
+namespace Axlis.ORM.Services;
 
-/// <summary>How much of an item a fetch returns.</summary>
-internal enum ItemShape
+/// <summary>How much of an item to fetch.</summary>
+public enum ItemShape
 {
     /// <summary>The item and its fields, without parent or children.</summary>
     Flat,

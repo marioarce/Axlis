@@ -6,7 +6,7 @@ Axlis caching is powered by `ICacheService` from `PowerCSharp.Feature.Cache.Abst
 
 ## How it works
 
-`SitecoreItemCacheManager` sits between `SitecoreFacade` and `ISitecoreService`:
+`SitecoreItemCacheManager` sits between `SitecoreFacade` and the item source (`IItemSource`, for example `SitecoreService` in `Axlis.ORM.GraphQL`):
 
 ```
 SitecoreFacade.GetItemByPathAsync<T>(path)
@@ -16,7 +16,7 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
     │
     ├── ICacheService.GetAsync(key)  →  hit: return cached IItem
     │
-    └── miss: factory() → ISitecoreService → GraphQL → Item
+    └── miss: factory() → IItemSource → GraphQL → Item
                 │
                 ▼
          ICacheService.SetAsync(key, item, ttl)
@@ -30,7 +30,9 @@ SitecoreItemCacheManager.GetOrCreateAsync(key, factory)
 
 **Keys:** A key contains the source, database, site, language, version and shape of the item, and its ID or path. IDs match in any GUID format. Paths match in any letter case, with or without a trailing slash. The key text is an internal detail, so do not build it or remove it through `ICacheService` yourself.
 
-**Language:** Items are fetched and cached in the language of `AxlisGraphQLOptions.Language` (`en` by default). `InvalidateAsync` removes the entries of that language only. If several applications with different languages share one cache, each of them must invalidate its own entries.
+**Language:** Items are fetched and cached in the language of the `ItemRequest`, or of `AxlisGraphQLOptions.Language` (`en` by default) when the request has none. Each language has its own entries. `InvalidateAsync` removes the entries of one language: the default one for a text, and the one of the request for an `ItemRequest`. If several applications with different languages share one cache, each of them must invalidate its own entries.
+
+**Batches:** A call for several items always goes to the source. The items it returns are stored, so later calls for one of them come from the cache.
 
 **One fetch at a time:** Callers that ask for the same item at the same time share one fetch, with any cache provider. Each caller can stop waiting with its own `CancellationToken`, and the fetch goes on for the others. The HTTP call then keeps running until it ends or reaches `AxlisGraphQLOptions.TimeoutSeconds` (60 by default), which fails the fetch. A failure reaches every waiting caller and is not cached, so the next call tries again. A request by ID and a request by path for the same item are two fetches.
 
@@ -123,6 +125,16 @@ public class PublishWebhookController : ControllerBase
         await _cacheManager.InvalidateAsync(evt.ItemPath);
         return Ok();
     }
+}
+```
+
+If you fetch items in more than one language, remove each of them:
+
+```csharp
+foreach (var language in new[] { "en", "da-DK" })
+{
+    await _cacheManager.InvalidateAsync(new ItemRequest(evt.ItemId) { Language = language });
+    await _cacheManager.InvalidateAsync(new ItemRequest(evt.ItemPath) { Language = language });
 }
 ```
 

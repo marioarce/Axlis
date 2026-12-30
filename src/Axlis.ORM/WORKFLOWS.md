@@ -4,7 +4,7 @@ Project-scoped SOPs. See the repo-root [`WORKFLOWS.md`](../../WORKFLOWS.md) for 
 
 ## SOP F1 — Adding a New Facade Method (Clean + Rich Pair)
 
-1. Confirm the underlying `ISitecoreService` operation already exists (see `Axlis.ORM.GraphQL`'s SOP G1 if not).
+1. Confirm the underlying `IItemSource` operation already exists (see `Axlis.ORM.GraphQL`'s SOP G1 if not).
 2. Add both signatures to `ISitecoreFacade` in `Axlis.ORM.Abstractions` in the same change — never ship Clean without Rich or vice versa (see this project's `CLAUDE.md`).
 3. Implement the Clean method: call `_cacheManager.GetOrCreateAsync(...)` (or the service directly if the operation isn't cacheable), `try/catch` broadly, log via `_logger?.LogError`, return `null` on failure. Follow the exact shape of `GetItemByPathAsync<T>` as the template.
 4. Implement the Rich method: same call, but build an `AxlisDiagnostics` instance, populate it via `AddDiagnostic`/`RecordError`, and return `AxlisResult<T>` via `BuildResult<T>`. Follow `GetItemByPathWithResultAsync<T>` as the template.

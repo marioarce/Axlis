@@ -90,7 +90,7 @@ See [Templates Guide](Templates.md) for all field types and conventions.
 
 ## 5. Fetch an item
 
-Inject `ISitecoreFacade` and call any of the four fetch methods:
+Inject `ISitecoreFacade` and call any of its fetch methods:
 
 ```csharp
 public class DictionaryService
@@ -114,8 +114,18 @@ public class DictionaryService
     // Field-only fetch (no parent/children, cheaper query)
     public Task<DictionaryEntry?> GetFlat(string path, CancellationToken ct = default)
         => _facade.GetItemFlatAsync<DictionaryEntry>(path, ct);
+
+    // In another language than the configured one
+    public Task<DictionaryEntry?> GetInLanguage(string path, string language, CancellationToken ct = default)
+        => _facade.GetItemAsync<DictionaryEntry>(new ItemRequest(path) { Language = language }, ct);
 }
 ```
+
+`ItemRequest` is in the namespace `Axlis.ORM.Services`. `GetItemsAsync<T>` takes several requests, which can have different languages, and returns the items in the same order.
+
+A request can also have a `Site`, `Database` and `Version`, for sources that support them. The GraphQL source supports only `Language`. It throws `NotSupportedException` for the others, also from the `WithResult` methods, so that you never get an item other than the one you asked for.
+
+> **Known limit:** when an item was fetched in another language than the configured one, the parents and children that `Axes` loads later still come in the configured language.
 
 ---
 

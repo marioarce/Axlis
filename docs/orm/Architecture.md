@@ -40,7 +40,7 @@ Contracts only. Targets `netstandard2.0` + `net8.0`. Zero runtime dependencies. 
 De-branded Sitecore domain model. Converts raw GraphQL JSON into typed `Item` graphs. Provides the `ExtendedItem` base class, all field types, `AxesAdapter`, and built-in Sitecore templates.
 
 ### `Axlis.ORM.GraphQL`
-Default `IGraphQLTransport` provider. Uses raw `HttpClient` + `System.Text.Json` — no third-party GraphQL library. Implements `ISitecoreService` with single-item and batch alias queries.
+Default `IGraphQLTransport` provider. Uses raw `HttpClient` + `System.Text.Json` — no third-party GraphQL library. Its `SitecoreService` implements `IItemSource` and `ISitecoreService` with single-item and batch alias queries.
 
 ### `Axlis.ORM`
 Top-level consumer package. Provides the `ISitecoreFacade` implementation, `SitecoreItemCacheManager`, `SitecoreItemLazyLoader`, and all `AddAxlisORM*` DI extension methods.
@@ -87,7 +87,7 @@ ISitecoreFacade.GetItemByPathAsync<T>(path)
     │       └── factory()                          ← cache miss
     │               │
     │               ▼
-    │       ISitecoreService.GetItemByPathAsync(path)
+    │       IItemSource.GetItemAsync(request)
     │               │
     │               ▼
     │       IGraphQLTransport.ExecuteAsync<TResponse>(request)

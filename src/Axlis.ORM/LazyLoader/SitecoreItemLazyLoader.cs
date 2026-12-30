@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace Axlis.ORM.LazyLoader;
 
 /// <summary>
-/// Default <see cref="IItemLazyLoader"/> that fetches items on demand via <see cref="ISitecoreService"/>,
+/// Default <see cref="IItemLazyLoader"/> that fetches items on demand via <see cref="IItemSource"/>,
 /// routing through <see cref="SitecoreItemCacheManager"/> so lazy re-fetches are cache-backed.
 /// <para>
 /// The methods are synchronous because they are called from <c>ExtendedItem</c> property
@@ -21,7 +21,7 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
 {
     private const string Tag = "axlis.lazy";
 
-    private readonly ISitecoreService _sitecoreService;
+    private readonly IItemSource _source;
     private readonly SitecoreItemCacheManager _cacheManager;
     private readonly ILogger<SitecoreItemLazyLoader>? _logger;
     private readonly IAxlisDiagnosticsSink? _diagnosticsSink;
@@ -37,8 +37,9 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
         SitecoreItemCacheManager cacheManager,
         ILogger<SitecoreItemLazyLoader>? logger = null)
     {
-        _sitecoreService = sitecoreService;
+        _source = ServiceItemSource.From(sitecoreService);
         _cacheManager = cacheManager;
+        _cacheManager.UseSource(() => _source);
         _logger = logger;
     }
 
@@ -64,8 +65,9 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
 
         try
         {
+            var request = _source.Resolve(new ItemRequest(idOrPath));
             var item = _cacheManager
-                .GetOrCreateAsync(idOrPath, () => _sitecoreService.GetItemByIdAsync(idOrPath))
+                .GetOrCreateAsync(_cacheManager.CreateKey(_source, request), () => _source.GetItemAsync(request))
                 .GetAwaiter()
                 .GetResult();
 
@@ -111,11 +113,7 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
 
     private async Task<List<IItem>> LoadRemainingChildrenAsync(Item item)
     {
-        if (_sitecoreService is not ISitecoreChildrenService childrenService)
-        {
-            throw new NotSupportedException(
-                $"{_sitecoreService.GetType().Name} does not implement {nameof(ISitecoreChildrenService)}.");
-        }
+        var request = _source.Resolve(new ItemRequest(item.Id));
 
         // Without a cursor there is no place to go on from, so the children are loaded from the start.
         var cursor = item.ChildrenData?.EndCursor;
@@ -128,7 +126,7 @@ public sealed class SitecoreItemLazyLoader : IItemLazyLoader, IItemChildrenLoade
         ItemChildrenPage page;
         do
         {
-            page = await childrenService.GetChildrenPageAsync(item.Id, cursor).ConfigureAwait(false)
+            page = await _source.GetChildrenAsync(request, cursor).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("The item no longer exists.");
 
             if (page.HasNext && (string.IsNullOrEmpty(page.EndCursor) || page.EndCursor == cursor))

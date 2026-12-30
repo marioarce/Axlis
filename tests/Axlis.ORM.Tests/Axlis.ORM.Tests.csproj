@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Axlis.ORM.Services" />
   </ItemGroup>
 
   <ItemGroup>

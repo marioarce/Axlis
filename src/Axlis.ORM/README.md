@@ -90,7 +90,7 @@ Console.WriteLine(result.Metadata?.ItemPath);
 
 ## What's Included
 
-- `SitecoreFacade : ISitecoreFacade` — clean + rich (`WithResult`) APIs for all four fetch methods
+- `SitecoreFacade : ISitecoreFacade` — clean + rich (`WithResult`) APIs for items by path, by ID, flat, in batches and by `ItemRequest`
 - `SitecoreItemCacheManager` — stampede-safe `ICacheService` wrapper; dual-indexes by ID + path
 - `SitecoreItemLazyLoader : IItemLazyLoader` — lazy-fetch for `ExtendedItem.Axes` traversal
 - `LoggerAxlisDiagnosticsSink` — default `IAxlisDiagnosticsSink` routing events to `ILogger`

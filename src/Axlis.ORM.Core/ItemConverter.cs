@@ -111,6 +111,15 @@ public static class ItemConverter
             children,
             childrenTotalCount);
 
+        if (itemData.Children?.PageInfo is { } pageInfo)
+        {
+            // The total can include children that the source does not return. The last page is the end.
+            item.SetChildrenData(
+                children?.AsReadOnly(),
+                pageInfo.HasNext ? childrenTotalCount : children?.Count,
+                pageInfo.EndCursor);
+        }
+
         // The parent copy inside each child is shallow: its reference fields have no targets. A parent
         // that is present is never loaded again, so every child gets this item, the most complete copy.
         if (children != null)

@@ -56,7 +56,9 @@ public static class MigrationPlanner
         ArgumentNullException.ThrowIfNull(mapping);
 
         var difference = Compare(report, mapping);
-        var left = GetConverted(report).Concat(difference.Outdated).Concat(difference.GoneDecisions).ToHashSet(StringComparer.Ordinal);
+        var replaced = mapping.BaseClasses.Select(entry => entry.From).ToHashSet(StringComparer.Ordinal);
+        var left = GetConverted(report).Concat(difference.Outdated).Concat(difference.GoneDecisions).Concat(replaced)
+            .ToHashSet(StringComparer.Ordinal);
         var states = mapping.Models
             .Where(entry => !left.Contains(entry.Model))
             .ToLookup(entry => entry.State);
@@ -67,6 +69,7 @@ public static class MigrationPlanner
             NeedsPerson = states[MappingState.Suggested].Count() + states[MappingState.Unmatched].Count(),
             Skipped = states[MappingState.Skipped].Count(),
             OldLibraryCalls = report.LibraryCalls.Sum(call => call.Count),
+            // A replaced base class still counts here: the old library goes only when the class is gone.
             OldModels = report.Models.Count(model => !model.IsConverted),
             Difference = difference,
         };
@@ -75,7 +78,10 @@ public static class MigrationPlanner
     // The entries of the file whose model is in the code and not converted.
     private static List<(MappedModel Entry, ScannedModel Scanned)> GetOpenModels(ScanReport report, MappingFile mapping)
     {
-        var scanned = report.Models.Where(model => !model.IsConverted).ToDictionary(model => model.Name, StringComparer.Ordinal);
+        // A base class that a person replaces by another one is never converted, so nothing waits for it.
+        var replaced = mapping.BaseClasses.Select(entry => entry.From).ToHashSet(StringComparer.Ordinal);
+        var scanned = report.Models.Where(model => !model.IsConverted && !replaced.Contains(model.Name))
+            .ToDictionary(model => model.Name, StringComparer.Ordinal);
         return mapping.Models
             .Where(entry => scanned.ContainsKey(entry.Model))
             .Select(entry => (entry, scanned[entry.Model]))

@@ -46,6 +46,8 @@ internal static class MappingJson
                         Properties = candidate.Properties,
                     }).ToList(),
                 }).ToList(),
+                BaseClasses = file.BaseClasses.Count == 0 ? null : file.BaseClasses,
+                Implementations = file.Implementations.Count == 0 ? null : file.Implementations,
             },
             Options);
         return json.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
@@ -59,13 +61,16 @@ internal static class MappingJson
             RequireKnownVersion(json);
             var file = JsonSerializer.Deserialize<FileContent>(json, Options)!;
             var models = file.Models ?? throw new MappingFormatException("The mapping file has no list of models.");
-            return new MappingFile(file.Source!, file.Catalog!, models.Select(ToModel));
+            return new MappingFile(file.Source!, file.Catalog!, models.Select(ToModel), RequireEntries(file.BaseClasses), RequireEntries(file.Implementations));
         }
         catch (JsonException exception)
         {
             throw new MappingFormatException($"The mapping file is not valid. {exception.Message}", exception);
         }
     }
+
+    private static IEnumerable<T>? RequireEntries<T>(IReadOnlyList<T?>? entries) where T : class
+        => entries?.Select(entry => entry ?? throw new MappingFormatException("The mapping file has an empty entry."));
 
     private static MappedModel ToModel(ModelContent? model)
     {
@@ -125,6 +130,10 @@ internal static class MappingJson
         public string? Catalog { get; init; }
 
         public IReadOnlyList<ModelContent?>? Models { get; init; }
+
+        public IReadOnlyList<BaseClassMapping?>? BaseClasses { get; init; }
+
+        public IReadOnlyList<ChosenClass?>? Implementations { get; init; }
     }
 
     private sealed class ModelContent

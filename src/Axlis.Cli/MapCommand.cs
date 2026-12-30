@@ -11,11 +11,16 @@ internal static class MapCommand
     public static string Map(string folder, string catalogFile, string mappingFile, bool asJson, CancellationToken cancellationToken)
     {
         var catalog = TemplateCatalog.Load(catalogFile);
-        var previous = File.Exists(mappingFile) ? MappingFile.Load(mappingFile).Models : [];
+        var file = File.Exists(mappingFile) ? MappingFile.Load(mappingFile) : null;
+        var previous = file?.Models ?? [];
         var report = CodeScanner.ScanFolder(folder, MappingStore.GetConfirmed(previous), cancellationToken);
         var result = ModelMapper.Map(report, catalog, previous);
         new MappingFile(
-            MappingStore.ToStoredPath(folder, mappingFile), MappingStore.ToStoredPath(catalogFile, mappingFile), result.Models).Save(mappingFile);
+            MappingStore.ToStoredPath(folder, mappingFile),
+            MappingStore.ToStoredPath(catalogFile, mappingFile),
+            result.Models,
+            file?.BaseClasses,
+            file?.Implementations).Save(mappingFile);
         return asJson ? MapWriter.ToJson(result) : MapWriter.ToText(result, mappingFile);
     }
 

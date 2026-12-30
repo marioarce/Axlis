@@ -15,8 +15,15 @@ public sealed class MappingFile
     /// <param name="source">The folder with the code. A path in the file starts at the folder of the file.</param>
     /// <param name="catalog">The template catalog.</param>
     /// <param name="models">The models, in any order.</param>
-    /// <exception cref="MappingFormatException">A value is missing, or a model is listed twice.</exception>
-    public MappingFile(string source, string catalog, IEnumerable<MappedModel> models)
+    /// <param name="baseClasses">The new base classes that people wrote for old ones.</param>
+    /// <param name="implementations">The classes that people chose for interfaces.</param>
+    /// <exception cref="MappingFormatException">A value is missing, or something is listed twice.</exception>
+    public MappingFile(
+        string source,
+        string catalog,
+        IEnumerable<MappedModel> models,
+        IEnumerable<BaseClassMapping>? baseClasses = null,
+        IEnumerable<ChosenClass>? implementations = null)
     {
         ArgumentNullException.ThrowIfNull(models);
         Source = Require(source, "The mapping file has no source.");
@@ -33,6 +40,8 @@ public sealed class MappingFile
         }
 
         Models = Array.AsReadOnly(sorted.Values.ToArray());
+        BaseClasses = Sort(baseClasses, "baseClasses", entry => (entry.From, entry.To));
+        Implementations = Sort(implementations, "implementations", entry => (entry.Interface, entry.Class));
     }
 
     /// <summary>The folder with the code, from the folder of the file.</summary>
@@ -43,6 +52,12 @@ public sealed class MappingFile
 
     /// <summary>The models, sorted by name.</summary>
     public IReadOnlyList<MappedModel> Models { get; }
+
+    /// <summary>The new base classes that people wrote for old ones, sorted by the old class.</summary>
+    public IReadOnlyList<BaseClassMapping> BaseClasses { get; }
+
+    /// <summary>The classes that people chose for interfaces, sorted by the interface.</summary>
+    public IReadOnlyList<ChosenClass> Implementations { get; }
 
     /// <summary>Reads a mapping file.</summary>
     /// <param name="path">The file.</param>
@@ -93,7 +108,24 @@ public sealed class MappingFile
     public MappingFile Skip(string model) => With(new MappedModel { Model = model, State = MappingState.Skipped });
 
     private MappingFile With(MappedModel entry)
-        => new(Source, Catalog, Models.Where(model => model.Model != entry.Model).Append(entry));
+        => new(Source, Catalog, Models.Where(model => model.Model != entry.Model).Append(entry), BaseClasses, Implementations);
+
+    private static IReadOnlyList<T> Sort<T>(IEnumerable<T>? entries, string list, Func<T, (string Key, string Value)> read)
+    {
+        var sorted = new SortedDictionary<string, T>(StringComparer.Ordinal);
+        foreach (var entry in entries ?? [])
+        {
+            var (key, value) = read(entry);
+            Require(key, $"The list '{list}' has an incomplete entry.");
+            Require(value, $"The list '{list}' has an incomplete entry.");
+            if (!sorted.TryAdd(key, entry))
+            {
+                throw new MappingFormatException($"The list '{list}' has '{key}' twice.");
+            }
+        }
+
+        return Array.AsReadOnly(sorted.Values.ToArray());
+    }
 
     private static void Validate(MappedModel model)
     {
@@ -113,3 +145,13 @@ public sealed class MappingFile
     private static string Require(string? value, string message)
         => string.IsNullOrWhiteSpace(value) ? throw new MappingFormatException(message) : value;
 }
+
+/// <summary>The class that a person wrote to take the place of an old base class.</summary>
+/// <param name="From">The old base class, with its namespace.</param>
+/// <param name="To">The new one, which derives from <c>ExtendedItem</c>, with its namespace.</param>
+public sealed record BaseClassMapping(string From, string To);
+
+/// <summary>The class that a person chose for an interface.</summary>
+/// <param name="Interface">The interface, with its namespace.</param>
+/// <param name="Class">The class to create for it, with its namespace.</param>
+public sealed record ChosenClass(string Interface, string Class);

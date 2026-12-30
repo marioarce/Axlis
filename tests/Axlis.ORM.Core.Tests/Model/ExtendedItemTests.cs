@@ -2,6 +2,7 @@ using Axlis.ORM.Core;
 
 namespace Axlis.ORM.Core.Tests.Model;
 
+[Collection("Lazy loader")]
 public class ExtendedItemTests
 {
     private static Item MakeItem(string id = "AAAA", string name = "Home", int version = 1)

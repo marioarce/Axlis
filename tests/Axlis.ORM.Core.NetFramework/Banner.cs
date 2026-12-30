@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Axlis.ORM.Attributes;
 using Axlis.ORM.Core;
 using Axlis.ORM.Core.FieldTypes;
@@ -26,6 +27,28 @@ public class Banner : ExtendedItem
 
     [SitecoreField("Links")]
     public IReadOnlyList<Banner> Links => GetField<MultilistField>("Links").As<Banner>();
+
+    [SitecoreField("Heading", FieldId = "{44444444-4444-4444-4444-444444444444}")]
+    public string? Heading
+    {
+        get => TryGetOverride(out string? value) ? value : GetField<TextField>("Heading");
+        set => SetOverride(value);
+    }
+
+    [SitecoreField("IsNew")]
+    public bool IsNew => GetField<BooleanField>("IsNew");
+
+    [SitecoreField("Columns")]
+    public int Columns => GetField<IntegerField>("Columns");
+
+    [SitecoreField("Price")]
+    public decimal? Price => GetField<NumberField>("Price");
+
+    [SitecoreField("StartDate")]
+    public DateTime StartDate => GetField<DateField>("StartDate");
+
+    [SitecoreField("Parameters")]
+    public NameValueCollection Parameters => GetField<NameValueListField>("Parameters");
 
     /// <summary>Builds an item without the GraphQL types, as a source based on the Sitecore API would.</summary>
     public static Banner Create(string title) => new(new Item(

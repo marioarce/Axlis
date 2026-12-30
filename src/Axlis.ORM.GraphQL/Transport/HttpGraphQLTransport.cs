@@ -77,8 +77,10 @@ public sealed class HttpGraphQLTransport : IGraphQLTransport
                 "{Tag}: Executing GraphQL request. Variables: {@Variables}",
                 Tag, request.Variables);
 
+            // HttpClient.Timeout ends with the call, so the call must include the body. A body that never
+            // ends would otherwise hold every caller that waits for this fetch.
             using var httpResponse = await _httpClient
-                .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, ct)
+                .SendAsync(httpRequest, HttpCompletionOption.ResponseContentRead, ct)
                 .ConfigureAwait(false);
 
             statusCode = (int)httpResponse.StatusCode;

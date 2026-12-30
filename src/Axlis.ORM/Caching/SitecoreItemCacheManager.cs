@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
@@ -13,6 +14,9 @@ namespace Axlis.ORM.Caching;
 /// (a <c>null</c> result from the factory is returned without storage)
 /// so that a later re-publish can be picked up on the next request.
 /// </para>
+/// <para>
+/// Callers that ask for the same item at the same time share one fetch, with any cache provider.
+/// </para>
 /// </summary>
 public sealed class SitecoreItemCacheManager
 {
@@ -22,10 +26,13 @@ public sealed class SitecoreItemCacheManager
     private readonly TimeSpan? _ttl;
     private readonly ILogger<SitecoreItemCacheManager>? _logger;
 
+    // The fetches that callers can join. Every invalidation replaces the dictionary.
+    private volatile ConcurrentDictionary<ItemCacheKey, Task<IItem?>> _runningFetches = new();
+
     /// <summary>
     /// Initializes a new instance of <see cref="SitecoreItemCacheManager"/>.
     /// </summary>
-    /// <param name="cacheService">The underlying in-memory cache service (stampede-safe).</param>
+    /// <param name="cacheService">The underlying in-memory cache service.</param>
     /// <param name="options">Axlis options providing the item cache TTL.</param>
     /// <param name="logger">Optional logger.</param>
     public SitecoreItemCacheManager(
@@ -45,6 +52,10 @@ public sealed class SitecoreItemCacheManager
     /// <para>
     /// The factory must return the full item, with its parent and children. Flat and full items
     /// are stored in separate entries.
+    /// </para>
+    /// <para>
+    /// Callers with the same key share one run of the factory, so the factory must not use the
+    /// cancellation token of a single caller. <paramref name="ct"/> only ends the wait of this caller.
     /// </para>
     /// </summary>
     /// <param name="key">The item ID (any GUID format) or Sitecore path.</param>
@@ -76,23 +87,40 @@ public sealed class SitecoreItemCacheManager
             return cached;
         }
 
-        // Cache miss: invoke factory
-        _logger?.LogDebug("{Tag}: Cache miss [{Key}] — fetching from source", Tag, key);
-        var item = await factory().ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
-        if (item == null)
+        var fetches = _runningFetches;
+        var source = new TaskCompletionSource<IItem?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fetch = fetches.GetOrAdd(key, source.Task);
+        if (fetch == source.Task)
         {
-            _logger?.LogDebug("{Tag}: Item [{Key}] not found — skipping cache write", Tag, key);
-            return null;
+            // Not awaited: it reports through the source, and must go on when this caller cancels.
+            _ = RunFetchAsync(key, factory, fetches, source);
         }
 
-        // Store under the requested key, and under the item's own ID and path.
-        foreach (var alias in GetAliases(key, item))
-        {
-            await _cacheService.SetAsync<IItem>(alias.ToString(), item, _ttl, ct).ConfigureAwait(false);
-        }
+        return await fetch.WaitAsync(ct).ConfigureAwait(false);
+    }
 
-        return item;
+    /// <summary>
+    /// Returns a marker for the current state of the cache. Take it before fetching items that are
+    /// stored with <see cref="AddAsync"/>.
+    /// </summary>
+    internal object GetState() => _runningFetches;
+
+    /// <summary>
+    /// Stores an item that was already fetched, unless its key is already in the cache or an item was
+    /// invalidated since <paramref name="state"/> was taken.
+    /// </summary>
+    /// <param name="key">The key the item was requested with.</param>
+    /// <param name="item">The item to store.</param>
+    /// <param name="state">The result of <see cref="GetState"/> from before the fetch.</param>
+    /// <param name="ct">Cancellation token.</param>
+    internal async Task AddAsync(ItemCacheKey key, IItem item, object state, CancellationToken ct = default)
+    {
+        if (await FindAsync(key, ct).ConfigureAwait(false) == null)
+        {
+            await StoreAsync(key, item, state, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -103,6 +131,9 @@ public sealed class SitecoreItemCacheManager
     /// <param name="ct">Cancellation token.</param>
     public async Task InvalidateAsync(string key, CancellationToken ct = default)
     {
+        // A fetch that is already running may return the old content. Later callers must not join it.
+        _runningFetches = new ConcurrentDictionary<ItemCacheKey, Task<IItem?>>();
+
         var flatKey = ItemCacheKey.Create(key, ItemShape.Flat);
         var fullKey = flatKey with { Shape = ItemShape.Full };
 
@@ -126,6 +157,88 @@ public sealed class SitecoreItemCacheManager
         }
 
         _logger?.LogDebug("{Tag}: Invalidated [{Key}]", Tag, key);
+    }
+
+    private async Task RunFetchAsync(
+        ItemCacheKey key,
+        Func<Task<IItem?>> factory,
+        ConcurrentDictionary<ItemCacheKey, Task<IItem?>> fetches,
+        TaskCompletionSource<IItem?> source)
+    {
+        try
+        {
+            var item = await FetchAsync(key, factory, fetches).ConfigureAwait(false);
+            fetches.TryRemove(key, out _);
+            source.SetResult(item);
+        }
+        catch (Exception ex)
+        {
+            // Not swallowed: every waiting caller gets the exception.
+            fetches.TryRemove(key, out _);
+            source.SetException(ex);
+
+            // Marks the exception as observed, in case every caller has cancelled.
+            _ = source.Task.Exception;
+        }
+    }
+
+    private async Task<IItem?> FetchAsync(
+        ItemCacheKey key,
+        Func<Task<IItem?>> factory,
+        ConcurrentDictionary<ItemCacheKey, Task<IItem?>> fetches)
+    {
+        // Another fetch may have ended after this caller looked in the cache.
+        var cached = await FindAsync(key, CancellationToken.None).ConfigureAwait(false);
+        if (cached != null)
+        {
+            return cached;
+        }
+
+        _logger?.LogDebug("{Tag}: Cache miss [{Key}] — fetching from source", Tag, key);
+        var item = await factory().ConfigureAwait(false);
+
+        if (item == null)
+        {
+            _logger?.LogDebug("{Tag}: Item [{Key}] not found — skipping cache write", Tag, key);
+        }
+        else
+        {
+            await StoreAsync(key, item, fetches, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return item;
+    }
+
+    private async Task StoreAsync(ItemCacheKey key, IItem item, object state, CancellationToken ct)
+    {
+        if (state != _runningFetches)
+        {
+            _logger?.LogDebug("{Tag}: Cache invalidated while fetching [{Key}] — skipping cache write", Tag, key);
+            return;
+        }
+
+        // Store under the requested key, and under the item's own ID and path.
+        var aliases = GetAliases(key, item);
+        try
+        {
+            foreach (var alias in aliases)
+            {
+                await _cacheService.SetAsync<IItem>(alias.ToString(), item, _ttl, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            // An invalidation during the writes may have missed them. This can also remove a newer
+            // item, which only costs another fetch.
+            if (state != _runningFetches)
+            {
+                _logger?.LogDebug("{Tag}: Cache invalidated while storing [{Key}] — removing it", Tag, key);
+                foreach (var alias in aliases)
+                {
+                    await _cacheService.RemoveAsync(alias.ToString(), CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        }
     }
 
     private async Task<IItem?> FindAsync(ItemCacheKey key, CancellationToken ct)

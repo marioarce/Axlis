@@ -11,10 +11,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
 - The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 
 ### Fixed
 
+- Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.
+- `AxlisGraphQLOptions.TimeoutSeconds` covers the whole response. It ended when the headers arrived, so a response body that never ended could block a request forever.
+- An item that was being fetched during `SitecoreItemCacheManager.InvalidateAsync`, alone or in a batch, is no longer cached, because it may hold the old content.
 - A full fetch or a lazy load after `GetItemFlat*` returns the parent and children. Flat and full items shared a cache entry, so the item stayed without them until it expired. Flat requests can still use a full entry.
 - `SitecoreItemCacheManager.InvalidateAsync` removes the flat and full entries of an item, by ID and by path. It removed only the exact key it was given.
 - Cached items are found by any GUID format of their ID, and by their path in any letter case, with or without a trailing slash.

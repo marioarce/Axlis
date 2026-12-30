@@ -110,6 +110,8 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
         try
         {
+            // Taken before the fetch, so that items invalidated during it are not stored.
+            var cacheState = _cacheManager.GetState();
             var batchResult = await _sitecoreService
                 .GetItemsByPathsAsync(pathList, ct)
                 .ConfigureAwait(false);
@@ -121,7 +123,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
                 if (item != null)
                 {
-                    await _cacheManager.AddAsync(_cacheManager.CreateKey(path, ItemShape.Full), item, ct)
+                    await _cacheManager.AddAsync(ItemCacheKey.Create(path, ItemShape.Full), item, cacheState, ct)
                         .ConfigureAwait(false);
                 }
 
@@ -146,7 +148,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                _cacheManager.CreateKey(path, ItemShape.Flat),
+                ItemCacheKey.Create(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
@@ -181,7 +183,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, path);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 
@@ -205,7 +207,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, id);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 
@@ -244,7 +246,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, string.Join(", ", pathList));
-            return AxlisResult<IEnumerable<T?>>.Empty;
+            return new AxlisResult<IEnumerable<T?>> { Diagnostics = diagnostics };
         }
     }
 
@@ -259,7 +261,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         try
         {
             var item = await _cacheManager.GetOrCreateAsync(
-                _cacheManager.CreateKey(path, ItemShape.Flat),
+                ItemCacheKey.Create(path, ItemShape.Flat),
                 () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
                 ct).ConfigureAwait(false);
 
@@ -268,7 +270,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, path);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 

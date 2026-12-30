@@ -1,0 +1,36 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{CD5EADDE-DA70-4665-9A26-1A5851DD5201}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.Migration", "src\Axlis.Migration\Axlis.Migration.csproj", "{0DCCA324-933E-44DA-85AD-E8D7D7537F86}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{24981E3A-879A-43B2-8313-FC5264B371F0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.Migration.Tests", "tests\Axlis.Migration.Tests\Axlis.Migration.Tests.csproj", "{302A9115-470B-4FCF-B593-25FAD4C7C026}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0DCCA324-933E-44DA-85AD-E8D7D7537F86}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0DCCA324-933E-44DA-85AD-E8D7D7537F86}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0DCCA324-933E-44DA-85AD-E8D7D7537F86}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0DCCA324-933E-44DA-85AD-E8D7D7537F86}.Release|Any CPU.Build.0 = Release|Any CPU
+		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{302A9115-470B-4FCF-B593-25FAD4C7C026}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{0DCCA324-933E-44DA-85AD-E8D7D7537F86} = {CD5EADDE-DA70-4665-9A26-1A5851DD5201}
+		{302A9115-470B-4FCF-B593-25FAD4C7C026} = {24981E3A-879A-43B2-8313-FC5264B371F0}
+	EndGlobalSection
+EndGlobal

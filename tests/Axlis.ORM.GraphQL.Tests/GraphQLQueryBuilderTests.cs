@@ -82,6 +82,18 @@ public sealed class GraphQLQueryBuilderTests
         Assert.Contains("\\\\", query);
     }
 
+    /// <summary>The batch query has no variables, so none may be left from the query it shares fragments with.</summary>
+    [Fact]
+    public void BuildBatchQuery_Query_HasLiteralPageSizes()
+    {
+        var paths = Enumerable.Range(0, 10).Select(i => $"/path/{i}");
+        var (query, _) = GraphQLQueryBuilder.BuildBatchQuery(paths);
+
+        Assert.DoesNotContain("$", query);
+        Assert.Contains("children (first: 12)", query);
+        Assert.Contains("children (first: 4)", query);
+    }
+
     [Fact]
     public void BuildBatchQuery_Query_EachPathAppearsInLanguageEnCall()
     {

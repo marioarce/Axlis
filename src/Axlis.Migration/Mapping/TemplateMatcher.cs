@@ -28,23 +28,12 @@ internal sealed class TemplateMatcher
 
     public MappedModel Match(ScannedModel model)
     {
-        if (model.TemplateId != null)
-        {
-            return MatchById(model, model.TemplateId);
-        }
-
         // Standard fields such as "__Sortorder" are usually not in a catalog.
         var properties = model.Fields.Where(field => !(field.FieldName ?? field.Property).StartsWith("__", StringComparison.Ordinal)).ToList();
-        var name = GetTemplateName(model);
-        var sameName = _templatesByName[Simplify(name)].ToList();
-        var isExactName = sameName.Count > 0;
-        if (!isExactName)
+        var sameName = FindByName(GetTemplateName(model), out var isExactName);
+        if (model.TemplateId != null)
         {
-            sameName = ClassEndings
-                .Where(ending => name.Length > ending.Length && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
-                .SelectMany(ending => _templatesByName[Simplify(name[..^ending.Length])])
-                .Distinct()
-                .ToList();
+            return MatchById(model, model.TemplateId, Rank(sameName, properties));
         }
 
         return sameName.Count switch
@@ -55,11 +44,23 @@ internal sealed class TemplateMatcher
         };
     }
 
-    private MappedModel MatchById(ScannedModel model, string text)
+    private List<CatalogTemplate> FindByName(string name, out bool isExactName)
+    {
+        var found = _templatesByName[Simplify(name)].ToList();
+        isExactName = found.Count > 0;
+        return isExactName ? found : ClassEndings
+            .Where(ending => name.Length > ending.Length && name.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(ending => _templatesByName[Simplify(name[..^ending.Length])])
+            .Distinct()
+            .ToList();
+    }
+
+    private MappedModel MatchById(ScannedModel model, string text, List<TemplateCandidate> sameName)
     {
         if (!Guid.TryParse(text, CultureInfo.InvariantCulture, out var id))
         {
-            return Suggest(model, $"The code has the template ID '{text}', which is not an ID, or has its value outside this folder.");
+            return Suggest(
+                model, $"The code has the template ID '{text}', which is not an ID, or has its value outside this folder.", sameName);
         }
 
         return _catalog.FindTemplate(id) is { } template

@@ -26,7 +26,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
 - `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
 - `AxlisGraphQLOptions.BatchSize` is limited to 50.
-- `ExtendedItem.GetField<TField>` returns the same field object on repeated reads, until the item gets other fields.
+- `ExtendedItem.GetField<TField>` returns the same field object on repeated reads, until the item gets other fields. A change to the value of an image or link field, such as `Value.Text`, now stays in that model object. It was lost on the next read.
+- `MultilistField.As<T>()` and `ItemReferenceField.AsItem<T>()` return the same model objects on repeated calls. They made new ones each time, so a value set on a referenced model was lost.
 - `TextField` and `BooleanField` convert to `string` and `bool`, so a method that accepts both `object` and `string`, such as `Console.WriteLine`, now gets the text of the field and not its type name.
 - `Axlis.ORM.Abstractions` no longer depends on `Microsoft.Extensions.Logging.Abstractions`, which it did not use. A project that got the logging types only through `Axlis.ORM.Abstractions` or `Axlis.ORM.Core` must reference that package itself.
 - Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.

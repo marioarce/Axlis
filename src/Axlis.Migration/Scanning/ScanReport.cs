@@ -20,6 +20,9 @@ public sealed class ScanReport
 
     /// <summary>What the source code alone does not answer. A person has to look at these.</summary>
     public required IReadOnlyList<UnclearCode> Unclear { get; init; }
+
+    /// <summary>The names of all classes and interfaces in the folder, also of those that are not models.</summary>
+    internal IReadOnlySet<string> DeclaredTypes { get; init; } = new HashSet<string>();
 }
 
 /// <summary>The library that a model class is written for.</summary>
@@ -58,12 +61,41 @@ public sealed class ScannedModel
     /// <summary>Where the model is declared. For a partial class this is one of the places.</summary>
     public required CodeLocation Location { get; init; }
 
+    /// <summary>Whether the class already derives from the item classes of Axlis.ORM.</summary>
+    public required bool IsConverted { get; init; }
+
+    /// <summary>
+    /// The template ID in the attribute of the model or of its interface. Without a value in the scanned code, this
+    /// is the expression, for example <c>TemplateIds.Banner</c>.
+    /// </summary>
+    public string? TemplateId { get; init; }
+
+    /// <summary>The other models that this model derives from or implements, directly or through another one.</summary>
+    public required IReadOnlyList<string> BaseModels { get; init; }
+
+    /// <summary>
+    /// Whether the scanned code does not have a base class of the model. The model can then have more properties.
+    /// </summary>
+    public required bool HasUnknownBase { get; init; }
+
+    /// <summary>
+    /// The properties that read a field, also those of the base classes. Properties that Glass Mapper fills from the
+    /// item itself, such as <c>Id</c> or <c>Children</c>, are left out.
+    /// </summary>
+    public required IReadOnlyList<ScannedField> Fields { get; init; }
+
     /// <summary>
     /// The members with code that someone wrote, such as methods and calculated properties. A conversion has to
     /// keep them. Members of generated code are not listed.
     /// </summary>
     public required IReadOnlyList<string> OwnLogic { get; init; }
 }
+
+/// <summary>A model property that reads a field.</summary>
+/// <param name="Property">The name of the property.</param>
+/// <param name="FieldName">The field name in the attribute of the property. Without one, the property has the name of its field.</param>
+/// <param name="FieldId">The field ID in the attribute of the property.</param>
+public sealed record ScannedField(string Property, string? FieldName = null, string? FieldId = null);
 
 /// <summary>How many model properties have a type.</summary>
 /// <param name="Library">The library of the models.</param>
@@ -86,4 +118,5 @@ public sealed record LibraryCallCount(ModelLibrary Library, string Method, int C
 /// <summary>Code that the scan cannot decide about.</summary>
 /// <param name="Location">The place.</param>
 /// <param name="Reason">What is not clear.</param>
-public sealed record UnclearCode(CodeLocation Location, string Reason);
+/// <param name="Model">The name of the class with its namespace, if the question is whether that class is a model.</param>
+public sealed record UnclearCode(CodeLocation Location, string Reason, string? Model = null);

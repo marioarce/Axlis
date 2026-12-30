@@ -20,6 +20,17 @@ public static class CodeScanner
     /// <param name="cancellationToken">Stops the scan.</param>
     /// <exception cref="DirectoryNotFoundException">The folder does not exist.</exception>
     public static ScanReport ScanFolder(string folder, CancellationToken cancellationToken = default)
+        => ScanFolder(folder, [], cancellationToken);
+
+    /// <summary>Scans a folder in which a person already named some models.</summary>
+    /// <inheritdoc cref="ScanFolder(string, CancellationToken)"/>
+    /// <param name="folder">The folder.</param>
+    /// <param name="knownModels">
+    /// Names of classes and interfaces, with their namespaces. They count as Glass Mapper models if the code does not
+    /// show another library. Names that are not in the folder are ignored.
+    /// </param>
+    /// <param name="cancellationToken">Stops the scan.</param>
+    public static ScanReport ScanFolder(string folder, IEnumerable<string> knownModels, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!Directory.Exists(folder))
@@ -52,13 +63,15 @@ public static class CodeScanner
             usage.ReadView(view.GetCompilationUnitRoot(cancellationToken), compilation.GetSemanticModel(view));
         }
 
-        var models = new ModelFinder(usage, unclear).Find();
+        var models = new ModelFinder(usage, unclear).Find(knownModels.ToHashSet(StringComparer.Ordinal));
+        var values = new ValueReader(compilation);
+        var reader = new ModelReader(new AttributeReader(values), new GlassMapReader(usage.DeclaredTypes, values));
         return new ScanReport
         {
             Files = trees.Count,
             Views = views.Count,
             Models = models
-                .Select(model => ModelReader.Describe(model.Key, model.Value))
+                .Select(model => reader.Describe(model.Key, models))
                 .OrderBy(model => model.Name, StringComparer.Ordinal)
                 .ToList(),
             PropertyTypes = ModelReader.CountPropertyTypes(models),
@@ -70,6 +83,7 @@ public static class CodeScanner
                 .ThenBy(call => call.Method, StringComparer.Ordinal)
                 .ToList(),
             Unclear = unclear.ToList(),
+            DeclaredTypes = usage.DeclaredTypes.Select(type => type.ToDisplayString()).ToHashSet(StringComparer.Ordinal),
         };
     }
 

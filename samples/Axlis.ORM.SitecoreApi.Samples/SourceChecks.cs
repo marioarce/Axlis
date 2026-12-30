@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Axlis.ORM.Contracts;
 using Axlis.ORM.Core;
 using Axlis.ORM.Core.FieldTypes;
 using Axlis.ORM.Services;
@@ -58,6 +59,7 @@ public sealed class SourceChecks(string? otherSite)
         CheckErrors();
         CheckOtherThread(expected);
         CheckOtherSite(expected);
+        CheckContract(expected);
         Measure(expected);
     }
 
@@ -189,6 +191,37 @@ public sealed class SourceChecks(string? otherSite)
             () => Get(new ItemRequest(_path) { Site = otherSite })?.Url);
     }
 
+    // The checks that every source must pass. The source never waits for anything, so the tasks are complete already.
+    private void CheckContract(SitecoreItem expected)
+    {
+        const string prefix = "Shared: ";
+        try
+        {
+            if (ContractSettingsFinder.Find(_path, expected) is not { } settings)
+            {
+                Add(Outcome.Skipped, prefix + "all checks", "Needs an item with a parent and children that have a version in this language.");
+                return;
+            }
+
+            Add(Outcome.Info, prefix + "settings", ContractSettingsFinder.Describe(settings));
+            foreach (var result in new ItemSourceContract(_source, settings).RunAllAsync().GetAwaiter().GetResult())
+            {
+                Add(ToOutcome(result.Outcome), prefix + result.Check, result.Message ?? string.Empty);
+            }
+        }
+        catch (Exception ex)
+        {
+            Add(Outcome.Failed, prefix + "all checks", ex.ToString());
+        }
+
+        static Outcome ToOutcome(ContractOutcome outcome) => outcome switch
+        {
+            ContractOutcome.Passed => Outcome.Passed,
+            ContractOutcome.Skipped => Outcome.Skipped,
+            _ => Outcome.Failed
+        };
+    }
+
     private void Measure(SitecoreItem expected)
     {
         var plain = Time(() => expected.Database.GetItem(expected.ID).Fields.Cast<Field>().Sum(field => field.Value.Length));
@@ -228,7 +261,8 @@ public sealed class SourceChecks(string? otherSite)
 
     private void Add(Outcome outcome, string name, string details) => _results.Add(new CheckResult(outcome, _path, name, details));
 
-    private static bool HasContent(SitecoreItem? item) => item != null && (item.IsFallback || item.Versions.Count > 0);
+    /// <summary>Returns whether the item has a version in its language, or falls back to one.</summary>
+    internal static bool HasContent(SitecoreItem? item) => item != null && (item.IsFallback || item.Versions.Count > 0);
 
     private static string? ContentName(SitecoreItem? item) => HasContent(item) ? item!.Name : null;
 

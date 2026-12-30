@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Axlis.ORM.Core;
 using Axlis.ORM.Core.FieldTypes;
 
@@ -7,8 +8,10 @@ namespace Axlis.ORM.Contracts;
 /// <content>Checks for the values of fields, read through a model.</content>
 public sealed partial class ItemSourceContract
 {
-    // Sitecore stores links in a text as addresses such as "~/link.aspx?_id=...", which no browser can open.
-    private static readonly string[] StoredLinks = ["~/link.aspx", "~/media/", "-/media/"];
+    // Sitecore stores links in a text as "~/link.aspx?_id=...", and media as "-/media/" with an ID of 32 characters. A
+    // media address with a path is resolved. It has no slash at the start if the site is configured that way.
+    private static readonly Regex StoredLink = new(
+        "\"(~/link\\.aspx|[~-]/media/[0-9a-f]{32})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private async Task FieldIsFoundByName()
     {
@@ -33,8 +36,8 @@ public sealed partial class ItemSourceContract
         var (name, field) = await ReadAsync<TextField>(_settings.RichTextField, nameof(_settings.RichTextField));
 
         Verify.HasText(field.Value, name);
-        var link = StoredLinks.FirstOrDefault(link => field.Value!.IndexOf($"\"{link}", StringComparison.OrdinalIgnoreCase) >= 0);
-        Verify.True(link == null, $"{name} has a link that is not resolved: {link}");
+        var link = StoredLink.Match(field.Value!);
+        Verify.True(!link.Success, $"{name} has a link that is not resolved: {link.Groups[1].Value}");
         VerifyExpected(name, field.Value);
     }
 

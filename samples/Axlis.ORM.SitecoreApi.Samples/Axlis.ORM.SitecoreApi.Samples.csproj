@@ -13,6 +13,7 @@
     <Reference Include="System.Web" />
     <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
     <ProjectReference Include="..\..\src\Axlis.ORM.SitecoreApi\Axlis.ORM.SitecoreApi.Sitecore102\Axlis.ORM.SitecoreApi.Sitecore102.csproj" />
+    <ProjectReference Include="..\..\tests\Axlis.ORM.Contracts\Axlis.ORM.Contracts.csproj" />
   </ItemGroup>
 
   <!-- Only the assemblies of this repository. The site has its own Sitecore.Kernel and the libraries that go with

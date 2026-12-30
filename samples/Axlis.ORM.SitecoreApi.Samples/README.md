@@ -5,10 +5,10 @@ A page that checks [`Axlis.ORM.SitecoreApi.Sitecore102`](../../src/Axlis.ORM.Sit
 ## Run it
 
 1. In the root of the repository, run `dotnet build samples/Axlis.ORM.SitecoreApi.Samples -c Release`. This works on any machine.
-2. Copy everything in `samples/Axlis.ORM.SitecoreApi.Samples/bin/site` to the root folder of the site. That is one page and four `Axlis.ORM*` assemblies for the `bin` folder. The site restarts.
+2. Copy everything in `samples/Axlis.ORM.SitecoreApi.Samples/bin/site` to the root folder of the site. That is one page and five `Axlis.ORM*` assemblies for the `bin` folder. The site restarts.
 3. Log in to Sitecore as an administrator.
 4. In the same browser, open `https://<your site>/AxlisSitecoreApiCheck.aspx`.
-5. Afterwards, delete the page and the four assemblies again.
+5. Afterwards, delete the page and the five assemblies again.
 
 The page checks `/sitecore/content/Home`. You can choose items and a second site:
 
@@ -17,6 +17,8 @@ The page checks `/sitecore/content/Home`. You can choose items and a second site
 ```
 
 Choose an item that has rich text with internal links, images, links and lists, and one that is not translated into all languages. Each kind of field is checked only if it has a value.
+
+The rows that start with "Shared:" are the checks from [`Axlis.ORM.Contracts`](../../tests/Axlis.ORM.Contracts/README.md), which every item source must pass. They need an item with children. The page picks one filled field of each kind and the languages itself, and shows its choice in the row "Shared: settings".
 
 ## Read the results
 

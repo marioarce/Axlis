@@ -56,6 +56,8 @@ public sealed class ItemSourceContractTests
     [Theory]
     [InlineData("Text field", "Title", "value", null)]
     [InlineData("Rich text field", "Text", "value", "<a href=\"~/link.aspx?_id=1\">News</a>")]
+    [InlineData("Rich text field", "Text", "value", "<img src=\"-/media/110D559FDEA542EA9C1C8A5DF7E70EF9.ashx\" />")]
+    [InlineData("Rich text field", "Text", "value", "<img src=\"~/MEDIA/110d559fdea542ea9c1c8a5df7e70ef9.ashx\" />")]
     [InlineData("Checkbox field", "Show In Menu", "boolValue", false)]
     [InlineData("Number field", "Price", "value", "12,5")]
     [InlineData("Date field", "Published", "value", "30/12/2026")]
@@ -83,6 +85,29 @@ public sealed class ItemSourceContractTests
         var results = await new ItemSourceContract(BuildSource(endpoint), settings).RunAllAsync();
 
         Assert.Equal([check], results.Where(result => result.Outcome == ContractOutcome.Failed).Select(result => result.Check));
+    }
+
+    /// <summary>A media address with a path is resolved, with or without a slash at the start.</summary>
+    [Theory]
+    [InlineData("-/media/Project/logo.jpg")]
+    [InlineData("~/media/Project/logo.jpg")]
+    [InlineData("/-/media/110D559FDEA542EA9C1C8A5DF7E70EF9.ashx")]
+    public async Task ResolvedMediaAddress_PassesTheRichTextCheck(string address)
+    {
+        var endpoint = new SampleEndpoint
+        {
+            ChangeField = data =>
+            {
+                if (Equals(data["name"], "Text"))
+                {
+                    data["value"] = $"<img src=\"{address}\" />";
+                }
+            }
+        };
+
+        var result = await new ItemSourceContract(BuildSource(endpoint), SampleSettings()).RunAsync("Rich text field");
+
+        Assert.Equal(ContractOutcome.Passed, Report(result));
     }
 
     /// <summary>A source with a mistake fails the check for it.</summary>

@@ -45,7 +45,7 @@ public static class AxlisORMServiceCollectionExtensions
 
         // Register a NoOpCacheService as the default. Consumers who want stampede-safe
         // in-memory caching should register a real ICacheService (e.g. via
-        // AddBitFasterCache() from PowerCSharp.Feature.Cache.BitFaster) BEFORE calling AddAxlisORM().
+        // AddCacheBitFaster(configuration) from PowerCSharp.Feature.Cache.BitFaster) BEFORE calling AddAxlisORM().
         // ASP.NET Core DI resolves the first matching registration, so a provider registered
         // earlier in the pipeline takes precedence over this fallback.
         services.AddSingleton<ICacheService, NoOpCacheService>();

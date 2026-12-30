@@ -61,7 +61,7 @@ Following the PowerCSharp Cache convention:
 `ExtendedItem` exposes `Axes` traversal via an ambient `IItemLazyLoader`. The loader is wired at startup via `UseAxlis()` — a DI-injected replacement for the original static factory, preserving lazy-fetch semantics while remaining testable.
 
 ### Caching
-`SitecoreItemCacheManager` wraps `ICacheService` from `PowerCSharp.Feature.Cache.Abstractions`. Items are indexed by both ID and path. Null results are never cached so re-published items are picked up on the next request. The default `NoOpCacheService` is a safe-off floor; replace it with `AddBitFasterCache()` for production caching.
+`SitecoreItemCacheManager` wraps `ICacheService` from `PowerCSharp.Feature.Cache.Abstractions`. Items are indexed by both ID and path. Null results are never cached so re-published items are picked up on the next request. The default `NoOpCacheService` is a safe-off floor; replace it with `AddCacheBitFaster(configuration)` for production caching.
 
 ### Codegen hooks
 `[SitecoreTemplate]` and `[SitecoreField]` attributes are codegen-ready today. A future Roslyn/CLI generator can introspect them without breaking changes.

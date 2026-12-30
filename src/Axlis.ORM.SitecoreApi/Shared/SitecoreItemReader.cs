@@ -2,6 +2,7 @@ using Axlis.ORM.Core;
 using Axlis.ORM.SitecoreApi.Rules;
 using Sitecore.Data;
 using Sitecore.Data.Fields;
+using Sitecore.Data.Managers;
 using Sitecore.Links;
 using Sitecore.Resources.Media;
 using Item = Axlis.ORM.Core.Item;
@@ -27,7 +28,10 @@ internal sealed class SitecoreItemReader(SitecoreItem item, ReadContext context)
 
     public bool HasChildren => context.Run(() => item.HasChildren);
 
-    public IItemTemplate? Template => new ItemTemplate(Values.Id(item.TemplateID.Guid), context.Run(() => item.TemplateName));
+    public IItemTemplate? Template => new ItemTemplate(
+        Values.Id(item.TemplateID.Guid),
+        context.Run(() => item.TemplateName),
+        () => context.Run(() => GetBaseTemplateIds(item)));
 
     /// <summary>Returns the item for the models, which reads its parts with a new reader.</summary>
     public static Item Wrap(SitecoreItem item, ReadContext context) => new(new SitecoreItemReader(item, context));
@@ -59,6 +63,10 @@ internal sealed class SitecoreItemReader(SitecoreItem item, ReadContext context)
     public Item? ReadParent() => context.Run(() => item.Parent is { } parent ? Wrap(parent, context) : null);
 
     public IReadOnlyList<Item> ReadChildren() => context.Run(() => WrapAll(item.GetChildren(), context));
+
+    // Sitecore keeps its templates in memory. The list has the direct and indirect base templates.
+    private static IReadOnlyCollection<string> GetBaseTemplateIds(SitecoreItem item)
+        => TemplateManager.GetTemplate(item)?.GetBaseTemplates().Select(template => Values.Id(template.ID.Guid)).ToList() ?? [];
 
     /// <summary>Returns the items that have content.</summary>
     public static IReadOnlyList<Item> WrapAll(IEnumerable<SitecoreItem?> items, ReadContext context)

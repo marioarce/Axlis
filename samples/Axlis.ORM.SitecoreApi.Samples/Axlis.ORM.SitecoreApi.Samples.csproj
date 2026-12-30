@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A page that checks Axlis.ORM.SitecoreApi on a real site. It is a normal class library, so it builds on any
+       machine. The build puts the files for the site in bin/site. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SiteFolder>$(MSBuildProjectDirectory)\bin\site</SiteFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+    <ProjectReference Include="..\..\src\Axlis.ORM.SitecoreApi\Axlis.ORM.SitecoreApi.Sitecore102\Axlis.ORM.SitecoreApi.Sitecore102.csproj" />
+  </ItemGroup>
+
+  <!-- Only the assemblies of this repository. The site has its own Sitecore.Kernel and the libraries that go with
+       it, and other versions of them would break it. -->
+  <Target Name="CreateSiteFolder" AfterTargets="Build">
+    <ItemGroup>
+      <SiteAssembly Include="$(OutputPath)Axlis.ORM*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SiteAssembly)" DestinationFolder="$(SiteFolder)\bin" />
+    <Copy SourceFiles="AxlisSitecoreApiCheck.aspx" DestinationFolder="$(SiteFolder)" />
+  </Target>
+
+</Project>

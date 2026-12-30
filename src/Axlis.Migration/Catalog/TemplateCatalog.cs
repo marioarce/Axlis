@@ -175,7 +175,11 @@ public sealed class TemplateCatalog
         var owner = $"Field {field.Id} of '{template.Path}'";
         RequireId(field.Id, $"Field '{field.Name}' of '{template.Path}'");
         RequireText(field.Name, "name", owner);
-        RequireText(field.Type, "type", owner);
+        if (field.Type != string.Empty)
+        {
+            RequireText(field.Type, "type", owner);
+        }
+
         RequireText(field.Section, "section", owner);
     }
 

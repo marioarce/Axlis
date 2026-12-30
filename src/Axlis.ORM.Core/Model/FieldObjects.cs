@@ -17,11 +17,11 @@ internal sealed class FieldObjects
     public FieldObjects(Item? item)
     {
         _item = item;
-        _fields = item?.Fields;
+        _fields = item?.AssignedFields;
     }
 
     /// <summary>Returns whether the field objects still belong to an item and its current fields.</summary>
-    public bool IsFor(Item? item) => ReferenceEquals(_item, item) && ReferenceEquals(_fields, item?.Fields);
+    public bool IsFor(Item? item) => ReferenceEquals(_item, item) && ReferenceEquals(_fields, item?.AssignedFields);
 
     public TField Get<TField>(string fieldName) where TField : BaseField
         => (TField)_byType

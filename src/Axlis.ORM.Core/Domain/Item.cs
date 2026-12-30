@@ -6,6 +6,13 @@ namespace Axlis.ORM.Core;
 /// </summary>
 public sealed class Item : IItem
 {
+    // Only for items that are filled on demand.
+    private readonly ItemReaderValues? _read;
+
+    private readonly string? _displayName;
+    private readonly string? _path;
+    private readonly bool _hasChildren;
+    private string? _url;
     private IItem? _parent;
 
     // Replaced as a whole and never changed, so a reader sees either the old children or the new ones.
@@ -40,11 +47,11 @@ public sealed class Item : IItem
         int? childrenTotalCount = null)
     {
         Id = id;
-        Path = path;
+        _path = path;
         Name = name;
-        DisplayName = displayName;
+        _displayName = displayName;
         Version = version;
-        HasChildren = hasChildren;
+        _hasChildren = hasChildren;
         _template = itemTemplate;
         _parent = parent;
         _fields = fields?.AsReadOnly();
@@ -55,54 +62,94 @@ public sealed class Item : IItem
         }
     }
 
+    /// <summary>
+    /// Initializes an item that reads its parts from <paramref name="reader"/> when they are needed, and keeps
+    /// them. It never needs a loader. What is set with one of the setters replaces what the reader returns.
+    /// </summary>
+    /// <param name="reader">Reads the parts of the item.</param>
+    public Item(IItemReader reader)
+    {
+        _read = new ItemReaderValues(reader ?? throw new ArgumentNullException(nameof(reader)));
+        Id = reader.Id;
+        Name = reader.Name;
+        Version = reader.Version;
+    }
+
     /// <inheritdoc/>
     public string Id { get; }
     /// <inheritdoc/>
     public string Name { get; }
     /// <inheritdoc/>
-    public string? DisplayName { get; }
+    public string? DisplayName => _read == null ? _displayName : _read.DisplayName;
     /// <inheritdoc/>
-    public string? Path { get; }
+    public string? Path => _read == null ? _path : _read.Path;
     /// <inheritdoc/>
-    public string? Url { get; internal set; }
+    public string? Url
+    {
+        get => _read == null ? _url : _read.Url;
+        internal set
+        {
+            if (_read == null)
+            {
+                _url = value;
+            }
+            else
+            {
+                _read.Url = value;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     public int Version { get; }
     /// <inheritdoc/>
-    public bool HasChildren { get; }
+    public bool HasChildren => _read == null ? _hasChildren : _read.HasChildren;
 
     /// <inheritdoc/>
-    public IItemTemplate? Template => _template;
+    public IItemTemplate? Template => _read == null ? _template : _read.Template;
 
     /// <inheritdoc/>
-    public IReadOnlyCollection<IItemTemplateField>? Fields => _fields;
+    public IReadOnlyCollection<IItemTemplateField>? Fields => _fields ?? _read?.Fields;
 
     /// <inheritdoc/>
-    public IItem? Parent => _parent;
+    public IItem? Parent => _read == null ? _parent : _read.Parent;
 
     /// <inheritdoc/>
     public IReadOnlyList<IItem>? Children
     {
         get
         {
-            var children = _childrenData?.Children;
+            var children = ChildrenData?.Children;
             return children as IReadOnlyList<IItem> ?? children?.ToList();
         }
     }
 
     /// <summary>
     /// Gets the loader for the parent and children that were not fetched with this item. It loads them from the
-    /// same source and in the same language. <c>null</c> for an item that was not fetched by <c>Axlis.ORM</c>.
+    /// same source and in the same language. <c>null</c> for an item that was not fetched by <c>Axlis.ORM</c>, and
+    /// for an item with an <see cref="IItemReader"/>, which reads them itself.
     /// </summary>
     public IItemLazyLoader? Loader => Volatile.Read(ref _loader);
 
     /// <summary>Gets the raw children data container (includes partial-load metadata).</summary>
-    public ItemChildrenData? ChildrenData => _childrenData;
+    public ItemChildrenData? ChildrenData => _childrenData ?? _read?.Children;
+
+    /// <summary>Gets a value indicating whether the item is filled on demand.</summary>
+    internal bool HasReader => _read != null;
+
+    /// <summary>Gets the fields that the item was made with or that were set. Reads nothing.</summary>
+    internal IReadOnlyCollection<IItemTemplateField>? AssignedFields => _fields;
 
     /// <inheritdoc/>
     public bool AreChildrenLoaded
     {
         get
         {
+            if (_read != null)
+            {
+                return true;
+            }
+
             var childrenData = _childrenData;
             return childrenData is { Loaded: true, IsPartial: false };
         }
@@ -113,6 +160,8 @@ public sealed class Item : IItem
     {
         get
         {
+            if (_read != null)
+                return true;
             if (string.IsNullOrEmpty(Id) || string.IsNullOrEmpty(Name) || string.IsNullOrEmpty(Path))
                 return false;
             if (HasChildren && !AreChildrenLoaded)
@@ -127,7 +176,9 @@ public sealed class Item : IItem
     /// <param name="name">The Sitecore field name (case-insensitive).</param>
     /// <returns>The field, or <c>null</c> if the item has no field with that name.</returns>
     public IItemTemplateField? FindField(string name)
-        => _fields?.FirstOrDefault(f => string.Equals(f.FieldName, name, StringComparison.OrdinalIgnoreCase));
+        => _fields == null
+            ? _read?.FindField(name)
+            : _fields.FirstOrDefault(f => string.Equals(f.FieldName, name, StringComparison.OrdinalIgnoreCase));
 
     // ── Mutators (used by ItemConverter and AxesAdapter) ─────────────────────
 
@@ -135,10 +186,30 @@ public sealed class Item : IItem
     internal void SetLoader(IItemLazyLoader loader) => Interlocked.CompareExchange(ref _loader, loader, null);
 
     /// <summary>Sets the parent item (called by <c>ItemConverter</c> to wire up the tree).</summary>
-    public void SetParent(IItem? parent) => _parent = parent;
+    public void SetParent(IItem? parent)
+    {
+        if (_read == null)
+        {
+            _parent = parent;
+        }
+        else
+        {
+            _read.Parent = parent;
+        }
+    }
 
     /// <summary>Sets the template (called by <c>ItemConverter</c>).</summary>
-    public void SetTemplate(IItemTemplate? template) => _template = template;
+    public void SetTemplate(IItemTemplate? template)
+    {
+        if (_read == null)
+        {
+            _template = template;
+        }
+        else
+        {
+            _read.Template = template;
+        }
+    }
 
     /// <summary>Sets the field collection (called by <c>ItemConverter</c>).</summary>
     public void SetFields(IReadOnlyCollection<IItemTemplateField>? fields)
@@ -168,7 +239,7 @@ public sealed class Item : IItem
     }
 
     /// <summary>Returns the children data container, or null if children were not loaded.</summary>
-    public ItemChildrenData? GetChildrenData() => _childrenData;
+    public ItemChildrenData? GetChildrenData() => ChildrenData;
 
     // ─────────────────────────────────────────────────────────────────────────
 

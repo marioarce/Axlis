@@ -76,6 +76,20 @@ public sealed class ItemLoaderTests
         Assert.All(stored, Assert.True);
     }
 
+    /// <summary>An item that a project stored in the cache itself gets a loader when the facade returns it.</summary>
+    [Fact]
+    public async Task ItemStoredByTheProject_GetsALoader()
+    {
+        var site = new Site("test");
+        await site.Cache.GetOrCreateAsync("home", () => Task.FromResult<IItem?>(
+            BuildItem("home", "stored", BuildItem("home-P", "stored parent", null))));
+
+        var item = await site.Facade.GetItemByPathAsync<SampleItem>("home");
+
+        Assert.Equal("stored parent", item!.Axes.Parent!.Name);
+        Assert.Equal("test en", item.Axes.Parent.Axes.Parent?.Name);
+    }
+
     /// <summary>Errors of the item's loader reach the sink of the facade.</summary>
     [Fact]
     public async Task Children_Fail_IsReportedToTheSinkOfTheFacade()
@@ -113,12 +127,14 @@ public sealed class ItemLoaderTests
         {
             Source = new TreeSource(name);
             var options = Options.Create(new AxlisOptions());
-            var cache = new SitecoreItemCacheManager(Store, options);
-            Facade = new SitecoreFacade(Source, cache, options, this);
-            FallbackLoader = new SitecoreItemLazyLoader(Source, cache);
+            Cache = new SitecoreItemCacheManager(Store, options);
+            Facade = new SitecoreFacade(Source, Cache, options, this);
+            FallbackLoader = new SitecoreItemLazyLoader(Source, Cache);
         }
 
         public InMemoryCacheService Store { get; } = new();
+
+        public SitecoreItemCacheManager Cache { get; }
 
         public TreeSource Source { get; }
 

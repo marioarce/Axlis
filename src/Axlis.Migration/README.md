@@ -54,3 +54,32 @@ catalog.Save("templates.json");
 - Loading fails with a `CatalogFormatException` for an unknown `schemaVersion`, an ID that appears twice, a missing property or an unknown property.
 
 A source of templates implements `ICatalogSource`.
+
+### From serialized items
+
+`SerializedItemsSource` reads the items that a project keeps in source control:
+
+```csharp
+var catalog = await new SerializedItemsSource("src").ReadAsync();
+catalog.Save("templates.json");
+```
+
+- It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and all its subfolders. It does not read Sitecore CLI packages or `.dat` resource files.
+- It leaves out other files, other items, and fields of templates that the folder does not have.
+- It fails with a `CatalogFormatException` that names the item and the file when the section of a field is missing, or when the same item is in two files. Point it at a smaller folder if a project has the same items twice, for example for two tools.
+
+### From a running site
+
+`Export-TemplateCatalog.ps1` exports the same templates with Sitecore PowerShell Extensions. It is in the `scripts` folder of the package. It only reads items. Run it as an administrator, because items that the user cannot read are missing from the result.
+
+```powershell
+.\Export-TemplateCatalog.ps1 -Root "master:/sitecore/templates/Project"
+```
+
+It offers `templates.json` as a download, or returns the text with `-AsText`. Load and save the file once to get the final sorting and layout:
+
+```csharp
+TemplateCatalog.Load("templates.json").Save("templates.json");
+```
+
+The script has not been run on a real Sitecore site yet.

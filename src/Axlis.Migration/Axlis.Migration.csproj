@@ -10,10 +10,14 @@
     <Description>The engine for moving Sitecore model classes to Axlis.ORM. First part: the template catalog, a JSON file that lists Sitecore templates with their IDs, base templates and fields.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>csharp;dotnet;sitecore;migration;orm;axlis;ecosystem</PackageTags>
+
+    <!-- The export script runs in Sitecore, not when the package is installed. -->
+    <NoWarn>$(NoWarn);NU5110;NU5111</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="Scripts\Export-TemplateCatalog.ps1" Pack="true" PackagePath="scripts\Export-TemplateCatalog.ps1" />
   </ItemGroup>
 
 </Project>

@@ -26,7 +26,7 @@ It reads the `.cs` files of the folder and its subfolders, and the `@model` or `
 
 - **Synthesis and Axlis**: by their base class or interface.
 - **Glass Mapper**: by its attributes, by a `SitecoreGlassMap<T>`, and by the types that the code asks Glass Mapper for, also through generic methods and classes of the project. Their base classes and the classes in their properties are models too.
-- **Razor views**: the class in a view that inherits from `GlassView<T>`, directly or through its `web.config`, is a Glass Mapper model. With only `@model`, it counts if it has a Glass Mapper model as its base. Otherwise it is listed as unclear, because controllers pass their own view models the same way.
+- **Razor views**: the class in a view that inherits from `GlassView<T>`, directly, through a base class of the project or through its `web.config`, is a Glass Mapper model. With only `@model`, it counts if it has a Glass Mapper model as its base. Otherwise it is listed as unclear, because controllers pass their own view models the same way.
 
 ### Limits
 

@@ -13,8 +13,6 @@ namespace Axlis.Migration.Scanning;
 /// </summary>
 internal static partial class RazorViews
 {
-    private const string GlassView = "Glass.Mapper.Sc.Web.Mvc.GlassView";
-
     // Razor imports these for every view.
     private static readonly string[] DefaultNamespaces = ["System", "System.Collections.Generic", "System.IO", "System.Linq"];
 
@@ -26,7 +24,7 @@ internal static partial class RazorViews
         foreach (var file in SourceFolder.FindFiles(folder, ".cshtml"))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ToCode(File.ReadAllLines(Path.Combine(folder, file)), GetSettings(settings, file), trees.Count) is { } code)
+            if (ToCode(ReadLines(Path.Combine(folder, file)), GetSettings(settings, file), trees.Count) is { } code)
             {
                 trees.Add(CSharpSyntaxTree.ParseText(code, path: file, cancellationToken: cancellationToken));
             }
@@ -34,6 +32,10 @@ internal static partial class RazorViews
 
         return trees;
     }
+
+    // A comment becomes empty, but keeps its line breaks.
+    private static string[] ReadLines(string file)
+        => Comment().Replace(File.ReadAllText(file), comment => new string('\n', comment.Value.Count(letter => letter == '\n'))).Split('\n');
 
     private static string? ToCode(string[] lines, ViewSettings settings, int number)
     {
@@ -62,7 +64,7 @@ internal static partial class RazorViews
         // The type stays on its line, so that a report shows the right place.
         code.Append("class View_").Append(number).Append('\n', directive.Index);
         return (match.Groups["kind"].Value == "inherits" ? code.Append($" : {type} {{ }}")
-            : settings.BaseType == GlassView ? code.Append($" : global::{GlassView}<{type}> {{ }}")
+            : settings.BaseType != null ? code.Append($" : global::{settings.BaseType}<{type}> {{ }}")
             : code.Append($" {{ {type} Model; }}")).ToString();
     }
 
@@ -98,12 +100,16 @@ internal static partial class RazorViews
                         .OfType<string>()
                         .Where(name => Name().IsMatch(name))
                         .ToList(),
-                    ((string?)pages.Attribute("pageBaseType"))?.Split(',')[0].Trim());
+                    ReadBaseType((string?)pages.Attribute("pageBaseType")));
             }
         }
 
         return settings;
     }
+
+    // The value is a class, with or without its assembly.
+    private static string? ReadBaseType(string? value)
+        => value?.Split(',')[0].Trim() is { } name && Name().IsMatch(name) ? name : null;
 
     private static XElement? ReadPages(string file)
     {
@@ -123,6 +129,9 @@ internal static partial class RazorViews
 
     [GeneratedRegex(@"^\s*@using\s+(?<name>[\w.]+|\w+\s*=\s*[\w.<>, ]+)\s*;?\s*$")]
     private static partial Regex UsingDirective();
+
+    [GeneratedRegex(@"@\*.*?\*@", RegexOptions.Singleline)]
+    private static partial Regex Comment();
 
     [GeneratedRegex(@"^\w+(\.\w+)*$")]
     private static partial Regex Name();

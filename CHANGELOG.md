@@ -53,6 +53,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Axlis.ORM.Abstractions` and `Axlis.ORM.Core`: a `netstandard2.0` library that sets the properties of `ItemRequest` or another type with `init` properties failed with a `MissingMethodException` in an application on .NET 8.
 - `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
 - Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.

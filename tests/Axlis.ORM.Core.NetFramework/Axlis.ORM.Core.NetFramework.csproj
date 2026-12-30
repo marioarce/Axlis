@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Axlis.ORM.Core\Axlis.ORM.Core.csproj" />
+    <ProjectReference Include="..\Axlis.ORM.Contracts\Axlis.ORM.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

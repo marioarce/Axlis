@@ -48,7 +48,7 @@ public sealed class BaseClassConvertedByHandTests : IDisposable
     {
         var report = Scan("""
             [SitecoreType(TemplateId = "00000000-0000-0000-0000-000000000001")] public class Row { }
-            public class Page : Row { public virtual string Text { get; set; } }
+            [SitecoreType] public class Page : Row { public virtual string Text { get; set; } }
             """);
 
         var row = ModelMapper.Map(report, new([Template(1, "Row")]), []).Models.Single(model => model.Model == "N.Row");

@@ -28,7 +28,6 @@ public sealed class ItemSourceTests
 
     /// <summary>A part that the source cannot use is an error with its name, in every method.</summary>
     [Theory]
-    [InlineData("Site")]
     [InlineData("Database")]
     [InlineData("Version")]
     public async Task UnsupportedPart_Throws(string part)
@@ -36,7 +35,6 @@ public sealed class ItemSourceTests
         IItemSource source = BuildSource();
         var request = part switch
         {
-            "Site" => new ItemRequest("/home") { Site = "main" },
             "Database" => new ItemRequest("/home") { Database = "web" },
             _ => new ItemRequest("/home") { Version = 2 }
         };

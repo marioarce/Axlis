@@ -6,6 +6,9 @@ namespace Axlis.ORM.Site;
 /// </summary>
 public interface ISiteResolver
 {
-    /// <summary>Resolves and returns the active site key, or <c>null</c> to use the default endpoint.</summary>
+    /// <summary>
+    /// Resolves and returns the active site key, or <c>null</c> if there is none. Then the site of
+    /// <see cref="ISiteContext"/> is used, or the default endpoint without one.
+    /// </summary>
     string? Resolve();
 }

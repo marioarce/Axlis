@@ -6,6 +6,7 @@ using Axlis.ORM.GraphQL.Transport;
 using Axlis.ORM.LazyLoader;
 using Axlis.ORM.Results;
 using Axlis.ORM.Services;
+using Axlis.ORM.Site;
 using Axlis.ORM.Transport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -73,6 +74,10 @@ public static class AxlisORMServiceCollectionExtensions
     /// Call this <b>after</b> <see cref="AddAxlisORM"/> (or independently when only the
     /// service layer is needed without the facade).
     /// </para>
+    /// <para>
+    /// For several sites, set <see cref="AxlisGraphQLOptions.SiteEndpoints"/> and register an
+    /// <see cref="ISiteResolver"/> or <see cref="ISiteContext"/> as a singleton. It is asked on every call.
+    /// </para>
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configure">Optional delegate to configure <see cref="AxlisGraphQLOptions"/>.</param>
@@ -82,6 +87,8 @@ public static class AxlisORMServiceCollectionExtensions
     {
         var opts = new OptionsBuilder<AxlisGraphQLOptions>(services, Options.DefaultName);
         if (configure != null) opts.Configure(configure);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<AxlisGraphQLOptions>, AxlisGraphQLOptionsValidator>());
 
         // Register the named HttpClient used by the default transport factory.
         // Base address and API key are applied from AxlisGraphQLOptions at runtime.
@@ -106,7 +113,7 @@ public static class AxlisORMServiceCollectionExtensions
             });
 
         services.AddSingleton<IGraphQLTransportFactory, HttpGraphQLTransportFactory>();
-        services.AddSingleton<ISitecoreService, SitecoreService>();
+        services.AddSingleton<ISitecoreService>(CreateSitecoreService);
 
         return services;
     }
@@ -127,6 +134,16 @@ public static class AxlisORMServiceCollectionExtensions
 #pragma warning restore CS0618
         return serviceProvider;
     }
+
+    // Built by hand, because the site services are optional: the container would skip the constructor that takes them
+    // when only one of them is registered.
+    private static SitecoreService CreateSitecoreService(IServiceProvider serviceProvider)
+        => new(
+            serviceProvider.GetRequiredService<IGraphQLTransportFactory>(),
+            serviceProvider.GetRequiredService<IOptions<AxlisGraphQLOptions>>(),
+            serviceProvider.GetService<ISiteResolver>(),
+            serviceProvider.GetService<ISiteContext>(),
+            serviceProvider.GetService<ILogger<SitecoreService>>());
 
     private static SitecoreItemCacheManager CreateCacheManager(IServiceProvider serviceProvider)
     {

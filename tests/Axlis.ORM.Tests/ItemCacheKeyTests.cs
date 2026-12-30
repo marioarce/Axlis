@@ -41,6 +41,18 @@ public sealed class ItemCacheKeyTests
         Assert.Equal(3, new[] { probe, database, site }.Distinct().Count());
     }
 
+    /// <summary>Letter case makes no difference, because Sitecore ignores it in all parts.</summary>
+    [Fact]
+    public void Keys_IgnoreLetterCase()
+    {
+        var key = ItemCacheKey.Create(Path, "da-DK", ItemShape.Full) with { Source = "Other", Database = "Web", Site = "Main" };
+        var same = ItemCacheKey.Create(Path.ToUpperInvariant(), "da-dk", ItemShape.Full) with { Source = "other", Database = "web", Site = "main" };
+
+        Assert.Equal(key, same);
+        Assert.Equal(key.GetHashCode(), same.GetHashCode());
+        Assert.Equal(key.ToString(), same.ToString());
+    }
+
     /// <summary>The key of an alias differs from the original only in the ID or path.</summary>
     [Fact]
     public void ForAlias_KeepsAllOtherParts()

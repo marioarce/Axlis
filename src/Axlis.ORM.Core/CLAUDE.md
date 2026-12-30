@@ -10,7 +10,7 @@ This is where raw GraphQL JSON becomes a typed object graph, and where consumer 
 
 ## Hard Constraints
 
-- **`TargetFramework` is `net8.0` only** (unlike `Abstractions`, which must stay netstandard2.0-compatible). Do not add netstandard constraints here — this project can freely use modern C#/.NET 8 features.
+- **`TargetFrameworks` is `netstandard2.0;net8.0`, with no package reference.** The model classes must work on .NET Framework 4.8, so they use only APIs of `netstandard2.0`. Code that needs `System.Text.Json` stays in `GraphQL/`, in `ItemConverter.cs` or behind `#if NET8_0_OR_GREATER`.
 - **Only references `Axlis.ORM.Abstractions`.** Never add a reference to `Axlis.ORM.GraphQL` or `Axlis.ORM` — that would invert the dependency graph documented in the root `CLAUDE.md`.
 - **`ItemConverter` is a pure function over `GraphQLItemData`.** It must never perform I/O, caching, or logging — those are the concern of `SitecoreService` (in `Axlis.ORM.GraphQL`) and `SitecoreItemCacheManager` (in `Axlis.ORM`). If you're tempted to add caching logic inside `ItemConverter`, stop — it belongs one layer up.
 - **`ExtendedItem` holds a `static` ambient `IItemLazyLoader` field.** This is intentional (see `docs/orm/Architecture.md` — "a DI-injected replacement for the original static factory") but it means: (a) it is shared process-wide, (b) tests that rely on it must call `ExtendedItem.Reset()` in teardown, and (c) parallel test execution that sets different loaders **will race**. Do not "fix" this by silently changing it to instance state without discussing it — it's a deliberate, documented trade-off for lazy-load ergonomics on template POCOs, but any change to it is a cross-cutting behavioral change.

@@ -34,7 +34,7 @@ Axlis is a Sitecore Headless GraphQL ORM for .NET 8. It is structured as a famil
 ## Package Responsibilities
 
 ### `Axlis.ORM.Abstractions`
-Contracts only. Targets `netstandard2.0` + `net8.0`. Zero runtime dependencies (beyond `Microsoft.Extensions.Logging.Abstractions`). Safe to reference from any layer including .NET Framework Sitecore projects.
+Contracts only. Targets `netstandard2.0` + `net8.0`. Zero runtime dependencies. Safe to reference from any layer including .NET Framework Sitecore projects.
 
 ### `Axlis.ORM.Core`
 De-branded Sitecore domain model. Converts raw GraphQL JSON into typed `Item` graphs. Provides the `ExtendedItem` base class, all field types, `AxesAdapter`, and built-in Sitecore templates.
@@ -67,8 +67,8 @@ Following the PowerCSharp Cache convention:
 `[SitecoreTemplate]` and `[SitecoreField]` attributes are codegen-ready today. A future Roslyn/CLI generator can introspect them without breaking changes.
 
 ### Target frameworks
-- `Axlis.ORM.Abstractions` — `netstandard2.0;net8.0`
-- `Axlis.ORM.Core`, `Axlis.ORM.GraphQL`, `Axlis.ORM` — `net8.0`
+- `Axlis.ORM.Abstractions`, `Axlis.ORM.Core` — `netstandard2.0;net8.0`. In `Core`, `ItemConverter`, the GraphQL response types and `ItemTemplateField.JsonValue` exist on `net8.0` only, because they need `System.Text.Json`.
+- `Axlis.ORM.GraphQL`, `Axlis.ORM` — `net8.0`
 
 ---
 

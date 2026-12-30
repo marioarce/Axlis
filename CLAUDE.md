@@ -29,7 +29,7 @@ Axlis.ORM.Core is explicitly a **de-branded** domain model, extracted from a rea
 ```
 Axlis.ORM              (facade: SitecoreFacade, SitecoreItemCacheManager, DI wiring)
    └─ Axlis.ORM.GraphQL       (HttpGraphQLTransport, SitecoreService, GraphQLQueryBuilder)
-        └─ Axlis.ORM.Core          (Item, ExtendedItem, AxesAdapter, ItemConverter, field types)
+        └─ Axlis.ORM.Core          (Item, ExtendedItem, AxesAdapter, ItemConverter, field types — netstandard2.0 + net8.0)
              └─ Axlis.ORM.Abstractions  (contracts only — netstandard2.0 + net8.0, zero 3rd-party deps)
 
 Axlis.Customizations.Controls.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore.Web [10.2.0,10.3.0))
@@ -43,7 +43,8 @@ Axlis.Sitecore.Context.Sitecore102  (net48, hard-pinned Sitecore.Kernel/Sitecore
 Rules that follow from this diagram:
 
 - **Dependencies point inward only.** `Abstractions` never references `Core`; `Core` never references `GraphQL`; `GraphQL` never references the facade (`Axlis.ORM`). If a change requires an outward reference, the design is wrong — stop and re-model, don't add the reference. Same rule for `Axlis.Sitecore.Context.Sitecore102` → `Axlis.Sitecore.Context.Abstractions`, and for each `Axlis.Customizations.*.Sitecore102` package → `Axlis.Customizations.Abstractions`; those sibling adapter packages never reference each other.
-- **`Axlis.ORM.Abstractions` is the compatibility floor for the ORM family.** It targets `netstandard2.0` *and* `net8.0` and must stay dependency-free beyond `Microsoft.Extensions.Logging.Abstractions`, because it has to be safely referenceable from .NET Framework Sitecore projects. Never add a `net8.0`-only API, a third-party package reference, or a namespace-specific type to this project. `Axlis.Customizations.Abstractions` follows the same multi-target convention.
+- **`Axlis.ORM.Abstractions` is the compatibility floor for the ORM family.** It targets `netstandard2.0` *and* `net8.0` and must stay dependency-free, because it has to be safely referenceable from .NET Framework Sitecore projects. Never add a `net8.0`-only API, a third-party package reference, or a namespace-specific type to this project. `Axlis.Customizations.Abstractions` follows the same multi-target convention.
+- **`Axlis.ORM.Core` also targets `netstandard2.0` and `net8.0`, with no package reference.** Code that needs `System.Text.Json` (`GraphQL/`, `ItemConverter.cs`, `ItemTemplateField.JsonValue`) compiles on `net8.0` only. `tests/Axlis.ORM.Core.NetFramework` checks that the rest compiles for .NET Framework 4.8.
 - **`Axlis.Sitecore.Context.Abstractions` is the one deliberate exception to that convention** — it targets `net48` only. Its whole purpose is a `System.Runtime.Remoting.Messaging`-based propagation mechanism (`CallContext`, `ILogicalThreadAffinative`), which has no equivalent on `netstandard2.0`/`net8.0`. Do not "fix" this to netstandard2.0/net8.0 multi-targeting without first solving that underlying incompatibility — see `docs/sitecore-context/Architecture.md`.
 - **Exceptions are allowed to bubble through `Core` and `GraphQL`.** Only `SitecoreFacade` (top of the stack) catches broadly and converts failures into `null` (clean API) or `AxlisResult<T>` diagnostics (rich API). Do not add defensive `try/catch` blocks inside `SitecoreService`, `HttpGraphQLTransport`, or `ItemConverter` that swallow exceptions — that breaks the facade's error-reporting contract.
 - **Two API flavors must stay in lockstep.** Every capability exposed via `ISitecoreFacade` ships as both a "Clean" method (`Get*Async<T>() : T?`) and a "Rich" method (`Get*WithResultAsync<T>() : AxlisResult<T>`). Adding one without the other is an incomplete change.

@@ -27,6 +27,8 @@ public static class MigrationPlanner
         var needs = open.ToDictionary(
             model => model.Scanned.Name, model => FindNeededModels(model.Scanned, open), StringComparer.Ordinal);
 
+        TieDerivedClasses(open, needs);
+
         var batches = DependencyOrder.GetLevels(planned.Keys, name => needs[name].Where(planned.ContainsKey))
             .SelectMany(level => SplitLevel(level, planned, batchSize))
             .Select((names, index) => CreateBatch(index + 1, names, planned, open))
@@ -98,6 +100,24 @@ public static class MigrationPlanner
                 .Where(entry => entry.IsDecided && !report.DeclaredTypes.Contains(entry.Model))
                 .Select(entry => entry.Model)
                 .ToList());
+    }
+
+    // Converting a base class alone would leave the properties of the derived classes empty, so it needs them too,
+    // and the circle keeps them in one batch. A base class without a template is often the one that all models of a
+    // project share. It gets a replacement that a person writes, so it must not tie everything together.
+    private static void TieDerivedClasses(List<(MappedModel Entry, ScannedModel Scanned)> open, Dictionary<string, HashSet<string>> needs)
+    {
+        var bases = open
+            .Where(model => !model.Scanned.IsInterface && model.Entry.State is MappingState.Matched or MappingState.Confirmed)
+            .Select(model => model.Scanned.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var derived in open.Where(model => !model.Scanned.IsInterface))
+        {
+            foreach (var name in derived.Scanned.BaseModels.Where(bases.Contains))
+            {
+                needs[name].Add(derived.Scanned.Name);
+            }
+        }
     }
 
     // A converted model should refer only to converted models, so it comes after its bases and property types.

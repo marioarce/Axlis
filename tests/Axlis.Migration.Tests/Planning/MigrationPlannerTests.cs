@@ -8,7 +8,7 @@ namespace Axlis.Migration.Tests.Planning;
 /// <summary>Tests for the order of a migration and for its progress.</summary>
 public sealed class MigrationPlannerTests : IDisposable
 {
-    // Five levels: Link and Tree, then Card and Video, then the circle of Teaser and Topic, then Row, then Page.
+    // Four levels: Link and Tree, then Card and Video, then the circle of Teaser and Topic, then Row with Page.
     private const string Site = """
         [SitecoreType] public class Link { public virtual string Text { get; set; } }
         [SitecoreType] public class Tree { public virtual IEnumerable<Tree> Nodes { get; set; } }
@@ -29,15 +29,49 @@ public sealed class MigrationPlannerTests : IDisposable
     {
         var plan = Plan(Site);
 
-        Assert.Equal(["Link Tree", "Card Video", "Teaser Topic", "Row", "Page"], GetBatches(plan));
-        Assert.Equal([1, 2, 3, 4, 5], plan.Batches.Select(batch => batch.Number));
+        Assert.Equal(["Link Tree", "Card Video", "Teaser Topic", "Page Row"], GetBatches(plan));
+        Assert.Equal([1, 2, 3, 4], plan.Batches.Select(batch => batch.Number));
         Assert.All(plan.Batches, batch => Assert.True(batch.IsReady));
     }
 
     /// <summary>Only a circle can be larger than a batch.</summary>
     [Fact]
     public void Plan_SplitsLevelsButNotCircles()
-        => Assert.Equal(["Link", "Tree", "Card", "Video", "Teaser Topic", "Row", "Page"], GetBatches(Plan(Site, size: 1)));
+        => Assert.Equal(["Link", "Tree", "Card", "Video", "Teaser Topic", "Page Row"], GetBatches(Plan(Site, size: 1)));
+
+    /// <summary>
+    /// A base class without a template is often shared by all models, so it does not put them in one batch. A person
+    /// writes its replacement.
+    /// </summary>
+    [Theory]
+    [InlineData(MappingState.Suggested)]
+    [InlineData(MappingState.Unmatched)]
+    public void Plan_DoesNotTieTheModelsOfABaseWithoutTemplate(MappingState state)
+    {
+        var plan = Plan(
+            """
+            [SitecoreType] public class Base { }
+            [SitecoreType] public class A : Base { }
+            [SitecoreType] public class B : Base { }
+            """,
+            entry => entry.Model == "N.Base" ? new MappedModel { Model = entry.Model, State = state } : entry,
+            size: 1);
+
+        Assert.Equal(["Base", "A", "B"], GetBatches(plan));
+    }
+
+    /// <summary>A derived class that is skipped is listed, because its base cannot be converted alone.</summary>
+    [Fact]
+    public void Plan_ListsASkippedDerivedClass()
+    {
+        var plan = Plan(
+            "[SitecoreType] public class Row { } [SitecoreType] public class Page : Row { }",
+            entry => entry.Model == "N.Page" ? new MappedModel { Model = entry.Model, State = MappingState.Skipped } : entry);
+
+        var skipped = Assert.Single(plan.SkippedDependencies);
+        Assert.Equal("N.Page", skipped.Model);
+        Assert.Equal(["N.Row"], skipped.NeededBy);
+    }
 
     /// <summary>Models of one folder stay together, then the name decides.</summary>
     [Fact]
@@ -87,7 +121,7 @@ public sealed class MigrationPlannerTests : IDisposable
             ? new MappedModel { Model = entry.Model, State = MappingState.Suggested, Reason = "Any." }
             : entry);
 
-        Assert.Equal([true, false, true, true, true], plan.Batches.Select(batch => batch.IsReady));
+        Assert.Equal([true, false, true, true], plan.Batches.Select(batch => batch.IsReady));
         var video = plan.Batches[1].Models[1];
         Assert.Equal(["Embed"], video.OwnLogic);
         Assert.Equal(new CodeLocation("Models.cs", 5), video.Location);
@@ -113,9 +147,9 @@ public sealed class MigrationPlannerTests : IDisposable
             : entry);
 
         Assert.Equal(["Card Tree Video", "Teaser Topic", "Row"], GetBatches(plan));
-        var skipped = Assert.Single(plan.SkippedDependencies);
-        Assert.Equal("N.Link", skipped.Model);
-        Assert.Equal(["N.Card", "N.Video"], skipped.NeededBy);
+        Assert.Equal(["N.Link", "N.Page"], plan.SkippedDependencies.Select(skipped => skipped.Model));
+        Assert.Equal(["N.Card", "N.Video"], plan.SkippedDependencies[0].NeededBy);
+        Assert.Equal(["N.Row"], plan.SkippedDependencies[1].NeededBy);
     }
 
     /// <summary>Converting a class is enough. The mapping file does not change.</summary>
@@ -134,7 +168,7 @@ public sealed class MigrationPlannerTests : IDisposable
 
         Assert.Equal((0, 8, 8, 0), (before.Converted, before.Ready, before.Total, before.Percentage));
         Assert.Equal((1, 7, 8, 12), (after.Converted, after.Ready, after.Total, after.Percentage));
-        Assert.Equal(["Card Tree Video", "Teaser Topic", "Row", "Page"], GetBatches(plan));
+        Assert.Equal(["Card Tree Video", "Teaser Topic", "Page Row"], GetBatches(plan));
         Assert.Empty(after.Difference.Outdated);
     }
 

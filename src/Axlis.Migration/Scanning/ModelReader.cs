@@ -36,7 +36,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
             Library = library,
             IsInterface = type.TypeKind == TypeKind.Interface,
             Location = CodeScanner.ToCodeLocation(main.Identifier.GetLocation()),
-            IsConverted = type.AllInterfaces.Any(parent => KnownLibraries.Is(parent, "Axlis.ORM.IExtendedItem")),
+            IsConverted = IsConverted(type),
             TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId,
             BaseModels = GetBaseTypes(type).Concat(type.AllInterfaces)
                 .Select(parent => parent.OriginalDefinition)
@@ -62,6 +62,36 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .ToList(),
         };
     }
+
+    // A class below a converted class of the project is an Axlis class for the compiler. Its own properties are not
+    // converted by that, and stay empty until someone changes them.
+    private static bool IsConverted(INamedTypeSymbol type)
+    {
+        if (!type.AllInterfaces.Any(parent => KnownLibraries.Is(parent, "Axlis.ORM.IExtendedItem")))
+        {
+            return false;
+        }
+
+        var isBelowOwnClass = type.TypeKind == TypeKind.Class && type.BaseType is { TypeKind: TypeKind.Class } parent
+            && KnownLibraries.LibraryOf(parent) == null && parent.SpecialType != SpecialType.System_Object;
+        if (!isBelowOwnClass || HasAttribute(type, "Axlis.ORM.Attributes.SitecoreTemplateAttribute"))
+        {
+            return true;
+        }
+
+        return !HasAttribute(type, "Glass.Mapper.Sc.Configuration.Attributes.SitecoreTypeAttribute")
+            && !GetFieldProperties(type, ModelLibrary.Glass).Any(HasNoCode)
+            // An override without code hides the getter of the converted class, and stays empty.
+            && !type.GetMembers().OfType<IPropertySymbol>().Any(property => property.IsOverride && HasNoCode(property));
+    }
+
+    private static bool HasAttribute(INamedTypeSymbol type, string fullName)
+        => type.GetAttributes().Any(attribute => KnownLibraries.Is(attribute.AttributeClass, fullName));
+
+    private static bool HasNoCode(IPropertySymbol property)
+        => !property.IsAbstract
+            && property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax { ExpressionBody: null, AccessorList: { } accessors }
+            && accessors.Accessors.All(accessor => accessor.Body == null && accessor.ExpressionBody == null);
 
     /// <summary>Counts the property types of all models, for each library.</summary>
     public static List<PropertyTypeCount> CountPropertyTypes(IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models)

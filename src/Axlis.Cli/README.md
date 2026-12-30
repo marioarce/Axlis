@@ -95,6 +95,8 @@ It scans the folder that the mapping file names, and writes nothing. The plan is
 
 - A model comes after its base models and after the models that its properties have as their type. A converted class then refers only to converted classes. An interface stands for the classes that implement it, unless the model itself has that interface.
 - Models that need each other in a circle stay in one batch, also above the limit of `--size`.
+- A class with a template and the classes that derive from it stay in one batch too, because converting the base alone would leave their properties empty. A base class without a template comes first and does not tie them.
+- A class below a converted class is not converted while it has a `[SitecoreType]` or properties without code, unless it has its own `[SitecoreTemplate]` of Axlis.ORM.
 - Models of the same folder stay together where the order allows it.
 - **Not ready**: a model of the batch still needs a template. Settle it with `map confirm` or `map skip`.
 - **Review by hand**: models with their own code.

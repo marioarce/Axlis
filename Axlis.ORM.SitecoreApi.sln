@@ -1,0 +1,59 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{5D7C6D2E-3B21-49F4-9AC1-3DEA2F4C5D5D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Abstractions", "src\Axlis.ORM.Abstractions\Axlis.ORM.Abstractions.csproj", "{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Core", "src\Axlis.ORM.Core\Axlis.ORM.Core.csproj", "{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.SitecoreApi.Sitecore102", "src\Axlis.ORM.SitecoreApi\Axlis.ORM.SitecoreApi.Sitecore102\Axlis.ORM.SitecoreApi.Sitecore102.csproj", "{CF45967A-5545-4239-8EEB-C41EF4E9E374}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{3E18F7CA-C92A-464F-936B-977B4A2301A9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.SitecoreApi.Tests", "tests\Axlis.ORM.SitecoreApi.Tests\Axlis.ORM.SitecoreApi.Tests.csproj", "{5B46558B-292B-4635-9E69-1894B295C84C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{F50FA8B8-508C-4A3B-9ED9-CC9BEBD695AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.SitecoreApi.Samples", "samples\Axlis.ORM.SitecoreApi.Samples\Axlis.ORM.SitecoreApi.Samples.csproj", "{C9B66067-1159-4BF5-B83C-0237D8096F1C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CF45967A-5545-4239-8EEB-C41EF4E9E374}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CF45967A-5545-4239-8EEB-C41EF4E9E374}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CF45967A-5545-4239-8EEB-C41EF4E9E374}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CF45967A-5545-4239-8EEB-C41EF4E9E374}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5B46558B-292B-4635-9E69-1894B295C84C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5B46558B-292B-4635-9E69-1894B295C84C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5B46558B-292B-4635-9E69-1894B295C84C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5B46558B-292B-4635-9E69-1894B295C84C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9B66067-1159-4BF5-B83C-0237D8096F1C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9B66067-1159-4BF5-B83C-0237D8096F1C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9B66067-1159-4BF5-B83C-0237D8096F1C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9B66067-1159-4BF5-B83C-0237D8096F1C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B62ED48C-7B9B-4B56-A5B6-697FC56A5F26} = {5D7C6D2E-3B21-49F4-9AC1-3DEA2F4C5D5D}
+		{9116F6AA-4894-4F38-8B1F-51E9AD71D2CA} = {5D7C6D2E-3B21-49F4-9AC1-3DEA2F4C5D5D}
+		{CF45967A-5545-4239-8EEB-C41EF4E9E374} = {5D7C6D2E-3B21-49F4-9AC1-3DEA2F4C5D5D}
+		{5B46558B-292B-4635-9E69-1894B295C84C} = {3E18F7CA-C92A-464F-936B-977B4A2301A9}
+		{C9B66067-1159-4BF5-B83C-0237D8096F1C} = {F50FA8B8-508C-4A3B-9ED9-CC9BEBD695AA}
+	EndGlobalSection
+EndGlobal

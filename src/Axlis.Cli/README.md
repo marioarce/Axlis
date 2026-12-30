@@ -4,12 +4,13 @@
 
 The `axlis` command line tool of the [Axlis](https://github.com/marioarce/Axlis) packages. It needs .NET 8 or later.
 
-This is an early version. Its commands prepare the migration of a project and never change code:
+This is an early version. Its commands prepare the migration of a project, and only `convert --apply` changes code:
 
 1. `scan` counts the models.
 2. `map` finds the template of each model.
 3. `plan` puts the models in batches, in the order to convert them.
-4. `status` shows how far the migration is.
+4. `convert` rewrites the classes of a batch.
+5. `status` shows how far the migration is.
 
 ## `axlis migrate scan`
 
@@ -103,6 +104,69 @@ It scans the folder that the mapping file names, and writes nothing. The plan is
 - **Named directly**: properties of other models that have a class of the batch as their type, and not an interface. The old library would try to create the converted class itself.
 - **Can hold any model**: interfaces that models of the batch have themselves and also use as a property type, with the number of properties. Such a property can return a class that is not converted yet, so it needs the old library until the last class with the interface is converted.
 - **Skipped, but needed**: skipped models that a planned model refers to. These references need the old library until the end.
+
+## `axlis migrate convert`
+
+Rewrites Glass Mapper classes to `Axlis.ORM` classes:
+
+```
+axlis migrate convert [<model> ...] [--file axlis-migration.json] [--apply] [--json]
+```
+
+> **Do not use converted classes on a real project yet.** Glass Mapper and `Axlis.ORM` have not been tested side by side on a Sitecore site.
+
+Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes.
+
+A property keeps its type and reads the field in its getter:
+
+```csharp
+[SitecoreTemplate("{8F0C0A11-0000-0000-0000-000000000001}")]
+public class Banner : ExtendedItem
+{
+    [SitecoreField("Title", FieldId = "{8F0C0A11-0000-0000-0000-000000000002}")]
+    public virtual string Title
+    {
+        get => TryGetOverride(out string value) ? value : GetField<TextField>("Title");
+        set => SetOverride(value);
+    }
+}
+```
+
+- **All or nothing**: a class that has one part that cannot be converted does not change. The report names each reason. A property that stayed as it is would compile and stay empty.
+- Only the converted parts of a file change. Comments, layout, line endings and encoding stay.
+- A class and the classes that derive from it are converted in the same run.
+- A second run changes nothing.
+
+Images, links, files, dates and references to classes that are not converted yet block their class for now.
+
+### Your own base class
+
+A converted class derives from `ExtendedItem`. If your models have a base class of their own, write its replacement, derived from `ExtendedItem`, and name it in the mapping file. When your models have properties that Glass Mapper fills from the item, the replacement has to have them:
+
+```csharp
+public class ProjectItem : ExtendedItem
+{
+    public string Url => Path; // Give what your old base class gave.
+}
+```
+
+```json
+"baseClasses": [ { "from": "Site.Models.OldBase", "to": "Site.Models.ProjectItem" } ]
+```
+
+When a property has an interface as its type and several classes implement it, name the one to create:
+
+```json
+"implementations": [ { "interface": "Site.Models.IStyle", "class": "Site.Models.Style" } ]
+```
+
+### What can behave differently
+
+| Glass Mapper | Converted class |
+|--------------|-----------------|
+| Fills every property when it creates the object | Reads the field when the property is used |
+| Replaces the initial value of a property | The initial value is removed |
+| Fills each object once | An override set in memory stays with the object, also in a cache |
 
 ## `axlis migrate status`
 

@@ -14,7 +14,8 @@ Gives `ExtendedItem`-derived template POCOs Synthesis-style tree traversal (`.Ax
 2. **`ExtendedItem` has a static loader as a fallback** for items without their own, such as items built by hand. `ExtendedItem.Initialize(loader)` sets it, called from `UseAxlis(IServiceProvider)`. `ExtendedItem.RawInnerItem` also uses it when the model has no inner item yet. `Initialize` and `Reset` are obsolete and will be removed in 1.0.
 3. `AxesAdapter` (constructed fresh per `.Axes` access, with the loader of the item or else the static one) checks `_item.IsFullyLoaded` / `_item.AreChildrenLoaded` and calls `_loader.LoadItem(_item.Id)` via `TryUpdateAxes()` when data is missing or partially loaded.
 4. When an item has more children than its first page (`ItemChildrenData.IsPartial`), `AxesAdapter.Children` calls `IItemChildrenLoader.TryLoadRemainingChildren`. It is an optional interface of the loader. It goes on from the cursor of the last loaded child, and does not load the item again.
-5. `IItemLazyLoader.LoadItem(string idOrPath)` is **synchronous**. The production implementation (`RequestItemLoader`, in `Axlis.ORM`) runs an async cache/service call via `.GetAwaiter().GetResult()`.
+5. **An item with an `IItemReader` never uses a loader.** The reader returns the parent and children itself, so `IsFullyLoaded` and `AreChildrenLoaded` are always `true`, and `ItemGraph.AttachLoader` skips the item.
+6. `IItemLazyLoader.LoadItem(string idOrPath)` is **synchronous**. The production implementation (`RequestItemLoader`, in `Axlis.ORM`) runs an async cache/service call via `.GetAwaiter().GetResult()`.
 
 ## Invariants and Hazards (know these before touching this code)
 

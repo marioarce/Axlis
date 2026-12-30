@@ -17,13 +17,14 @@ dotnet add package Axlis.ORM.Core
 **Domain model**
 - `Item` — de-branded Sitecore item with `Id`, `Name`, `Path`, `Version`, `Language`, `Fields`, `Template`, `Parent`, `Children`
 - `ItemTemplate` / `ItemTemplateField` — template and field metadata
+- `IItemReader` / `ItemFieldValues` — for writers of an item source that has the item at hand: an `Item` with a reader gets each part on first use and keeps it
 
 **Field types**
 - `TextField` — single-line, multi-line, rich text (`RawValue`)
 - `ImageField` — `Src`, `Alt`, `Width`, `Height`
 - `MultilistField` — `Items` (`IEnumerable<IItem>`), `ItemIds`
 - `ItemReferenceField` — `Item` (`IItem?`), `ItemId`
-- `HyperlinkField` — `Url`, `Text`, `Target`, `LinkType`
+- `HyperlinkField` — `Value` with `Href`, `Text`, `Linktype`, `Title`, `Anchor`, `Class`, `Querystring`
 - `BooleanField` — `IsChecked`
 - `FileField` — `Src`, `Name`
 - `IntegerField`, `NumberField`, `DateField`, `NameValueListField` — `Value`

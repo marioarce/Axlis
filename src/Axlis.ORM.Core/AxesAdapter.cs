@@ -92,25 +92,19 @@ public sealed class AxesAdapter : IAxes
     /// <inheritdoc/>
     public T? ClosestParent<T>() where T : class, IExtendedItem
     {
-        IExtendedItem? cursor = new ExtendedItem(_item);
-        while (cursor != null)
+        for (var parent = Parent; parent?.InnerItem is Item item; parent = parent.Axes.Parent)
         {
-            if (cursor is T typed)
+            var matches = TemplateFilter<T>.Find([item], ExtendedItem.GetLoader(item));
+            if (matches == null)
+            {
+                // A parent further up may not be the closest one.
+                return null;
+            }
+
+            if (matches.Count > 0 && TryCast<T>(item) is { } typed)
             {
                 return typed;
             }
-
-            // Try to cast via re-instantiation
-            if (cursor.InnerItem is Item cursorItem)
-            {
-                var asT = TryCast<T>(cursorItem);
-                if (asT != null)
-                {
-                    return asT;
-                }
-            }
-
-            cursor = cursor.Axes.Parent;
         }
 
         return null;
@@ -119,16 +113,17 @@ public sealed class AxesAdapter : IAxes
     /// <inheritdoc/>
     public IReadOnlyList<T> GetChildren<T>(Func<T, bool>? predicate = null) where T : class, IExtendedItem
     {
-        var children = Children;
-        if (children == null)
+        var children = GetItems(Children);
+        var matches = TemplateFilter<T>.Find(children, _loader);
+        if (matches == null)
         {
+            // An incomplete list looks like a complete one, so it is not returned.
             return Array.Empty<T>();
         }
 
         var result = new List<T>();
-        foreach (var child in children)
+        foreach (var inner in matches)
         {
-            if (child.InnerItem is not Item inner) continue;
             var typed = TryCast<T>(inner);
             if (typed == null) continue;
             if (predicate == null || predicate(typed)) result.Add(typed);
@@ -140,8 +135,7 @@ public sealed class AxesAdapter : IAxes
     public IReadOnlyList<T> GetDescendants<T>(Func<T, bool>? predicate = null) where T : class, IExtendedItem
     {
         var result = new List<T>();
-        CollectDescendants(_item, result, predicate);
-        return result.AsReadOnly();
+        return TryCollectDescendants(_item, result, predicate) ? result.AsReadOnly() : Array.Empty<T>();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -204,26 +198,35 @@ public sealed class AxesAdapter : IAxes
         }
     }
 
-    private static void CollectDescendants<T>(Item item, List<T> result, Func<T, bool>? predicate)
+    private static List<Item> GetItems(IEnumerable<IExtendedItem>? models)
+        => models?.Select(model => model.InnerItem).OfType<Item>().ToList() ?? [];
+
+    /// <summary>Adds the descendants of the template. Returns <c>false</c> if base templates could not be loaded.</summary>
+    private static bool TryCollectDescendants<T>(Item item, List<T> result, Func<T, bool>? predicate)
         where T : class, IExtendedItem
     {
-        var wrapper = new ExtendedItem(item);
-        var children = wrapper.Axes.Children;
-        if (children == null)
+        var children = GetItems(new ExtendedItem(item).Axes.Children);
+        if (TemplateFilter<T>.Find(children, ExtendedItem.GetLoader(item)) is not { } found)
         {
-            return;
+            return false;
         }
 
+        var matches = new HashSet<Item>(found);
         foreach (var child in children)
         {
-            if (child?.InnerItem is not Item childItem) continue;
-            var typed = TryCast<T>(childItem);
+            var typed = matches.Contains(child) ? TryCast<T>(child) : null;
             if (typed != null && (predicate == null || predicate(typed)))
             {
                 result.Add(typed);
             }
-            CollectDescendants(childItem, result, predicate);
+
+            if (!TryCollectDescendants(child, result, predicate))
+            {
+                return false;
+            }
         }
+
+        return true;
     }
 
     private static T? TryCast<T>(Item item) where T : class, IExtendedItem

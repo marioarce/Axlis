@@ -122,6 +122,7 @@ public sealed class SourceChecks(string? otherSite)
                 $"Language {language.Name}, {translated.Versions.Count} versions, fallback: {translated.IsFallback}",
                 () => HasContent(translated) ? Describe(translated) : null,
                 () => Describe(Get(new ItemRequest(_path) { Language = language.Name })));
+            CheckContextIsKept($"language {language.Name}", new ItemRequest(_path) { Language = language.Name });
         }
     }
 
@@ -146,6 +147,26 @@ public sealed class SourceChecks(string? otherSite)
                 return Task.Run(() => Summarize(item)).GetAwaiter().GetResult();
             });
 
+    // The rest of the page must not notice that something was read in another language or on another site.
+    private void CheckContextIsKept(string part, ItemRequest request)
+    {
+        Check(
+            $"Context after a read with the {part}",
+            DescribeContext,
+            () =>
+            {
+                if (Get(request) is { } item)
+                {
+                    Summarize(item);
+                }
+
+                return DescribeContext();
+            });
+
+        static string DescribeContext()
+            => $"{Sitecore.Context.Language.Name} {Sitecore.Context.Site.Name} {Sitecore.Context.Database.Name} {Sitecore.Context.User.Name}";
+    }
+
     private void CheckOtherSite(SitecoreItem expected)
     {
         if (string.IsNullOrEmpty(otherSite))
@@ -154,6 +175,7 @@ public sealed class SourceChecks(string? otherSite)
             return;
         }
 
+        CheckContextIsKept($"site {otherSite}", new ItemRequest(_path) { Site = otherSite });
         var site = Sitecore.Configuration.Factory.GetSite(otherSite);
         Check(
             $"Address on the site {otherSite}",

@@ -45,6 +45,7 @@ public sealed class ItemReaderTests
         Assert.Null(new Page(item).Missing.Value);
         Assert.Null(new Page(item).Missing.Value);
 
+        Assert.Null(((IBaseItem)new Page(item)).GetField(null!));
         Assert.Equal(["FindField Missing"], _reader.Calls);
     }
 
@@ -190,6 +191,30 @@ public sealed class ItemReaderTests
         Assert.Equal(["FindField Links", "values of Links", "items of Links"], _reader.Calls);
     }
 
+    /// <summary>A target that does not exist is looked for once.</summary>
+    [Fact]
+    public void MissingTargets_AreReadOnce()
+    {
+        var calls = new List<string>();
+        var field = new ItemTemplateField(
+            "F", "Link", "raw", "Droplink", false, false,
+            () => { calls.Add("values"); return null!; },
+            () => { calls.Add("item"); return null; },
+            () => { calls.Add("items"); return null!; });
+        var reference = new ItemReferenceField(field);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(reference.IsEmpty);
+            Assert.Null(reference.Value);
+            Assert.Null(reference.AsItem<Page>());
+            Assert.Null(field.TargetItem);
+            Assert.Null(field.TargetItems);
+        }
+
+        Assert.Equal(["values", "item", "items"], calls);
+    }
+
     /// <summary>The raw text and the type of a field need none of its functions.</summary>
     [Fact]
     public void Field_RawParts_ReadNothing()
@@ -230,6 +255,7 @@ public sealed class ItemReaderTests
                 LinkType = "internal",
                 Text = "About",
                 Title = "About us",
+                Target = "_blank",
                 Anchor = "team",
                 CssClass = "button",
                 QueryString = "a=1"
@@ -237,8 +263,19 @@ public sealed class ItemReaderTests
 
         var value = field.Value!;
         Assert.Equal(("/en/about?a=1#team", "internal", "About", "About us"), (value.Href, value.Linktype, value.Text, value.Title));
-        Assert.Equal(("team", "button", "a=1"), (value.Anchor, value.Class, value.Querystring));
+        Assert.Equal(("team", "button", "a=1", "_blank"), (value.Anchor, value.Class, value.Querystring, value.Target));
         Assert.Equal("<link />", field.RawValue);
+    }
+
+    /// <summary>A link without an address has an empty one, not the raw text.</summary>
+    [Fact]
+    public void HyperlinkField_WithoutAddress_IsNotTheRawText()
+    {
+        var field = new HyperlinkField(new ItemTemplateField(
+            "F", "Link", "<link />", "General Link", false, false,
+            () => new ItemFieldValues { ResolvedValue = "", LinkType = "internal" }));
+
+        Assert.Equal("", field.Value!.Href);
     }
 
     /// <summary>A failed read is not kept, so the next one can succeed.</summary>

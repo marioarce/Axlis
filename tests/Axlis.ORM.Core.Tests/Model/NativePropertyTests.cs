@@ -21,6 +21,8 @@ public sealed class NativePropertyTests : IDisposable
     private interface ICallToAction
     {
         string Label { get; }
+
+        string Css { get; set; }
     }
 
     private interface IBanner
@@ -32,6 +34,8 @@ public sealed class NativePropertyTests : IDisposable
         IStyle TitleTag { get; }
 
         IEnumerable<ICallToAction> Links { get; }
+
+        ICallToAction MainLink { get; }
 
         string Theme { get; set; }
 
@@ -46,6 +50,12 @@ public sealed class NativePropertyTests : IDisposable
     private sealed class CallToAction : ExtendedItem, ICallToAction
     {
         public string Label => GetField<TextField>("Label");
+
+        public string Css
+        {
+            get => TryGetOverride(out string value) ? value : GetField<TextField>("Css");
+            set => SetOverride(value);
+        }
     }
 
     [SitecoreTemplate("{11111111-1111-1111-1111-111111111111}")]
@@ -68,6 +78,9 @@ public sealed class NativePropertyTests : IDisposable
 
         [SitecoreField("Links")]
         public IEnumerable<ICallToAction> Links => GetField<MultilistField>("Links").As<CallToAction>();
+
+        [SitecoreField("MainLink")]
+        public ICallToAction MainLink => GetField<ItemReferenceField>("MainLink").AsItem<CallToAction>();
 
         [SitecoreField("Theme")]
         public string Theme
@@ -94,6 +107,16 @@ public sealed class NativePropertyTests : IDisposable
 
     private static Item MakeItem(string name, params ItemTemplateField[] fields)
         => new(name, $"/sitecore/content/{name}", name, null, 1, false, null, null, [.. fields], null);
+
+    /// <summary>A banner item that references one link item from both of its reference fields.</summary>
+    private static Item MakeItemWithLinks()
+    {
+        var link = MakeItem("link", Text("Label", "Read more"), Text("Css", "old"));
+        return MakeItem(
+            "banner",
+            new ItemTemplateField("MainLink", "MainLink", null, "LookupField", targetItem: link),
+            new ItemTemplateField("Links", "Links", null, "MultilistField", targetItems: [link, link]));
+    }
 
     private static ItemTemplateField Text(string name, string value) => new(name, name, value, "TextField");
 
@@ -156,6 +179,89 @@ public sealed class NativePropertyTests : IDisposable
 
         Assert.Equal("Loaded", banner.Title);
         Assert.Equal("dark", banner.Theme);
+    }
+
+    /// <summary>A value that is set on a referenced model is there on the next read.</summary>
+    [Fact]
+    public void Override_StaysInReferencedModels()
+    {
+        IBanner banner = new Banner(MakeItemWithLinks());
+
+        banner.MainLink.Css = "main";
+        foreach (var link in banner.Links)
+        {
+            link.Css = "new";
+        }
+
+        Assert.Equal("main", banner.MainLink.Css);
+        Assert.Equal(["new", "new"], banner.Links.Select(link => link.Css));
+    }
+
+    /// <summary>Two models of one item have their own referenced models.</summary>
+    [Fact]
+    public void ReferencedModels_AreNotSharedBetweenModels()
+    {
+        var item = MakeItemWithLinks();
+        IBanner changed = new Banner(item);
+        IBanner other = new Banner(item);
+
+        changed.MainLink.Css = "new";
+        changed.Links.First().Css = "new";
+
+        Assert.Equal("old", other.MainLink.Css);
+        Assert.Equal("old", other.Links.First().Css);
+    }
+
+    /// <summary>New fields on the item give new referenced models.</summary>
+    [Fact]
+    public void ReferencedModels_AreNewAfterSetFields()
+    {
+        var item = MakeItemWithLinks();
+        IBanner banner = new Banner(item);
+        var link = banner.MainLink;
+        var links = banner.Links;
+        link.Css = "new";
+
+        item.SetFields([.. MakeItemWithLinks().Fields!]);
+
+        Assert.NotSame(link, banner.MainLink);
+        Assert.NotSame(links, banner.Links);
+        Assert.Equal("old", banner.MainLink.Css);
+    }
+
+    /// <summary>Each model class gets its own object for the same reference.</summary>
+    [Fact]
+    public void ReferencedModels_AreKeptForEachClass()
+    {
+        var banner = new Banner(MakeItemWithLinks());
+        var one = banner.Read<ItemReferenceField>("MainLink");
+        var many = banner.Read<MultilistField>("Links");
+
+        Assert.Same(one.AsItem<Style>(), one.AsItem<Style>());
+        Assert.NotNull(one.AsItem<CallToAction>());
+        Assert.Same(many.As<Style>(), many.As<Style>());
+        Assert.Equal(2, many.As<CallToAction>().Count);
+    }
+
+    /// <summary>Threads that read a reference at the same time get the same models.</summary>
+    [Fact]
+    public void ReferencedModels_AreTheSameForAllThreads()
+    {
+        for (var round = 0; round < 200; round++)
+        {
+            IBanner banner = new Banner(MakeItemWithLinks());
+            var one = new ICallToAction[8];
+            var many = new IEnumerable<ICallToAction>[8];
+
+            Parallel.For(0, one.Length, index =>
+            {
+                one[index] = banner.MainLink;
+                many[index] = banner.Links;
+            });
+
+            Assert.All(one, link => Assert.Same(one[0], link));
+            Assert.All(many, links => Assert.Same(many[0], links));
+        }
     }
 
     /// <summary>Repeated reads return one object for each name and field class, whatever the case of the name.</summary>

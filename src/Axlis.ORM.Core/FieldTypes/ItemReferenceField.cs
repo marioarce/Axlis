@@ -7,6 +7,7 @@ namespace Axlis.ORM.Core.FieldTypes;
 /// </summary>
 public class ItemReferenceField : BaseField, IItemReferenceField
 {
+    private readonly ReferencedModels _models = new();
     private ItemReferenceFieldValue? _cached;
 
     /// <param name="innerField">The raw field data.</param>
@@ -38,9 +39,7 @@ public class ItemReferenceField : BaseField, IItemReferenceField
             return null;
         }
 
-        var instance = (T?)Activator.CreateInstance(typeof(T));
-        instance?.SetInnerItem(target);
-        return instance;
+        return _models.GetOrAdd<T, T>(() => ReferencedModels.Create<T>(target));
     }
 
     private ItemReferenceFieldValue BuildValue()

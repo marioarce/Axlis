@@ -11,6 +11,7 @@ public interface IMultilistField : IBaseField
     /// <summary>
     /// Returns the referenced items cast to strongly-typed <typeparamref name="T"/> instances.
     /// Items that cannot be resolved are excluded from the result.
+    /// Repeated calls on one field object return the same instances.
     /// </summary>
     /// <typeparam name="T">The strongly-typed item class derived from <see cref="IBaseItem"/>.</typeparam>
     IReadOnlyList<T> As<T>() where T : class, IBaseItem;

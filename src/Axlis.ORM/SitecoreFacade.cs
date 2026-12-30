@@ -179,7 +179,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, path);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 
@@ -203,7 +203,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, id);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 
@@ -242,7 +242,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, string.Join(", ", pathList));
-            return AxlisResult<IEnumerable<T?>>.Empty;
+            return new AxlisResult<IEnumerable<T?>> { Diagnostics = diagnostics };
         }
     }
 
@@ -266,7 +266,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
         catch (Exception ex)
         {
             RecordError(diagnostics, ex, path);
-            return AxlisResult<T>.Empty;
+            return new AxlisResult<T> { Diagnostics = diagnostics };
         }
     }
 

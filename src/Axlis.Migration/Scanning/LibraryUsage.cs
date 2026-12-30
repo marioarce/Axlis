@@ -28,16 +28,19 @@ internal sealed class LibraryUsage(UnclearList unclear)
             ReadName(name, model);
         }
 
-        // "@inherits" with a base class that is not known says as much as "@model".
+        // A base class that is not from Glass Mapper says as much as "@model".
         var written = type.Members.OfType<FieldDeclarationSyntax>().FirstOrDefault()?.Declaration.Type
             ?? type.BaseList?.Types[0].Type.DescendantNodesAndSelf().OfType<GenericNameSyntax>()
-                .FirstOrDefault(name => FindSymbol(model.GetSymbolInfo(name)) == null)?.TypeArgumentList.Arguments[0];
+                .FirstOrDefault(name => !IsFromGlass(FindSymbol(model.GetSymbolInfo(name)) as INamedTypeSymbol))?.TypeArgumentList.Arguments[0];
 
         if (written != null && model.GetTypeInfo(written).Type is { } found)
         {
             ViewModels.Add((found, written.GetLocation()));
         }
     }
+
+    private static bool IsFromGlass(INamedTypeSymbol? type)
+        => type != null && (KnownLibraries.LibraryOf(type) == ModelLibrary.Glass || IsFromGlass(type.BaseType));
 
     /// <summary>Reads one file.</summary>
     public void Read(CompilationUnitSyntax file, SemanticModel model, CancellationToken cancellationToken)

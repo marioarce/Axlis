@@ -166,17 +166,26 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
     /// <summary>Remembers classes such as <c>Banner</c> in <c>Lazy&lt;Banner&gt;</c>. Collections are left out.</summary>
     private void AddInnerTypes(ITypeSymbol outer, Location location)
     {
-        var pending = new Stack<ITypeSymbol>(GetTypeArguments(ModelReader.GetElementType(outer) ?? outer));
-        while (pending.TryPop(out var type))
+        foreach (var type in GetInnerTypes(ModelReader.GetElementType(outer) ?? outer).Where(usage.DeclaredTypes.Contains))
         {
-            if (type is INamedTypeSymbol named && usage.DeclaredTypes.Contains(named.OriginalDefinition))
+            _innerTypes.Add((type, outer, location));
+        }
+    }
+
+    /// <summary>The classes inside the type arguments of a type, at any depth.</summary>
+    private static IEnumerable<INamedTypeSymbol> GetInnerTypes(ITypeSymbol outer)
+    {
+        var pending = new Queue<ITypeSymbol>(GetTypeArguments(outer));
+        while (pending.TryDequeue(out var type))
+        {
+            if (type is INamedTypeSymbol named)
             {
-                _innerTypes.Add((named.OriginalDefinition, outer, location));
+                yield return named.OriginalDefinition;
             }
 
             foreach (var argument in GetTypeArguments(type))
             {
-                pending.Push(argument);
+                pending.Enqueue(argument);
             }
         }
 
@@ -291,19 +300,21 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
     // One entry for each class is enough, also when many views use it.
     private void ReportOtherViewModels(Dictionary<INamedTypeSymbol, ModelLibrary> models)
     {
-        var reported = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (type, location) in usage.ViewModels)
+        var reported = _innerTypes.Select(inner => inner.Type.ToDisplayString()).ToHashSet(StringComparer.Ordinal);
+        foreach (var (view, location) in usage.ViewModels)
         {
-            var element = ModelReader.GetElementType(type) ?? type;
-            var declared = ToDeclaredType(type);
-            var reason = declared == null
-                ? "but this folder does not have its class, or the view does not show its namespace"
-                : "but nothing shows whether Glass Mapper or a controller creates it. It is not counted";
-
-            var isKnown = declared == null ? element is not IErrorTypeSymbol { Name.Length: > 0 } : models.ContainsKey(declared);
-            if (!isKnown && reported.Add(element.ToDisplayString()))
+            var element = ModelReader.GetElementType(view) ?? view;
+            foreach (var type in GetInnerTypes(element).Prepend(element.OriginalDefinition).OfType<INamedTypeSymbol>())
             {
-                unclear.Add(location, $"'{element.Name}' is the model of a view, {reason}.");
+                var reason = usage.DeclaredTypes.Contains(type)
+                    ? "but nothing shows whether Glass Mapper or a controller creates it. It is not counted"
+                    : "but this folder does not have its class, or the view does not show its namespace";
+
+                var isUnclear = usage.DeclaredTypes.Contains(type) ? !models.ContainsKey(type) : type is IErrorTypeSymbol { Name.Length: > 0 };
+                if (isUnclear && reported.Add(type.ToDisplayString()))
+                {
+                    unclear.Add(location, $"'{type.Name}' is the model of a view, {reason}.");
+                }
             }
         }
     }

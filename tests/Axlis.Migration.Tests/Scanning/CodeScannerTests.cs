@@ -241,13 +241,69 @@ public sealed class CodeScannerTests : IDisposable
             """);
         Write("Views/A.cshtml", "@inherits SiteView<A>");
         Write("Views/B.cshtml", "\n@inherits Some.Package.OtherView<B>");
+        Write("Views/C.cshtml", "@inherits SiteView<Missing>");
 
         var report = CodeScanner.ScanFolder(_folder);
 
         Assert.Equal(["A"], report.Models.Select(model => model.Name));
+        Assert.Equal(
+            [new CodeLocation("Views/B.cshtml", 2), new CodeLocation("Views/C.cshtml", 1)],
+            report.Unclear.Select(entry => entry.Location));
+        Assert.StartsWith("'B' is the model of a view", report.Unclear[0].Reason, StringComparison.Ordinal);
+        Assert.StartsWith("'Missing' is used as a Glass Mapper model", report.Unclear[1].Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>The configuration can name a base class of the project.</summary>
+    [Theory]
+    [InlineData("Glass.Mapper.Sc.Web.Mvc.GlassView", 1)]
+    [InlineData("System.Web.Mvc.WebViewPage", 0)]
+    public void Views_ReadTheBaseClassOfTheConfiguration(string parent, int models)
+    {
+        Write("Models.cs", $$"""
+            namespace M
+            {
+                public class A { }
+                public abstract class SiteView<T> : {{parent}}<T> { }
+            }
+            """);
+        Write("Views/web.config", """
+            <configuration><system.web.webPages.razor><pages pageBaseType="M.SiteView, M" /></system.web.webPages.razor></configuration>
+            """);
+        Write("Views/A.cshtml", "@model M.A");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Equal(models, report.Models.Count);
+        Assert.Equal(1 - models, report.Unclear.Count);
+    }
+
+    /// <summary>A model can be inside another type. Each class of the project is then listed.</summary>
+    [Fact]
+    public void Views_WithModelsInsideOtherTypesAreUnclear()
+    {
+        Write("Models.cs", "namespace M { public class A { } public class B { } public class C { } }");
+        Write("Views/A.cshtml", "@model Tuple<M.A, M.B>");
+        Write("Views/C.cshtml", "@model Dictionary<string, List<M.C>>");
+        Write("Views/D.cshtml", "@model string");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Empty(report.Models);
+        Assert.Equal(["'A' is", "'B' is", "'C' is"], report.Unclear.Select(entry => entry.Reason[..6]));
+    }
+
+    /// <summary>A line in a Razor comment does not count, and the lines after it keep their numbers.</summary>
+    [Fact]
+    public void Views_IgnoreRazorComments()
+    {
+        Write("Models.cs", "namespace M { public class A { } public class B { } }");
+        Write("Views/A.cshtml", "@*\n@model M.A\n*@\n@* @model M.A *@\n@model M.B");
+
+        var report = CodeScanner.ScanFolder(_folder);
+
         var unclear = Assert.Single(report.Unclear);
-        Assert.Equal(new CodeLocation("Views/B.cshtml", 2), unclear.Location);
-        Assert.StartsWith("'B' is the model of a view", unclear.Reason, StringComparison.Ordinal);
+        Assert.Equal(new CodeLocation("Views/A.cshtml", 5), unclear.Location);
+        Assert.StartsWith("'B' is", unclear.Reason, StringComparison.Ordinal);
     }
 
     /// <summary>A configuration file that cannot be read does not stop the scan.</summary>

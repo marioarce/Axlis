@@ -1,6 +1,7 @@
 using Axlis.ORM.Services;
 using Axlis.ORM.SitecoreApi.Rules;
 using Sitecore.Configuration;
+using Sitecore.Data;
 using Sitecore.Globalization;
 using Context = Sitecore.Context;
 using Item = Axlis.ORM.Core.Item;
@@ -85,7 +86,9 @@ public sealed class SitecoreApiItemSource : IItemSource
         return context.Run(() =>
         {
             var version = resolved.Version is { } number ? Version.Parse(number) : Version.Latest;
-            var item = context.Database.GetItem(resolved.IdOrPath.Trim(), context.Language, version);
+            var item = Values.ParseId(resolved.IdOrPath) is { } id
+                ? context.Database.GetItem(new ID(id), context.Language, version)
+                : context.Database.GetItem(resolved.IdOrPath.Trim(), context.Language, version);
             return SitecoreItemReader.HasContent(item) && (resolved.Version == null || HasVersion(item, version))
                 ? SitecoreItemReader.Wrap(item, context)
                 : null;

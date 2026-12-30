@@ -8,6 +8,12 @@ internal static class Values
     /// <summary>Returns an ID in the format that the GraphQL source asks for.</summary>
     public static string Id(Guid id) => id.ToString("D").ToUpperInvariant();
 
+    /// <summary>
+    /// Returns the ID in a text, or <c>null</c> if the text is a path. Sitecore itself does not accept the form
+    /// without dashes, which headless code often uses.
+    /// </summary>
+    public static Guid? ParseId(string? idOrPath) => Guid.TryParse(idOrPath, out var id) ? id : null;
+
     /// <summary>Returns the whole number of a text such as <c>300</c> or <c>300px</c>, or <c>null</c>.</summary>
     public static int? Pixels(string? text)
     {

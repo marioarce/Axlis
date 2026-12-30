@@ -48,6 +48,23 @@ public sealed class ValueRulesTests
     public void Id_HasOneFormat()
         => Assert.Equal("110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9", Values.Id(new Guid("{110d559f-dea5-42ea-9c1c-8a5df7e70ef9}")));
 
+    /// <summary>An ID is recognized in every GUID format.</summary>
+    [Theory]
+    [InlineData("{110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9}")]
+    [InlineData("110d559f-dea5-42ea-9c1c-8a5df7e70ef9")]
+    [InlineData("110D559FDEA542EA9C1C8A5DF7E70EF9")]
+    [InlineData(" 110D559FDEA542EA9C1C8A5DF7E70EF9 ")]
+    public void ParseId_AcceptsEveryFormat(string text)
+        => Assert.Equal(new Guid("110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9"), Values.ParseId(text));
+
+    /// <summary>Everything else is a path.</summary>
+    [Theory]
+    [InlineData("/sitecore/content/home")]
+    [InlineData("/sitecore/110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void ParseId_LeavesPathsAlone(string? text) => Assert.Null(Values.ParseId(text));
+
     /// <summary>Sizes are whole numbers, with or without a unit.</summary>
     [Theory]
     [InlineData("300", 300)]

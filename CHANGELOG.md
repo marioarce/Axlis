@@ -13,6 +13,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `AxlisGraphQLOptions.Language`, the language of the items to fetch. The default is `en`, the language that was fixed before.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
+- `Axlis.ORM.Core` also targets `netstandard2.0`, so projects on .NET Framework 4.8 can use the model classes and field types. `ItemConverter`, the types that read GraphQL responses and `ItemTemplateField.JsonValue` are on .NET 8 only.
+- An `ItemTemplateField` constructor without the `JsonElement?` parameter.
 
 ### Changed
 
@@ -20,6 +22,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.
 - `Axes.Children` returns `null` when some of the children could not be loaded, and reports the error to `IAxlisDiagnosticsSink`.
 - `AxlisGraphQLOptions.BatchSize` is limited to 50.
+- `Axlis.ORM.Abstractions` no longer depends on `Microsoft.Extensions.Logging.Abstractions`, which it did not use. A project that got the logging types only through `Axlis.ORM.Abstractions` or `Axlis.ORM.Core` must reference that package itself.
 - Cancelling a single-item request in `Axlis.ORM` ends the wait of that caller, not the call to Sitecore, because other callers may share it. The factory passed to `SitecoreItemCacheManager.GetOrCreateAsync` must not use the token of a single caller.
 - The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 

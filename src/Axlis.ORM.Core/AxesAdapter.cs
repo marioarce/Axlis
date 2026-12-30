@@ -245,7 +245,7 @@ public sealed class AxesAdapter : IAxes
         {
             return false;
         }
-        var normalized = path.TrimEnd('/');
+        var normalized = path!.TrimEnd('/');
         if (normalized.Length == 0)
         {
             normalized = "/";

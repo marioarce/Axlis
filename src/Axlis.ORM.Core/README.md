@@ -2,7 +2,9 @@
 
 ![Axlis Banner](https://raw.githubusercontent.com/marioarce/Axlis/refs/heads/main/assets/banner.png)
 
-Domain model and ORM core for [Axlis.ORM](https://github.com/marioarce/Axlis), the Sitecore Headless GraphQL ORM. Targets `net8.0`.
+Domain model and ORM core for [Axlis.ORM](https://github.com/marioarce/Axlis), the Sitecore Headless GraphQL ORM.
+
+Targets `netstandard2.0` + `net8.0`. On `netstandard2.0` it has the model classes, field types and built-in templates, without `ItemConverter` and the types that read GraphQL responses.
 
 ## Install
 

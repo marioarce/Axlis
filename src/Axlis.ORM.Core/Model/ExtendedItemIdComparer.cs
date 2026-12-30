@@ -30,5 +30,5 @@ public sealed class ExtendedItemIdComparer : IEqualityComparer<ExtendedItem>
 
     /// <inheritdoc/>
     public int GetHashCode(ExtendedItem obj)
-        => ItemTemplate.NormalizeGuid(obj.Id)?.GetHashCode(StringComparison.OrdinalIgnoreCase) ?? 0;
+        => StringComparer.OrdinalIgnoreCase.GetHashCode(ItemTemplate.NormalizeGuid(obj.Id));
 }

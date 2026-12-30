@@ -35,7 +35,9 @@ public sealed class AxlisGraphQLOptions
 
     /// <summary>
     /// Gets or sets the maximum number of items included in a single batch GraphQL query.
-    /// Default: <see cref="DefaultBatchSize"/>.
+    /// Default: <see cref="DefaultBatchSize"/>. Values above 50 are used as 50.
+    /// Larger batches load fewer children with each item, to stay under the Experience Edge limit of
+    /// 1,000 entities per request. The other children are loaded when they are used.
     /// </summary>
     public int BatchSize { get; set; } = DefaultBatchSize;
 

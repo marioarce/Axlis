@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Axlis.ORM.GraphQL.Queries;
 
@@ -49,7 +50,7 @@ public static class GraphQLQueryBuilder
 
         queryBuilder.AppendLine("}");
         queryBuilder.AppendLine();
-        queryBuilder.Append(GetItemDataFragments());
+        queryBuilder.Append(GetItemDataFragments(ChildPageSizes.ForItems(pathList.Count)));
 
         return (queryBuilder.ToString(), aliasToPath);
     }
@@ -74,12 +75,20 @@ public static class GraphQLQueryBuilder
 
     /// <summary>
     /// Extracts the reusable fragment definitions from <see cref="GetItemByPathQuery.Query"/>
-    /// so the batch query can share the same field selection sets.
+    /// so the batch query can share the same field selection sets. The page sizes are written as literals,
+    /// because this query has no variables and Experience Edge does not allow a mix of both.
     /// </summary>
-    private static string GetItemDataFragments()
+    private static string GetItemDataFragments(ChildPageSizes pageSizes)
     {
         var fullQuery = GetItemByPathQuery.Query;
         var fragmentStart = fullQuery.IndexOf("fragment ItemData", StringComparison.Ordinal);
-        return fragmentStart >= 0 ? fullQuery[fragmentStart..] : string.Empty;
+        if (fragmentStart < 0)
+        {
+            return string.Empty;
+        }
+
+        return fullQuery[fragmentStart..]
+            .Replace("$childrenFirst", pageSizes.Children.ToString(CultureInfo.InvariantCulture))
+            .Replace("$nestedChildrenFirst", pageSizes.NestedChildren.ToString(CultureInfo.InvariantCulture));
     }
 }

@@ -4,7 +4,7 @@
 
 The engine for moving Sitecore model classes to [Axlis.ORM](https://github.com/marioarce/Axlis). Targets `net8.0`. It does not reference Axlis.ORM or Sitecore.
 
-This is an early version. It holds the template catalog. Reading and converting code comes later.
+This is an early version. It holds the template catalog and a scan of existing code. Converting code comes later.
 
 ## Template catalog
 
@@ -54,3 +54,14 @@ catalog.Save("templates.json");
 - Loading fails with a `CatalogFormatException` for an unknown `schemaVersion`, an ID that appears twice, a missing property or an unknown property.
 
 A source of templates implements `ICatalogSource`.
+
+## Code scan
+
+`CodeScanner` reads the `.cs` files of a project and counts its Glass Mapper, Synthesis and Axlis models, their property types, their own logic and the calls to the old library. What it cannot decide is in `Unclear`, with file and line.
+
+```csharp
+var report = CodeScanner.ScanFolder("src");
+var glassModels = report.Models.Count(model => model.Library == ModelLibrary.Glass);
+```
+
+[Axlis.Cli](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Cli/README.md) runs the same scan from the command line, and its README lists what the scan can and cannot see.

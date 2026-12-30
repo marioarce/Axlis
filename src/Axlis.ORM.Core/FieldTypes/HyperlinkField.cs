@@ -14,10 +14,14 @@ public class HyperlinkField : BaseField, IHyperlinkField
 
     /// <inheritdoc/>
     public override bool IsEmpty => string.IsNullOrEmpty(InnerField.StringValue)
-        && string.IsNullOrEmpty(InnerField.LinkType);
+        && string.IsNullOrEmpty(InnerField.LinkType)
+        && string.IsNullOrEmpty(InnerField.ResolvedValue);
 
     /// <inheritdoc/>
-    /// <remarks>Builds <see cref="HyperlinkFieldValue"/> lazily from the JSON value in <see cref="ItemTemplateField"/>.</remarks>
+    /// <remarks>
+    /// <see cref="HyperlinkFieldValue.Href"/> is empty when the source has no address for the link. The text that
+    /// Sitecore stores is in <see cref="BaseField.RawValue"/>.
+    /// </remarks>
     public HyperlinkFieldValue? Value
     {
         get
@@ -33,8 +37,6 @@ public class HyperlinkField : BaseField, IHyperlinkField
 
     private HyperlinkFieldValue BuildValue()
     {
-        // The hyperlink data may arrive as either a JSON object (jsonValue) or
-        // individual scalar fields (text, linkType, etc.) depending on the query shape.
         return new HyperlinkFieldValue
         {
             Href = InnerField.ResolvedValue ?? InnerField.StringValue,

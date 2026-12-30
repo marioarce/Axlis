@@ -1,5 +1,6 @@
 #if NET8_0_OR_GREATER
 using System.Text.Json;
+using Axlis.ORM.Core.GraphQL;
 #endif
 
 namespace Axlis.ORM.Core;
@@ -147,6 +148,19 @@ public sealed class ItemTemplateField : IItemTemplateField
             isTargetItemLoaded)
     {
         JsonValue = jsonElement;
+    }
+
+    /// <summary>Creates a field of a GraphQL response from values that were read already.</summary>
+    internal ItemTemplateField(GraphQLFieldData data, ItemFieldValues values, Item? targetItem)
+    {
+        Id = data.Id;
+        Name = data.Name ?? string.Empty;
+        StringValue = data.Value;
+        Typename = data.Typename;
+        JsonValue = data.JsonValue;
+        IsTargetItemLoaded = targetItem != null;
+        _values.Set(values);
+        if (targetItem != null) _targetItem.Set(targetItem);
     }
 #endif
 

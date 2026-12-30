@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Axlis.ORM.Services;
 
 namespace Axlis.ORM.Caching;
 
@@ -56,6 +57,19 @@ internal readonly record struct ItemCacheKey
         var (kind, identity) = Normalize(idOrPath);
         return new ItemCacheKey(kind, identity, language, shape);
     }
+
+    /// <summary>Creates the key for a request.</summary>
+    /// <param name="sourceName">The name of the item source.</param>
+    /// <param name="request">The request, resolved by the source.</param>
+    /// <param name="defaultLanguage">The language of the items when the source does not know it.</param>
+    public static ItemCacheKey Create(string sourceName, ItemRequest request, string defaultLanguage)
+        => Create(request.IdOrPath, request.Language ?? defaultLanguage, request.Shape) with
+        {
+            Source = sourceName,
+            Database = request.Database ?? string.Empty,
+            Site = request.Site ?? string.Empty,
+            Version = request.Version
+        };
 
     /// <summary>Returns the key of another ID or path of the same item. All other parts are kept.</summary>
     /// <param name="idOrPath">The other ID or path.</param>

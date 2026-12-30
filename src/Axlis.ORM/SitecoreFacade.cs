@@ -14,13 +14,13 @@ namespace Axlis.ORM;
 ///   <item><description><b>Rich</b> — <c>Get*WithResultAsync&lt;T&gt;</c> returns <see cref="AxlisResult{T}"/> with item, metadata, and diagnostics.</description></item>
 /// </list>
 /// Caching is handled by <see cref="SitecoreItemCacheManager"/>; the underlying data access
-/// is delegated to <see cref="ISitecoreService"/>.
+/// is delegated to an <see cref="IItemSource"/>, or to an <see cref="ISitecoreService"/> that is not one.
 /// </summary>
 public sealed class SitecoreFacade : ISitecoreFacade
 {
     private const string Tag = "axlis.facade";
 
-    private readonly ISitecoreService _sitecoreService;
+    private readonly IItemSource _source;
     private readonly SitecoreItemCacheManager _cacheManager;
     private readonly IAxlisDiagnosticsSink? _diagnosticsSink;
     private readonly bool _diagnosticsEnabled;
@@ -36,245 +36,216 @@ public sealed class SitecoreFacade : ISitecoreFacade
         IAxlisDiagnosticsSink? diagnosticsSink = null,
         ILogger<SitecoreFacade>? logger = null)
     {
-        _sitecoreService = sitecoreService;
+        _source = ServiceItemSource.From(sitecoreService);
         _cacheManager = cacheManager;
+        _cacheManager.UseSource(() => _source);
         _diagnosticsSink = diagnosticsSink;
         _diagnosticsEnabled = options.Value.EnableDiagnostics;
         _logger = logger;
     }
 
-    // Callers share fetches, so the token of one caller only ends its own wait, never the fetch.
-
     // ── Clean API ─────────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
-    public async Task<T?> GetItemByPathAsync<T>(string path, CancellationToken ct = default)
+    public Task<T?> GetItemByPathAsync<T>(string path, CancellationToken ct = default)
         where T : class, IBaseItem
-    {
-        _logger?.LogDebug("{Tag}: GetItemByPath<{Type}> [{Path}]", Tag, typeof(T).Name, path);
-
-        try
-        {
-            var item = await _cacheManager.GetOrCreateAsync(
-                path,
-                () => _sitecoreService.GetItemByPathAsync(path, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
-            return MapToTyped<T>(item);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "{Tag}: GetItemByPath<{Type}> [{Path}] failed", Tag, typeof(T).Name, path);
-            return null;
-        }
-    }
+        => GetAsync<T>(path, ItemShape.Full, byId: false, ct);
 
     /// <inheritdoc/>
-    public async Task<T?> GetItemByIdAsync<T>(string id, CancellationToken ct = default)
+    public Task<T?> GetItemByIdAsync<T>(string id, CancellationToken ct = default)
         where T : class, IBaseItem
-    {
-        _logger?.LogDebug("{Tag}: GetItemById<{Type}> [{Id}]", Tag, typeof(T).Name, id);
-
-        try
-        {
-            var item = await _cacheManager.GetOrCreateAsync(
-                id,
-                () => _sitecoreService.GetItemByIdAsync(id, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
-            return MapToTyped<T>(item);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "{Tag}: GetItemById<{Type}> [{Id}] failed", Tag, typeof(T).Name, id);
-            return null;
-        }
-    }
+        => GetAsync<T>(id, ItemShape.Full, byId: true, ct);
 
     /// <inheritdoc/>
-    public async Task<IEnumerable<T?>> GetItemsByPathsAsync<T>(
+    public Task<IEnumerable<T?>> GetItemsByPathsAsync<T>(IEnumerable<string> paths, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => GetItemsAsync<T>(ToRequests(paths), ct);
+
+    /// <inheritdoc/>
+    public Task<T?> GetItemFlatAsync<T>(string path, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => GetAsync<T>(path, ItemShape.Flat, byId: false, ct);
+
+    /// <inheritdoc/>
+    public async Task<T?> GetItemAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => LogError(await FetchAsync<T>(request, byId: false, ct).ConfigureAwait(false), request.IdOrPath);
+
+    /// <inheritdoc/>
+    public async Task<IEnumerable<T?>> GetItemsAsync<T>(IEnumerable<ItemRequest> requests, CancellationToken ct = default)
+        where T : class, IBaseItem
+    {
+        var requestList = requests?.ToList() ?? new List<ItemRequest>();
+        var (values, error) = await FetchManyAsync<T>(requestList, ct).ConfigureAwait(false);
+        if (error != null)
+        {
+            _logger?.LogError(error, "{Tag}: Get<{Type}> of {Count} item(s) failed", Tag, typeof(T).Name, requestList.Count);
+        }
+
+        return values ?? Enumerable.Empty<T?>();
+    }
+
+    // ── Rich (WithResult) API ─────────────────────────────────────────────────
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<T>> GetItemByPathWithResultAsync<T>(string path, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => GetWithResultAsync<T>(path, ItemShape.Full, byId: false, ct);
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<T>> GetItemByIdWithResultAsync<T>(string id, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => GetWithResultAsync<T>(id, ItemShape.Full, byId: true, ct);
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<IEnumerable<T?>>> GetItemsByPathsWithResultAsync<T>(
         IEnumerable<string> paths,
         CancellationToken ct = default)
         where T : class, IBaseItem
+        => GetItemsWithResultAsync<T>(ToRequests(paths), ct);
+
+    /// <inheritdoc/>
+    public Task<AxlisResult<T>> GetItemFlatWithResultAsync<T>(string path, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => GetWithResultAsync<T>(path, ItemShape.Flat, byId: false, ct);
+
+    /// <inheritdoc/>
+    public async Task<AxlisResult<T>> GetItemWithResultAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem
+        => BuildResult(await FetchAsync<T>(request, byId: false, ct).ConfigureAwait(false), request.IdOrPath);
+
+    /// <inheritdoc/>
+    public async Task<AxlisResult<IEnumerable<T?>>> GetItemsWithResultAsync<T>(
+        IEnumerable<ItemRequest> requests,
+        CancellationToken ct = default)
+        where T : class, IBaseItem
     {
-        var pathList = paths?.ToList() ?? new List<string>();
-
-        _logger?.LogDebug(
-            "{Tag}: GetItemsByPaths<{Type}> — {Count} path(s)",
-            Tag, typeof(T).Name, pathList.Count);
-
-        if (pathList.Count == 0)
+        var requestList = requests?.ToList() ?? new List<ItemRequest>();
+        var diagnostics = new AxlisDiagnostics();
+        var (values, error) = await FetchManyAsync<T>(requestList, ct).ConfigureAwait(false);
+        if (values == null)
         {
-            return Enumerable.Empty<T?>();
+            RecordError(diagnostics, error!, string.Join(", ", requestList.Select(request => request.IdOrPath)));
+            return new AxlisResult<IEnumerable<T?>> { Diagnostics = diagnostics };
+        }
+
+        for (var i = 0; i < values.Count; i++)
+        {
+            if (values[i] == null)
+            {
+                AddDiagnostic(diagnostics, $"Item not found: {requestList[i].IdOrPath}", DiagnosticSeverity.Warning);
+            }
+        }
+
+        return new AxlisResult<IEnumerable<T?>>
+        {
+            Value = values,
+            Diagnostics = diagnostics
+        };
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    private async Task<T?> GetAsync<T>(string idOrPath, ItemShape shape, bool byId, CancellationToken ct)
+        where T : class, IBaseItem
+        => LogError(await FetchAsync<T>(ToRequest(idOrPath, shape), byId, ct).ConfigureAwait(false), idOrPath);
+
+    private async Task<AxlisResult<T>> GetWithResultAsync<T>(string idOrPath, ItemShape shape, bool byId, CancellationToken ct)
+        where T : class, IBaseItem
+        => BuildResult(await FetchAsync<T>(ToRequest(idOrPath, shape), byId, ct).ConfigureAwait(false), idOrPath);
+
+    /// <summary>
+    /// Fetches one item through the cache. Every error is a part of the result, except the ones of
+    /// <see cref="IItemSource.Resolve"/>: a request that cannot be answered must not look like a missing item.
+    /// </summary>
+    private async Task<Fetched<T>> FetchAsync<T>(ItemRequest request, bool byId, CancellationToken ct)
+        where T : class, IBaseItem
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Before the first await, on the thread of the caller.
+        var resolved = _source.Resolve(request);
+        _logger?.LogDebug("{Tag}: Get<{Type}> [{IdOrPath}] [{Shape}]", Tag, typeof(T).Name, resolved.IdOrPath, resolved.Shape);
+
+        try
+        {
+            // Callers share fetches, so the token of one caller only ends its own wait, never the fetch.
+            var item = await _cacheManager.GetOrCreateAsync(
+                _cacheManager.CreateKey(_source, resolved),
+                () => byId && _source is ServiceItemSource service
+                    ? service.GetItemByIdAsync(resolved.IdOrPath, CancellationToken.None)
+                    : _source.GetItemAsync(resolved, CancellationToken.None),
+                ct).ConfigureAwait(false);
+
+            return new Fetched<T>(item, MapToTyped<T>(item), null);
+        }
+        catch (Exception ex)
+        {
+            return new Fetched<T>(null, null, ex);
+        }
+    }
+
+    /// <summary>
+    /// Fetches several items and stores them in the cache. Errors are returned as in
+    /// <see cref="FetchAsync{T}(ItemRequest, bool, CancellationToken)"/>.
+    /// </summary>
+    private async Task<(List<T?>? Values, Exception? Error)> FetchManyAsync<T>(
+        IReadOnlyList<ItemRequest> requests,
+        CancellationToken ct)
+        where T : class, IBaseItem
+    {
+        // Before the first await, on the thread of the caller.
+        var resolved = requests.Select(_source.Resolve).ToList();
+        _logger?.LogDebug("{Tag}: Get<{Type}> of {Count} item(s)", Tag, typeof(T).Name, resolved.Count);
+
+        var values = new List<T?>(resolved.Count);
+        if (resolved.Count == 0)
+        {
+            return (values, null);
         }
 
         try
         {
             // Taken before the fetch, so that items invalidated during it are not stored.
             var cacheState = _cacheManager.GetState();
-            var batchResult = await _sitecoreService
-                .GetItemsByPathsAsync(pathList, ct)
-                .ConfigureAwait(false);
+            var items = await _source.GetItemsAsync(resolved, ct).ConfigureAwait(false);
 
-            var mapped = new List<T?>(pathList.Count);
-            foreach (var path in pathList)
+            for (var i = 0; i < resolved.Count; i++)
             {
-                var item = batchResult.TryGetValue(path, out var raw) ? raw : null;
-
-                if (item != null)
+                if (items[i] is { } item)
                 {
-                    await _cacheManager.AddAsync(_cacheManager.CreateKey(path, ItemShape.Full), item, cacheState, ct)
+                    await _cacheManager.AddAsync(_cacheManager.CreateKey(_source, resolved[i]), item, cacheState, ct)
                         .ConfigureAwait(false);
                 }
 
-                mapped.Add(MapToTyped<T>(item));
+                values.Add(MapToTyped<T>(items[i]));
             }
 
-            return mapped;
+            return (values, null);
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "{Tag}: GetItemsByPaths<{Type}> failed", Tag, typeof(T).Name);
-            return Enumerable.Empty<T?>();
+            return (null, ex);
         }
     }
 
-    /// <inheritdoc/>
-    public async Task<T?> GetItemFlatAsync<T>(string path, CancellationToken ct = default)
+    // The methods with text parameters never throw for a missing text. Nothing is found for an empty one.
+    private static ItemRequest ToRequest(string? idOrPath, ItemShape shape)
+        => new(idOrPath ?? string.Empty) { Shape = shape };
+
+    private static IEnumerable<ItemRequest> ToRequests(IEnumerable<string?>? paths)
+        => (paths ?? Array.Empty<string?>()).Select(path => ToRequest(path, ItemShape.Full));
+
+    private T? LogError<T>(Fetched<T> fetched, string idOrPath)
         where T : class, IBaseItem
     {
-        _logger?.LogDebug("{Tag}: GetItemFlat<{Type}> [{Path}]", Tag, typeof(T).Name, path);
-
-        try
+        if (fetched.Error != null)
         {
-            var item = await _cacheManager.GetOrCreateAsync(
-                _cacheManager.CreateKey(path, ItemShape.Flat),
-                () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
-                ct).ConfigureAwait(false);
+            _logger?.LogError(fetched.Error, "{Tag}: Get<{Type}> [{IdOrPath}] failed", Tag, typeof(T).Name, idOrPath);
+        }
 
-            return MapToTyped<T>(item);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "{Tag}: GetItemFlat<{Type}> [{Path}] failed", Tag, typeof(T).Name, path);
-            return null;
-        }
+        return fetched.Value;
     }
-
-    // ── Rich (WithResult) API ─────────────────────────────────────────────────
-
-    /// <inheritdoc/>
-    public async Task<AxlisResult<T>> GetItemByPathWithResultAsync<T>(
-        string path,
-        CancellationToken ct = default)
-        where T : class, IBaseItem
-    {
-        var diagnostics = new AxlisDiagnostics();
-
-        try
-        {
-            var item = await _cacheManager.GetOrCreateAsync(
-                path,
-                () => _sitecoreService.GetItemByPathAsync(path, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
-            return BuildResult<T>(item, path, diagnostics);
-        }
-        catch (Exception ex)
-        {
-            RecordError(diagnostics, ex, path);
-            return new AxlisResult<T> { Diagnostics = diagnostics };
-        }
-    }
-
-    /// <inheritdoc/>
-    public async Task<AxlisResult<T>> GetItemByIdWithResultAsync<T>(
-        string id,
-        CancellationToken ct = default)
-        where T : class, IBaseItem
-    {
-        var diagnostics = new AxlisDiagnostics();
-
-        try
-        {
-            var item = await _cacheManager.GetOrCreateAsync(
-                id,
-                () => _sitecoreService.GetItemByIdAsync(id, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
-            return BuildResult<T>(item, id, diagnostics);
-        }
-        catch (Exception ex)
-        {
-            RecordError(diagnostics, ex, id);
-            return new AxlisResult<T> { Diagnostics = diagnostics };
-        }
-    }
-
-    /// <inheritdoc/>
-    public async Task<AxlisResult<IEnumerable<T?>>> GetItemsByPathsWithResultAsync<T>(
-        IEnumerable<string> paths,
-        CancellationToken ct = default)
-        where T : class, IBaseItem
-    {
-        var pathList = paths?.ToList() ?? new List<string>();
-        var diagnostics = new AxlisDiagnostics();
-
-        try
-        {
-            var batchResult = await _sitecoreService
-                .GetItemsByPathsAsync(pathList, ct)
-                .ConfigureAwait(false);
-
-            var mapped = new List<T?>(pathList.Count);
-            foreach (var path in pathList)
-            {
-                var item = batchResult.TryGetValue(path, out var raw) ? raw : null;
-                if (item == null)
-                {
-                    AddDiagnostic(diagnostics, $"Item not found: {path}", DiagnosticSeverity.Warning);
-                }
-                mapped.Add(MapToTyped<T>(item));
-            }
-
-            return new AxlisResult<IEnumerable<T?>>
-            {
-                Value = mapped,
-                Diagnostics = diagnostics
-            };
-        }
-        catch (Exception ex)
-        {
-            RecordError(diagnostics, ex, string.Join(", ", pathList));
-            return new AxlisResult<IEnumerable<T?>> { Diagnostics = diagnostics };
-        }
-    }
-
-    /// <inheritdoc/>
-    public async Task<AxlisResult<T>> GetItemFlatWithResultAsync<T>(
-        string path,
-        CancellationToken ct = default)
-        where T : class, IBaseItem
-    {
-        var diagnostics = new AxlisDiagnostics();
-
-        try
-        {
-            var item = await _cacheManager.GetOrCreateAsync(
-                _cacheManager.CreateKey(path, ItemShape.Flat),
-                () => _sitecoreService.GetItemFlatAsync(path, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
-            return BuildResult<T>(item, path, diagnostics);
-        }
-        catch (Exception ex)
-        {
-            RecordError(diagnostics, ex, path);
-            return new AxlisResult<T> { Diagnostics = diagnostics };
-        }
-    }
-
-    // ── Private helpers ───────────────────────────────────────────────────────
 
     /// <summary>
     /// Creates a new strongly-typed wrapper of type <typeparamref name="T"/> around a raw <see cref="IItem"/>.
@@ -291,12 +262,18 @@ public sealed class SitecoreFacade : ISitecoreFacade
         return wrapper;
     }
 
-    private AxlisResult<T> BuildResult<T>(IItem? item, string key, AxlisDiagnostics diagnostics)
+    private AxlisResult<T> BuildResult<T>(Fetched<T> fetched, string key)
         where T : class, IBaseItem
     {
-        var mapped = MapToTyped<T>(item);
+        var diagnostics = new AxlisDiagnostics();
+        if (fetched.Error != null)
+        {
+            RecordError(diagnostics, fetched.Error, key);
+            return new AxlisResult<T> { Diagnostics = diagnostics };
+        }
 
-        if (mapped == null)
+        var item = fetched.Item;
+        if (item == null)
         {
             AddDiagnostic(diagnostics, $"Item not found: {key}", DiagnosticSeverity.Warning);
         }
@@ -311,7 +288,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 
         return new AxlisResult<T>
         {
-            Value = mapped,
+            Value = fetched.Value,
             Metadata = metadata,
             Diagnostics = diagnostics
         };
@@ -337,4 +314,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
             Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
         });
     }
+
+    private readonly record struct Fetched<T>(IItem? Item, T? Value, Exception? Error)
+        where T : class, IBaseItem;
 }

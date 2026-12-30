@@ -31,6 +31,16 @@ public interface ISitecoreFacade
     Task<T?> GetItemFlatAsync<T>(string path, CancellationToken ct = default)
         where T : class, IBaseItem;
 
+    /// <summary>Fetches and maps an item in the language, site, database, version and shape of a request.</summary>
+    /// <exception cref="NotSupportedException">The request has a part that the item source does not support.</exception>
+    Task<T?> GetItemAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem;
+
+    /// <summary>Fetches and maps several items. The result has the same order as the requests.</summary>
+    /// <exception cref="NotSupportedException">A request has a part that the item source does not support.</exception>
+    Task<IEnumerable<T?>> GetItemsAsync<T>(IEnumerable<ItemRequest> requests, CancellationToken ct = default)
+        where T : class, IBaseItem;
+
     // ── Rich (WithResult) API ─────────────────────────────────────────────────
 
     /// <summary>Fetches a fully-loaded item and returns it with metadata and diagnostics.</summary>
@@ -47,5 +57,15 @@ public interface ISitecoreFacade
 
     /// <summary>Fetches a flat item and returns it with metadata and diagnostics.</summary>
     Task<AxlisResult<T>> GetItemFlatWithResultAsync<T>(string path, CancellationToken ct = default)
+        where T : class, IBaseItem;
+
+    /// <summary>Fetches an item for a request and returns it with metadata and diagnostics.</summary>
+    /// <exception cref="NotSupportedException">The request has a part that the item source does not support.</exception>
+    Task<AxlisResult<T>> GetItemWithResultAsync<T>(ItemRequest request, CancellationToken ct = default)
+        where T : class, IBaseItem;
+
+    /// <summary>Fetches several items and returns them, in the order of the requests, with diagnostics.</summary>
+    /// <exception cref="NotSupportedException">A request has a part that the item source does not support.</exception>
+    Task<AxlisResult<IEnumerable<T?>>> GetItemsWithResultAsync<T>(IEnumerable<ItemRequest> requests, CancellationToken ct = default)
         where T : class, IBaseItem;
 }

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Axlis.ORM.GraphQL.Transport;
+using Axlis.ORM.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerCSharp.Feature.Cache.Abstractions;
@@ -27,6 +28,9 @@ public sealed class SitecoreItemCacheManager
     private readonly TimeSpan? _ttl;
     private readonly string _language = AxlisGraphQLOptions.DefaultLanguage;
     private readonly ILogger<SitecoreItemCacheManager>? _logger;
+
+    // Lazy, because a custom service may itself need this cache manager.
+    private Lazy<IItemSource?>? _source;
 
     // The fetches that callers can join. Every invalidation replaces the dictionary.
     private volatile ConcurrentDictionary<ItemCacheKey, Task<IItem?>> _runningFetches = new();
@@ -65,11 +69,30 @@ public sealed class SitecoreItemCacheManager
         _language = graphQLOptions.Value.Language;
     }
 
-    /// <summary>Creates the key of an item in the configured language.</summary>
+    /// <summary>
+    /// Sets the source that resolves requests for the methods without a source parameter. Only the first call
+    /// has an effect. The facade and the lazy loader call it, so that these methods use the same keys as they do.
+    /// </summary>
+    /// <param name="source">Gets the source, or <c>null</c> if there is none.</param>
+    internal void UseSource(Func<IItemSource?> source)
+        => Interlocked.CompareExchange(ref _source, new Lazy<IItemSource?>(source), null);
+
+    /// <summary>Creates the key of an item with the current language, site and database of the source.</summary>
     /// <param name="idOrPath">The item ID (any GUID format) or Sitecore path.</param>
     /// <param name="shape">How much of the item is stored.</param>
     internal ItemCacheKey CreateKey(string idOrPath, ItemShape shape)
-        => ItemCacheKey.Create(idOrPath, _language, shape);
+        => CreateKey(new ItemRequest(idOrPath) { Shape = shape });
+
+    /// <summary>Creates the key of the item for a request that was resolved by <paramref name="source"/>.</summary>
+    /// <param name="source">The source of the item.</param>
+    /// <param name="resolved">The resolved request.</param>
+    internal ItemCacheKey CreateKey(IItemSource source, ItemRequest resolved)
+        => ItemCacheKey.Create(source.Name, resolved, _language);
+
+    private ItemCacheKey CreateKey(ItemRequest request)
+        => _source?.Value is { } source
+            ? CreateKey(source, source.Resolve(request))
+            : ItemCacheKey.Create(ItemCacheKey.GraphQLSource, request, _language);
 
     /// <summary>
     /// Returns the cached <see cref="IItem"/> for <paramref name="key"/>, or invokes
@@ -151,17 +174,28 @@ public sealed class SitecoreItemCacheManager
 
     /// <summary>
     /// Removes a cached item, flat and full. When the item is in the cache, its entries by ID and by
-    /// path are removed together, whichever of the two is given.
+    /// path are removed together, whichever of the two is given. Only the item in the default language is removed.
     /// </summary>
     /// <param name="key">The item ID (any GUID format) or Sitecore path to evict.</param>
     /// <param name="ct">Cancellation token.</param>
-    public async Task InvalidateAsync(string key, CancellationToken ct = default)
+    public Task InvalidateAsync(string key, CancellationToken ct = default)
+        => InvalidateAsync(new ItemRequest(key), ct);
+
+    /// <summary>
+    /// Removes a cached item, flat and full, in the language, site, database and version of a request. The shape
+    /// of the request has no effect. An item that is cached in several languages needs a call for each of them.
+    /// </summary>
+    /// <param name="request">The request for the item to evict.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="NotSupportedException">The request has a part that the item source does not support.</exception>
+    public async Task InvalidateAsync(ItemRequest request, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        var flatKey = CreateKey(request) with { Shape = ItemShape.Flat };
+        var fullKey = flatKey with { Shape = ItemShape.Full };
+
         // A fetch that is already running may return the old content. Later callers must not join it.
         _runningFetches = new ConcurrentDictionary<ItemCacheKey, Task<IItem?>>();
-
-        var flatKey = CreateKey(key, ItemShape.Flat);
-        var fullKey = flatKey with { Shape = ItemShape.Full };
 
         // Both entries are read before anything is removed, because either one can hold an alias.
         var aliases = new HashSet<ItemCacheKey> { flatKey };
@@ -182,7 +216,7 @@ public sealed class SitecoreItemCacheManager
                 .ConfigureAwait(false);
         }
 
-        _logger?.LogDebug("{Tag}: Invalidated [{Key}]", Tag, key);
+        _logger?.LogDebug("{Tag}: Invalidated [{Key}]", Tag, flatKey);
     }
 
     private async Task RunFetchAsync(

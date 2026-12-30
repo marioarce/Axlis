@@ -144,7 +144,7 @@ public class ItemConverterTests
         Assert.All(item.Fields!.Cast<ItemTemplateField>(), f => Assert.Equal("SHARED", Assert.Single(f.TargetItems!).Id));
     }
 
-    /// <summary>Every child keeps the parent returned with it, not only the first child.</summary>
+    /// <summary>Every child gets the item that holds it as its parent, not only the first child.</summary>
     [Fact]
     public void ToItem_ChildrenWithSameParent_MapsParentOfEveryChild()
     {
@@ -159,7 +159,32 @@ public class ItemConverterTests
         var item = ItemConverter.ToItem(data)!;
 
         Assert.Equal(2, item.Children!.Count);
-        Assert.All(item.Children, c => Assert.Equal("ROOT", c.Parent?.Id));
+        Assert.All(item.Children, c => Assert.Same(item, c.Parent));
+    }
+
+    /// <summary>
+    /// The parent copy inside a child comes without its reference targets. The parent of the converted
+    /// child must have them, because a parent that is present is never loaded again.
+    /// </summary>
+    [Fact]
+    public void ToItem_ChildHasShallowParentCopy_ParentKeepsReferenceTargets()
+    {
+        var child = SimpleData(id: "CHILD");
+        child.Parent = SimpleData(id: "ROOT");
+        child.Parent.Fields = new List<GraphQLFieldData> { new() { Id = "F1", Name = "Link", TargetId = "TARGET" } };
+        var data = SimpleData(id: "ROOT");
+        data.Fields = new List<GraphQLFieldData>
+        {
+            new() { Id = "F1", Name = "Link", TargetId = "TARGET", TargetItem = SimpleData(id: "TARGET") }
+        };
+        data.HasChildren = true;
+        data.Children = new GraphQLChildrenData { Total = 1, Results = new List<GraphQLItemData> { child } };
+
+        var item = ItemConverter.ToItem(data)!;
+
+        var parent = Assert.Single(item.Children!).Parent!;
+        var link = Assert.IsType<ItemTemplateField>(Assert.Single(parent.Fields!));
+        Assert.Equal("TARGET", link.TargetItem?.Id);
     }
 
     /// <summary>A data object that contains itself ends the conversion at the point where the cycle closes.</summary>
@@ -176,7 +201,7 @@ public class ItemConverterTests
 
         var converted = Assert.Single(item.Children!);
         Assert.Equal("CHILD", converted.Id);
-        Assert.Null(converted.Parent);
+        Assert.Same(item, converted.Parent);
     }
 
     // ── Ancestor conversion ───────────────────────────────────────────────────

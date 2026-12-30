@@ -41,18 +41,24 @@ internal sealed class ItemFetcher
     /// <param name="resolved">The request, resolved by <see cref="Source"/>.</param>
     /// <param name="byId">Whether the caller asked for an ID, whatever it looks like.</param>
     /// <param name="ct">Ends the wait of this caller. Callers share fetches, so it never ends the fetch.</param>
-    public Task<IItem?> GetItemAsync(ItemRequest resolved, bool byId = false, CancellationToken ct = default)
-        => _cacheManager.GetOrCreateAsync(
+    public async Task<IItem?> GetItemAsync(ItemRequest resolved, bool byId = false, CancellationToken ct = default)
+    {
+        var item = await _cacheManager.GetOrCreateAsync(
             _cacheManager.CreateKey(Source, resolved),
             async () =>
             {
-                var item = byId && Source is ServiceItemSource service
+                var fetched = byId && Source is ServiceItemSource service
                     ? await service.GetItemByIdAsync(resolved.IdOrPath, CancellationToken.None).ConfigureAwait(false)
                     : await Source.GetItemAsync(resolved, CancellationToken.None).ConfigureAwait(false);
-                AttachLoader(item, resolved);
-                return item;
+                AttachLoader(fetched, resolved);
+                return fetched;
             },
-            ct);
+            ct).ConfigureAwait(false);
+
+        // Only for an item that a project stored itself, with the public method of the cache manager.
+        AttachLoader(item, resolved);
+        return item;
+    }
 
     /// <summary>Fetches several items and stores them in the cache.</summary>
     /// <param name="resolved">The requests, resolved by <see cref="Source"/>.</param>
@@ -84,7 +90,7 @@ internal sealed class ItemFetcher
 
     private void AttachLoader(IItem? item, ItemRequest resolved)
     {
-        if (item is Item { Loader: null } fetched)
+        if (item is Item { Loader: null, HasReader: false } fetched)
         {
             ItemGraph.AttachLoader(fetched, new RequestItemLoader(this, resolved));
         }

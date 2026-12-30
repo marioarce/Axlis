@@ -17,6 +17,8 @@
 5. **Fields with reference-style data (`TargetItem`, `TargetItems`) recurse one level deeper** (`currentDepth + 1`), and set `isTargetItemLoaded`/`isTargetItemsLoaded` based on whether the recursive conversion actually produced a non-null result — these flags are how `AxesAdapter`/consumers distinguish "not loaded yet" from "loaded and legitimately empty."
 6. **The parent of a child is the item that holds it.** The response also has a parent copy inside each child, but that copy is shallow: its reference fields have no targets. `AxesAdapter` never reloads a parent that is present, so keeping the shallow copy would leave those fields empty. Parent and children therefore point to each other, and code that walks or serializes an `Item` graph must expect that.
 
+7. **Links get their values from `jsonValue`.** `GraphQLLinkValues` reads the address and the other parts of a `LinkField`. Its `value` can be the XML that Sitecore stores, so it is used as the address only when it is not XML. `ResolvedValue` of a link is therefore never `null`.
+
 ## Known Limitations (by design, not bugs)
 
 - `ToAncestorItems` silently drops any ancestor that fails to convert (`.Where(i => i != null)`) rather than surfacing a partial-conversion signal. If ancestor completeness matters for a new feature, this is the place to reconsider, not a place to patch downstream.

@@ -51,6 +51,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `HyperlinkField.Value.Href` of GraphQL items is the address of the link. It could be the XML that Sitecore stores. Without an address it is empty, and `RawValue` still has the stored text. `Anchor`, `Class`, `Title` and `Querystring` are filled too.
 - `Axes.Children` returns all children of an item. It returned only the first 50. The others are loaded page by page on the first use.
 - Requests stay below the Experience Edge limit of 1,000 entities, apart from items with many reference targets. A single item asked for up to 50 children with 50 children each.
 - Simultaneous requests for the same item make one call to Sitecore, with any cache provider. Each request made its own call until the first one ended.

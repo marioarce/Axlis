@@ -11,6 +11,7 @@ namespace Axlis.ORM.Core;
 public static class ItemConverter
 {
     private const int InitialDepth = 1;
+    private const string LinkTypename = "LinkField";
 
     /// <summary>
     /// Converts a top-level <see cref="GraphQLItemData"/> to a domain <see cref="Item"/>.
@@ -168,6 +169,11 @@ public static class ItemConverter
         var targetItem = fieldData.TargetItem != null
             ? ToItem(fieldData.TargetItem, activeItems, currentDepth + 1)
             : null;
+
+        if (fieldData.Typename == LinkTypename)
+        {
+            return new ItemTemplateField(fieldData, GraphQLLinkValues.Read(fieldData), targetItem);
+        }
 
         return new ItemTemplateField(
             id: fieldData.Id,

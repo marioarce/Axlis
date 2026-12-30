@@ -157,17 +157,34 @@ public sealed partial class ItemSourceContract
     private async Task AnotherLanguageHasOtherValues()
     {
         var language = Verify.Setting(_settings.SecondLanguage, nameof(_settings.SecondLanguage));
+        var (first, second) = await VerifyOtherText(Request(language: language), "languages");
+        Verify.SameId(first.Id, second.Id, "The ID");
+    }
+
+    private async Task AnotherSiteHasOtherValues()
+    {
+        if (!Supports(ItemSourceCapabilities.Site))
+        {
+            throw new ContractSkippedException("The source does not support sites.");
+        }
+
+        var site = Verify.Setting(_settings.SecondSite, nameof(_settings.SecondSite));
+        await VerifyOtherText(Request(site: site), "sites");
+    }
+
+    private async Task<(Item First, Item Second)> VerifyOtherText(ItemRequest other, string kind)
+    {
         var field = Verify.Setting(_settings.TextField, nameof(_settings.TextField));
         var first = await GetAsync(Request());
-        var second = await GetAsync(Request(language: language));
-        var both = await _source.GetItemsAsync([Request(language: language), Request()]);
+        var second = await GetAsync(other);
+        var both = await _source.GetItemsAsync([other, Request()]);
 
-        Verify.SameId(first.Id, second.Id, "The ID");
         var firstText = first.FindField(field)?.FieldValue;
         var secondText = second.FindField(field)?.FieldValue;
-        Verify.True(firstText != secondText, $"'{field}' is '{firstText}' in both languages.");
+        Verify.True(firstText != secondText, $"'{field}' is '{firstText}' in both {kind}.");
         Verify.Equal(secondText, (both[0] as Item)?.FindField(field)?.FieldValue, "The first of two items");
         Verify.Equal(firstText, (both[1] as Item)?.FindField(field)?.FieldValue, "The second of two items");
+        return (first, second);
     }
 
     private async Task ItemWithoutVersionIsNull()

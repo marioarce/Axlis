@@ -2,7 +2,6 @@ using System.Text.Json;
 using Axlis.ORM.Contracts;
 using Axlis.ORM.GraphQL.Transport;
 using Axlis.ORM.Services;
-using Axlis.ORM.Transport;
 using Microsoft.Extensions.Options;
 
 namespace Axlis.ORM.GraphQL.Tests.Contract;
@@ -80,6 +79,7 @@ public sealed class ItemSourceContractTests
 
         var settings = SampleSettings();
         settings.SecondLanguage = null;
+        settings.SecondSite = null;
         var results = await new ItemSourceContract(BuildSource(endpoint), settings).RunAllAsync();
 
         Assert.Equal([check], results.Where(result => result.Outcome == ContractOutcome.Failed).Select(result => result.Check));
@@ -94,6 +94,7 @@ public sealed class ItemSourceContractTests
     [InlineData("The pages of children are complete")]
     [InlineData("An item without children has an empty page")]
     [InlineData("Another language has other values")]
+    [InlineData("Another site has other values")]
     [InlineData("An item without a version in the language is null")]
     public async Task WrongSource_FailsTheCheck(string check)
     {
@@ -133,6 +134,7 @@ public sealed class ItemSourceContractTests
         Item = SampleEndpoint.RootPath,
         ItemWithoutChildren = $"{SampleEndpoint.RootPath}/Page 1",
         SecondLanguage = "da-DK",
+        SecondSite = "second",
         LanguageWithoutVersion = "de-DE",
         TextField = "Title",
         RichTextField = "Text",
@@ -159,14 +161,13 @@ public sealed class ItemSourceContractTests
 
     private static SitecoreService BuildSource(HttpMessageHandler handler, AxlisGraphQLOptions? options = null)
     {
-        options ??= new AxlisGraphQLOptions { Endpoint = "https://sample.example.com/graphql" };
-        var client = new HttpClient(handler) { BaseAddress = new Uri(options.Endpoint) };
-        if (!string.IsNullOrEmpty(options.ApiKey))
+        options ??= new AxlisGraphQLOptions
         {
-            client.DefaultRequestHeaders.Add(AxlisGraphQLOptions.ApiKeyHeaderName, options.ApiKey);
-        }
-
-        return new SitecoreService(new TransportFactory(client), Options.Create(options));
+            Endpoint = "https://sample.example.com/graphql",
+            SiteEndpoints = new() { ["second"] = $"https://{SampleEndpoint.SecondHost}/graphql" }
+        };
+        var wrapped = Options.Create(options);
+        return new SitecoreService(new HttpGraphQLTransportFactory(new ClientFactory(handler, options), wrapped, null), wrapped);
     }
 
     // Puts the reason in the message of a failed test.
@@ -194,9 +195,18 @@ public sealed class ItemSourceContractTests
         public ContractSettings Contract { get; set; } = new();
     }
 
-    private sealed class TransportFactory(HttpClient client) : IGraphQLTransportFactory
+    private sealed class ClientFactory(HttpMessageHandler handler, AxlisGraphQLOptions options) : IHttpClientFactory
     {
-        public IGraphQLTransport Create(string? siteKey = null) => new HttpGraphQLTransport(client);
+        public HttpClient CreateClient(string name)
+        {
+            var client = new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri(options.Endpoint) };
+            if (!string.IsNullOrEmpty(options.ApiKey))
+            {
+                client.DefaultRequestHeaders.Add(AxlisGraphQLOptions.ApiKeyHeaderName, options.ApiKey);
+            }
+
+            return client;
+        }
     }
 
     /// <summary>Makes the mistakes that a new source can easily make.</summary>

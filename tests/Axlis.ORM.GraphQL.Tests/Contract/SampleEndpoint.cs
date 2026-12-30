@@ -15,6 +15,9 @@ internal sealed class SampleEndpoint : HttpMessageHandler
 {
     public const string RootPath = "/sitecore/content/Sample/Home";
 
+    /// <summary>The host of a second site, which has the same items with another title.</summary>
+    public const string SecondHost = "second.example.com";
+
     private const int ChildCount = 120;
 
     // What the queries ask for. Lists of targets have no format in the queries, so here they have another one.
@@ -31,16 +34,17 @@ internal sealed class SampleEndpoint : HttpMessageHandler
     {
         var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
         var variables = body.RootElement.GetProperty("variables");
+        var titlePrefix = request.RequestUri!.Host == SecondHost ? "Second " : string.Empty;
         var data = variables.EnumerateObject()
             .Where(variable => variable.Name.StartsWith("path", StringComparison.Ordinal))
-            .ToDictionary(variable => $"item{variable.Name[4..]}", variable => Find(variable.Value.GetString()!, variables));
+            .ToDictionary(variable => $"item{variable.Name[4..]}", variable => Find(variable.Value.GetString()!, variables, titlePrefix));
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(JsonSerializer.Serialize(new { data }), Encoding.UTF8, "application/json")
         };
     }
 
-    private Dictionary<string, object?>? Find(string idOrPath, JsonElement variables)
+    private Dictionary<string, object?>? Find(string idOrPath, JsonElement variables, string titlePrefix)
     {
         var language = variables.GetProperty("language").GetString()!;
         var isId = Guid.TryParse(idOrPath, out var id);
@@ -50,8 +54,11 @@ internal sealed class SampleEndpoint : HttpMessageHandler
             return null;
         }
 
+        // Only the requested item gets the title of its site, not its parent and children.
         var isFull = variables.TryGetProperty("childrenFirst", out var childrenFirst);
         var result = Write(item, language, withTargets: true);
+        var title = ((List<Dictionary<string, object?>>)result["fields"]!)[0];
+        title["value"] = title["value"] is string text ? titlePrefix + text : null;
         if (isFull)
         {
             var parent = GetParent(item);

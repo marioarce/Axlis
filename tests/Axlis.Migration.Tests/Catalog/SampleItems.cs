@@ -28,7 +28,8 @@ internal static class SampleItems
         new(Id(10), Id(1), Template, $"{Root}/Page-Base", Icon("Office/32x32/page.png")),
         new(Id(11), Id(10), Section, $"{Root}/Page-Base/Meta: data"),
         new(Id(12), Id(11), Field, $"{Root}/Page-Base/Meta: data/Título", Type("Single-Line Text")),
-        new(Id(13), Id(11), Field, $"{Root}/Page-Base/Meta: data/Old", Type("text"), Shared("1"), Unversioned("1")),
+        // A field that stores no type.
+        new(Id(13), Id(11), Field, $"{Root}/Page-Base/Meta: data/Old", Shared("1"), Unversioned("1")),
 
         // The IDs of the base templates are not in alphabetical order.
         new(Id(20), Id(1), Template, $"{Root}/Banner", BaseTemplates(Id(10), Id(9)), StandardValues(Id(29))),
@@ -134,7 +135,7 @@ internal static class SampleItems
 
     private static (Guid Id, string Name, string Value) Icon(string value) => (new("06d5295c-ed2f-4a54-9bf2-26228d113318"), "__Icon", value);
 
-    private static (Guid Id, string Name, string Value) Source(string value) => (new("1eb8ae32-e190-44a6-968d-ed904c794ebf"), "Source", value);
+    public static (Guid Id, string Name, string Value) Source(string value) => (new("1eb8ae32-e190-44a6-968d-ed904c794ebf"), "Source", value);
 
     private static (Guid Id, string Name, string Value) StandardValues(Guid id) => (new("f7d48a55-2158-4f02-9356-756654404f73"), "__Standard values", Braces(id));
 

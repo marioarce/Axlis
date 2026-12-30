@@ -64,7 +64,7 @@ public sealed class PowerShellExportTests : IDisposable
                 {
                   "id": "00000000-0000-0000-0000-000000000013",
                   "name": "Old",
-                  "type": "text",
+                  "type": "",
                   "section": "Meta: data",
                   "shared": true,
                   "unversioned": true

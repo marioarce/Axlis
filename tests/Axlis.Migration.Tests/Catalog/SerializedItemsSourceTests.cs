@@ -1,5 +1,4 @@
 using Axlis.Migration.Catalog;
-using static Axlis.Migration.Tests.Catalog.Samples;
 
 namespace Axlis.Migration.Tests.Catalog;
 
@@ -55,7 +54,7 @@ public sealed class SerializedItemsSourceTests : IDisposable
                 {
                   "id": "00000000-0000-0000-0000-000000000013",
                   "name": "Old",
-                  "type": "text",
+                  "type": "",
                   "section": "Meta: data",
                   "shared": true,
                   "unversioned": true
@@ -122,6 +121,37 @@ public sealed class SerializedItemsSourceTests : IDisposable
         Assert.Empty((await ReadAsync()).Templates);
     }
 
+    /// <summary>The parent IDs decide where a field belongs, also when its path is out of date.</summary>
+    [Fact]
+    public async Task ReadAsync_FieldWithAnOldPath_StaysInItsTemplate()
+    {
+        SampleItems.Write(_folder, ".yml", SampleItems.SitecoreCli, SampleItems.All.Select(
+            item => item.Name == "Count" ? item with { Path = "/sitecore/templates/Project/Sample/OldName/Extra/Count" } : item));
+
+        var catalog = await ReadAsync();
+
+        Assert.Equal(ExpectedJson.ReplaceLineEndings("\n"), catalog.ToJson());
+    }
+
+    /// <summary>A text block can start with spaces, have empty lines, and give its indent as a number.</summary>
+    [Theory]
+    [InlineData("Unicorn", "|")]
+    [InlineData("Sitecore CLI", "|")]
+    [InlineData("Sitecore CLI", "|2")]
+    [InlineData("Sitecore CLI", "|2-")]
+    public async Task ReadAsync_TextBlockThatStartsWithSpaces_IsRead(string format, string marker)
+    {
+        var (extension, write) = Format(format);
+        SampleItems.Write(_folder, extension, item => write(item).Replace("|\n", marker + "\n", StringComparison.Ordinal), SampleItems.All.Select(
+            item => item.Name == "Target"
+                ? item with { SharedFields = [SampleItems.Source("  indented first\n\nsecond: x\n   third"), .. item.SharedFields.Skip(1)] }
+                : item));
+
+        var catalog = await ReadAsync();
+
+        Assert.Equal(ExpectedJson.ReplaceLineEndings("\n"), catalog.ToJson());
+    }
+
     /// <summary>A template without the section of one of its fields is not complete, so it is not accepted.</summary>
     [Fact]
     public async Task ReadAsync_MissingSection_NamesTheFieldAndTheFile()
@@ -134,17 +164,20 @@ public sealed class SerializedItemsSourceTests : IDisposable
         Assert.Contains("Count.yml", exception.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>A field without a type is not accepted.</summary>
-    [Fact]
-    public async Task ReadAsync_FieldWithoutType_NamesTheFieldAndTheFile()
+    /// <summary>A type that is only spaces is the same as no type.</summary>
+    [Theory]
+    [InlineData("Unicorn")]
+    [InlineData("Sitecore CLI")]
+    [InlineData("TDS")]
+    public async Task ReadAsync_TypeOfOnlySpaces_IsEmpty(string format)
     {
-        SampleItems.Write(_folder, ".item", SampleItems.Tds, SampleItems.All.Select(
-            item => item.Name == "Count" ? item with { SharedFields = [] } : item));
+        var (extension, write) = Format(format);
+        SampleItems.Write(_folder, extension, write, SampleItems.All.Select(
+            item => item.Name == "Old" ? item with { SharedFields = [SampleItems.Type("  "), .. item.SharedFields] } : item));
 
-        var exception = await Assert.ThrowsAsync<CatalogFormatException>(ReadAsync);
+        var catalog = await ReadAsync();
 
-        Assert.Contains("'/sitecore/templates/Project/Sample/Banner/Extra/Count' in ", exception.Message, StringComparison.Ordinal);
-        Assert.EndsWith("Count.item: the field has no type.", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(ExpectedJson.ReplaceLineEndings("\n"), catalog.ToJson());
     }
 
     /// <summary>The same item in two files is not accepted, for example after a project changed its tool.</summary>

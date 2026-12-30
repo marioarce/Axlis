@@ -12,6 +12,7 @@ namespace Axlis.ORM.Tests;
 public sealed class SharedFetchTests
 {
     private const string Path = "/sitecore/content/home";
+    private const string Id = "110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9";
     private const int Callers = 20;
     private const int TimeoutMs = 10_000;
 
@@ -132,11 +133,45 @@ public sealed class SharedFetchTests
         Assert.Same(published, await _cache.GetOrCreateAsync(Path, _fetch.RunAsync));
     }
 
+    /// <summary>The content of a fetch from before an invalidation is not stored by ID or by path.</summary>
+    [Theory(Timeout = TimeoutMs)]
+    [InlineData(Id)]
+    [InlineData(Path)]
+    public async Task InvalidateDuringFetch_OldContentIsNotStored(string idOrPath)
+    {
+        var early = _cache.GetOrCreateAsync(Path, _fetch.RunAsync);
+        await _cache.InvalidateAsync(Path);
+        _fetch.Complete(BuildItem());
+        await early;
+
+        var published = BuildItem();
+
+        Assert.Same(published, await _cache.GetOrCreateAsync(idOrPath, () => Task.FromResult<IItem?>(published)));
+    }
+
+    /// <summary>When a fetch from before an invalidation ends, callers can still join the newer one.</summary>
+    [Fact(Timeout = TimeoutMs)]
+    public async Task OldFetchEnds_NewerFetchIsStillShared()
+    {
+        var early = _cache.GetOrCreateAsync(Path, _fetch.RunAsync);
+        await _cache.InvalidateAsync(Path);
+        var newer = new GatedFetch();
+        var second = _cache.GetOrCreateAsync(Path, newer.RunAsync);
+        _fetch.Complete(BuildItem());
+        await early;
+
+        var third = _cache.GetOrCreateAsync(Path, newer.RunAsync);
+        newer.Complete(BuildItem());
+
+        Assert.Same(await second, await third);
+        Assert.Equal(1, newer.Count);
+    }
+
     private static SitecoreItemCacheManager BuildManager(ICacheService cache)
         => new(cache, Options.Create(new AxlisOptions()));
 
     private static Item BuildItem()
-        => new("110D559F-DEA5-42EA-9C1C-8A5DF7E70EF9", Path, "home", null, 1, false, null, null, null, null);
+        => new(Id, Path, "home", null, 1, false, null, null, null, null);
 
     private static async Task<SampleItem?> CallFacadeAsync(SitecoreFacade facade, string method, CancellationToken ct)
         => method switch

@@ -98,7 +98,7 @@ public static class ItemConverter
             childrenTotalCount = itemData.Children.Total;
         }
 
-        return new Item(
+        var item = new Item(
             itemData.Id,
             itemData.Path ?? string.Empty,
             itemData.Name,
@@ -110,6 +110,18 @@ public static class ItemConverter
             fields,
             children,
             childrenTotalCount);
+
+        // The parent copy inside each child is shallow: its reference fields have no targets. A parent
+        // that is present is never loaded again, so every child gets this item, the most complete copy.
+        if (children != null)
+        {
+            foreach (var child in children)
+            {
+                child.SetParent(item);
+            }
+        }
+
+        return item;
     }
 
     private static List<ItemTemplateField>? ConvertFields(

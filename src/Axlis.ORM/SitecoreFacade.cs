@@ -1,4 +1,5 @@
 using Axlis.ORM.Caching;
+using Axlis.ORM.LazyLoader;
 using Axlis.ORM.Results;
 using Axlis.ORM.Services;
 using Microsoft.Extensions.Logging;
@@ -20,8 +21,7 @@ public sealed class SitecoreFacade : ISitecoreFacade
 {
     private const string Tag = "axlis.facade";
 
-    private readonly IItemSource _source;
-    private readonly SitecoreItemCacheManager _cacheManager;
+    private readonly ItemFetcher _fetcher;
     private readonly IAxlisDiagnosticsSink? _diagnosticsSink;
     private readonly bool _diagnosticsEnabled;
     private readonly ILogger<SitecoreFacade>? _logger;
@@ -36,12 +36,10 @@ public sealed class SitecoreFacade : ISitecoreFacade
         IAxlisDiagnosticsSink? diagnosticsSink = null,
         ILogger<SitecoreFacade>? logger = null)
     {
-        _source = ServiceItemSource.From(sitecoreService);
-        _cacheManager = cacheManager;
-        _cacheManager.UseSource(() => _source);
         _diagnosticsSink = diagnosticsSink;
         _diagnosticsEnabled = options.Value.EnableDiagnostics;
         _logger = logger;
+        _fetcher = new ItemFetcher(sitecoreService, cacheManager, _diagnosticsEnabled ? diagnosticsSink : null, logger);
     }
 
     // ── Clean API ─────────────────────────────────────────────────────────────
@@ -164,19 +162,12 @@ public sealed class SitecoreFacade : ISitecoreFacade
         ArgumentNullException.ThrowIfNull(request);
 
         // Before the first await, on the thread of the caller.
-        var resolved = _source.Resolve(request);
+        var resolved = _fetcher.Source.Resolve(request);
         _logger?.LogDebug("{Tag}: Get<{Type}> [{IdOrPath}] [{Shape}]", Tag, typeof(T).Name, resolved.IdOrPath, resolved.Shape);
 
         try
         {
-            // Callers share fetches, so the token of one caller only ends its own wait, never the fetch.
-            var item = await _cacheManager.GetOrCreateAsync(
-                _cacheManager.CreateKey(_source, resolved),
-                () => byId && _source is ServiceItemSource service
-                    ? service.GetItemByIdAsync(resolved.IdOrPath, CancellationToken.None)
-                    : _source.GetItemAsync(resolved, CancellationToken.None),
-                ct).ConfigureAwait(false);
-
+            var item = await _fetcher.GetItemAsync(resolved, byId, ct).ConfigureAwait(false);
             return new Fetched<T>(item, MapToTyped<T>(item), null);
         }
         catch (Exception ex)
@@ -195,33 +186,13 @@ public sealed class SitecoreFacade : ISitecoreFacade
         where T : class, IBaseItem
     {
         // Before the first await, on the thread of the caller.
-        var resolved = requests.Select(_source.Resolve).ToList();
+        var resolved = requests.Select(_fetcher.Source.Resolve).ToList();
         _logger?.LogDebug("{Tag}: Get<{Type}> of {Count} item(s)", Tag, typeof(T).Name, resolved.Count);
-
-        var values = new List<T?>(resolved.Count);
-        if (resolved.Count == 0)
-        {
-            return (values, null);
-        }
 
         try
         {
-            // Taken before the fetch, so that items invalidated during it are not stored.
-            var cacheState = _cacheManager.GetState();
-            var items = await _source.GetItemsAsync(resolved, ct).ConfigureAwait(false);
-
-            for (var i = 0; i < resolved.Count; i++)
-            {
-                if (items[i] is { } item)
-                {
-                    await _cacheManager.AddAsync(_cacheManager.CreateKey(_source, resolved[i]), item, cacheState, ct)
-                        .ConfigureAwait(false);
-                }
-
-                values.Add(MapToTyped<T>(items[i]));
-            }
-
-            return (values, null);
+            var items = await _fetcher.GetItemsAsync(resolved, ct).ConfigureAwait(false);
+            return (items.Select(MapToTyped<T>).ToList(), null);
         }
         catch (Exception ex)
         {

@@ -17,6 +17,9 @@ internal sealed class InMemoryCacheService : ICacheService
     /// <summary>Runs before every write, so that a test can hold it.</summary>
     public Func<Task>? BeforeSet { get; set; }
 
+    /// <summary>Gets every value just before other callers can read it.</summary>
+    public Action<object?>? OnSet { get; set; }
+
     public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken cancellationToken = default)
     {
         if (BeforeSet != null)
@@ -24,6 +27,7 @@ internal sealed class InMemoryCacheService : ICacheService
             await BeforeSet();
         }
 
+        OnSet?.Invoke(value);
         _entries[key] = value;
     }
 

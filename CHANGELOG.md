@@ -17,6 +17,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `ItemRequest`, with `GetItemAsync<T>`, `GetItemsAsync<T>` and their `WithResult` variants on `ISitecoreFacade`, to fetch an item in another language than the configured one. A part that the source does not support, such as `Site` with GraphQL, throws `NotSupportedException`.
 - `IItemSource`, the contract for reading items from one kind of Sitecore API. `SitecoreService` implements it. Custom `ISitecoreService` implementations keep working without changes.
 - `SitecoreItemCacheManager.InvalidateAsync(ItemRequest)`, which removes the entries of one language.
+- `Item.Loader`, the loader for the missing parent and children of an item, and `Item.FindField`.
 - `Axlis.Cli` 0.1.0, a .NET tool with the command `axlis migrate scan <folder>`. It counts the Glass Mapper and Synthesis models of a project, their property types, own logic and library calls, and lists what is unclear. It also reads the model types of Razor views. It changes nothing. `CodeScanner` in `Axlis.Migration` gives the same report to code.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - `Axlis.ORM.Core` also targets `netstandard2.0`, so projects on .NET Framework 4.8 can use the model classes and field types. `ItemConverter`, the types that read GraphQL responses and `ItemTemplateField.JsonValue` are on .NET 8 only.
@@ -40,6 +41,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The text of the keys that `Axlis.ORM` sends to `ICacheService` changed. They now contain the source, database, site, language, version and shape. Code that removed items through `ICacheService` with a raw ID or path must call `SitecoreItemCacheManager.InvalidateAsync` instead.
 - `ISitecoreFacade` has four new methods, so a class that implements it by hand, for example in tests, must add them.
 - `GetItemsByPathsWithResultAsync` stores the items it fetched in the cache, as `GetItemsByPathsAsync` does.
+- Each item loads its missing parent and children from the source it came from, in its own language. Before, one loader for the whole process did this, so two sources or containers in one process disturbed each other. `UseAxlis()` is only needed for items that did not come from `ISitecoreFacade`.
+- `ExtendedItem.Initialize` and `ExtendedItem.Reset` are obsolete and will be removed in 1.0.
 
 ### Fixed
 

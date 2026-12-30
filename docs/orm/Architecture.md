@@ -58,7 +58,7 @@ Following the PowerCSharp Cache convention:
 - **Rich** — `Get*WithResultAsync<T>()` returns `AxlisResult<T> { Value, Metadata, Diagnostics }` for diagnostics-aware consumers.
 
 ### Lazy loading
-`ExtendedItem` exposes `Axes` traversal via an ambient `IItemLazyLoader`. The loader is wired at startup via `UseAxlis()` — a DI-injected replacement for the original static factory, preserving lazy-fetch semantics while remaining testable.
+`ExtendedItem` exposes `Axes` traversal. Each fetched item has its own loader (`Item.Loader`), which gets missing parents and children from the source of the item, in the same language, site and database. So several sources can be used in one process. Items without a loader, such as items built by hand, use the one that `UseAxlis()` sets for the whole process. That fallback will be removed in 1.0.
 
 ### Caching
 `SitecoreItemCacheManager` wraps `ICacheService` from `PowerCSharp.Feature.Cache.Abstractions`. Items are indexed by both ID and path. Null results are never cached so re-published items are picked up on the next request. The default `NoOpCacheService` is a safe-off floor; replace it with `AddCacheBitFaster(configuration)` for production caching.

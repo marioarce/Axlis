@@ -31,7 +31,7 @@ dotnet add package Axlis.ORM.Core
 `TextField`, `BooleanField` and the four above convert to plain .NET types, so a property can be a `string` or an `int`. See the [Templates Guide](https://github.com/marioarce/Axlis/blob/main/docs/orm/Templates.md).
 
 **ORM base classes**
-- `ExtendedItem` — base class for all strongly-typed template POCOs; exposes `Axes`, `GetCacheKeyValue()`, and `GetField<TField>()`. Initialized with `IItemLazyLoader` via `ExtendedItem.Initialize()`.
+- `ExtendedItem` — base class for all strongly-typed template POCOs; exposes `Axes`, `GetCacheKeyValue()`, and `GetField<TField>()`. Missing parents and children are loaded by the item's own loader (`Item.Loader`).
 - `BaseItem` — lightweight base wrapping a raw `Item`; for non-Axes use cases.
 - `AxesAdapter` — Synthesis-style `Parent`, `Children`, `Siblings`, `GetChildren(predicate)`, `GetDescendants(predicate)`
 

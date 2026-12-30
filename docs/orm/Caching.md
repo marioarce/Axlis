@@ -128,6 +128,16 @@ public class PublishWebhookController : ControllerBase
 }
 ```
 
+With several sites, this removes the item for the current site only. A webhook often has no current site, so name each one. The empty name is the default endpoint:
+
+```csharp
+foreach (var site in new[] { "", "shop", "news" })
+{
+    await _cacheManager.InvalidateAsync(new ItemRequest(evt.ItemId) { Site = site });
+    await _cacheManager.InvalidateAsync(new ItemRequest(evt.ItemPath) { Site = site });
+}
+```
+
 If you fetch items in more than one language, remove each of them:
 
 ```csharp

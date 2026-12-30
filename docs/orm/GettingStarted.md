@@ -124,7 +124,7 @@ public class DictionaryService
 
 `ItemRequest` is in the namespace `Axlis.ORM.Services`. `GetItemsAsync<T>` takes several requests, which can have different languages, and returns the items in the same order.
 
-A request can also have a `Site`, `Database` and `Version`, for sources that support them. The GraphQL source supports only `Language`. It throws `NotSupportedException` for the others, also from the `WithResult` methods, so that you never get an item other than the one you asked for.
+A request can also have a `Site`, `Database` and `Version`, for sources that support them. The GraphQL source supports `Language` and `Site`, see [Several sites](../../src/Axlis.ORM.GraphQL/README.md#several-sites). It throws `NotSupportedException` for the others, also from the `WithResult` methods, so that you never get an item other than the one you asked for.
 
 Parents and children that `Axes` loads later have the language, site and database of the item. They never get its version, because version numbers belong to one item.
 

@@ -17,7 +17,11 @@ public sealed class SharedFetchTests
     private const int TimeoutMs = 10_000;
 
     private readonly GatedFetch _fetch = new();
-    private readonly SitecoreItemCacheManager _cache = BuildManager(new InMemoryCacheService());
+    private readonly InMemoryCacheService _store = new();
+    private readonly SitecoreItemCacheManager _cache;
+
+    /// <summary>Initializes the cache that the tests share.</summary>
+    public SharedFetchTests() => _cache = BuildManager(_store);
 
     /// <summary>Simultaneous callers share one fetch, with a real cache and with the no-op one.</summary>
     [Theory(Timeout = TimeoutMs)]
@@ -62,7 +66,7 @@ public sealed class SharedFetchTests
     [InlineData("flat result")]
     public async Task FacadeCallerCancels_OthersGetTheItem(string method)
     {
-        var facade = new SitecoreFacade(new GatedSitecoreService(_fetch), _cache, Options.Create(new AxlisOptions()));
+        var facade = BuildFacade();
         using var source = new CancellationTokenSource();
         var cancelled = CallFacadeAsync(facade, method, source.Token);
         var other = CallFacadeAsync(facade, method, CancellationToken.None);
@@ -149,6 +153,79 @@ public sealed class SharedFetchTests
         Assert.Same(published, await _cache.GetOrCreateAsync(idOrPath, () => Task.FromResult<IItem?>(published)));
     }
 
+    /// <summary>The same is true for a batch, which does not share its fetch.</summary>
+    [Theory(Timeout = TimeoutMs)]
+    [InlineData(Id)]
+    [InlineData(Path)]
+    public async Task InvalidateDuringBatch_OldContentIsNotStored(string idOrPath)
+    {
+        var batch = BuildFacade().GetItemsByPathsAsync<SampleItem>(new[] { Path });
+        await _cache.InvalidateAsync(Path);
+        _fetch.Complete(BuildItem());
+        Assert.NotNull(Assert.Single(await batch));
+
+        await AssertNotStoredAsync(idOrPath);
+    }
+
+    /// <summary>A batch without an invalidation is still stored.</summary>
+    [Fact(Timeout = TimeoutMs)]
+    public async Task Batch_IsStored()
+    {
+        var item = BuildItem();
+        _fetch.Complete(item);
+        await BuildFacade().GetItemsByPathsAsync<SampleItem>(new[] { Path });
+
+        Assert.Same(item, await _cache.GetOrCreateAsync(Id, () => Task.FromResult<IItem?>(BuildItem())));
+    }
+
+    /// <summary>Old content that is being written during an invalidation is removed again.</summary>
+    [Theory(Timeout = TimeoutMs)]
+    [InlineData(false, Id)]
+    [InlineData(false, Path)]
+    [InlineData(true, Id)]
+    [InlineData(true, Path)]
+    public async Task InvalidateDuringStore_OldContentIsRemoved(bool batch, string idOrPath)
+    {
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _store.BeforeSet = () =>
+        {
+            writing.TrySetResult();
+            return release.Task;
+        };
+        _fetch.Complete(BuildItem());
+        Task early = batch
+            ? BuildFacade().GetItemsByPathsAsync<SampleItem>(new[] { Path })
+            : _cache.GetOrCreateAsync(Path, _fetch.RunAsync);
+
+        await writing.Task;
+        await _cache.InvalidateAsync(Path);
+        release.SetResult();
+        await early;
+
+        await AssertNotStoredAsync(idOrPath);
+    }
+
+    /// <summary>A write that fails halfway does not leave old content behind either.</summary>
+    [Fact(Timeout = TimeoutMs)]
+    public async Task InvalidateDuringStore_WriteFails_OldContentIsRemoved()
+    {
+        var writes = 0;
+        _store.BeforeSet = async () =>
+        {
+            if (++writes == 2)
+            {
+                await _cache.InvalidateAsync("/sitecore/content/other");
+                throw new InvalidOperationException("Unavailable");
+            }
+        };
+        _fetch.Complete(BuildItem());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _cache.GetOrCreateAsync(Path, _fetch.RunAsync));
+        _store.BeforeSet = null;
+
+        await AssertNotStoredAsync(Path);
+    }
+
     /// <summary>When a fetch from before an invalidation ends, callers can still join the newer one.</summary>
     [Fact(Timeout = TimeoutMs)]
     public async Task OldFetchEnds_NewerFetchIsStillShared()
@@ -166,6 +243,16 @@ public sealed class SharedFetchTests
         Assert.Same(await second, await third);
         Assert.Equal(1, newer.Count);
     }
+
+    private async Task AssertNotStoredAsync(string idOrPath)
+    {
+        var published = BuildItem();
+
+        Assert.Same(published, await _cache.GetOrCreateAsync(idOrPath, () => Task.FromResult<IItem?>(published)));
+    }
+
+    private SitecoreFacade BuildFacade()
+        => new(new GatedSitecoreService(_fetch), _cache, Options.Create(new AxlisOptions()));
 
     private static SitecoreItemCacheManager BuildManager(ICacheService cache)
         => new(cache, Options.Create(new AxlisOptions()));
@@ -223,7 +310,10 @@ public sealed class SharedFetchTests
 
         public Task<IItem?> GetItemFlatAsync(string path, CancellationToken ct = default) => _fetch.RunAsync(ct);
 
-        public Task<IDictionary<string, IItem?>> GetItemsByPathsAsync(IEnumerable<string> paths, CancellationToken ct = default)
-            => throw new NotSupportedException();
+        public async Task<IDictionary<string, IItem?>> GetItemsByPathsAsync(IEnumerable<string> paths, CancellationToken ct = default)
+        {
+            var item = await _fetch.RunAsync(ct);
+            return paths.ToDictionary(path => path, _ => item);
+        }
     }
 }

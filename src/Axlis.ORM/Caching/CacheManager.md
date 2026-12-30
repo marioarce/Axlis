@@ -24,6 +24,7 @@ Stampede-safe(*) in-memory cache for `IItem` results, sitting between `SitecoreF
    - The fetch never uses the token of a single caller. Each caller waits with its own token.
    - An entry is removed when its fetch ends, also on failure, so a failure is never reused.
    - `InvalidateAsync` replaces the whole dictionary. A fetch that started before it may return old content, so later callers do not join it and its result is not cached. All running fetches are affected, because the aliases of an item are unknown until it arrives.
+   - The dictionary is also the state that writes are checked against. Batches do not share fetches, so they take it with `GetState()` before the fetch and pass it to `AddAsync`. `StoreAsync` checks it before and after the writes, and removes what it wrote when an invalidation came in between.
 
 ## When Modifying
 

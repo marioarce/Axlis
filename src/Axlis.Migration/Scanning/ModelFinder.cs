@@ -11,6 +11,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
 {
     private readonly HashSet<INamedTypeSymbol> _glass = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ITypeParameterSymbol> _glassParameters = new(SymbolEqualityComparer.Default);
+    private readonly List<(INamedTypeSymbol Type, ITypeSymbol Outer, Location Location)> _innerTypes = [];
     private readonly Queue<INamedTypeSymbol> _newModels = new();
     private readonly Queue<ITypeParameterSymbol> _newParameters = new();
 
@@ -37,6 +38,13 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
             {
                 ReportPossibleModel(type);
             }
+        }
+
+        foreach (var (type, outer, location) in _innerTypes.Where(inner => !models.ContainsKey(inner.Type)))
+        {
+            unclear.Add(
+                location,
+                $"'{type.Name}' is used by Glass Mapper inside '{outer.ToDisplayString()}', so it may be a model. It is not counted.");
         }
 
         return models;
@@ -118,6 +126,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
 
     private void AddArgument(ITypeSymbol argument, Location location)
     {
+        AddInnerTypes(argument, location);
         var type = ModelReader.GetElementType(argument) ?? argument;
         switch (type)
         {
@@ -131,6 +140,31 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 AddModel(named);
                 break;
         }
+    }
+
+    /// <summary>Remembers classes such as <c>Banner</c> in <c>Lazy&lt;Banner&gt;</c>. Collections are left out.</summary>
+    private void AddInnerTypes(ITypeSymbol outer, Location location)
+    {
+        var pending = new Stack<ITypeSymbol>(GetTypeArguments(ModelReader.GetElementType(outer) ?? outer));
+        while (pending.TryPop(out var type))
+        {
+            if (type is INamedTypeSymbol named && usage.DeclaredTypes.Contains(named.OriginalDefinition))
+            {
+                _innerTypes.Add((named.OriginalDefinition, outer, location));
+            }
+
+            foreach (var argument in GetTypeArguments(type))
+            {
+                pending.Push(argument);
+            }
+        }
+
+        static IEnumerable<ITypeSymbol> GetTypeArguments(ITypeSymbol type) => type switch
+        {
+            IArrayTypeSymbol array => [array.ElementType],
+            INamedTypeSymbol generic => generic.TypeArguments,
+            _ => [],
+        };
     }
 
     private void AddModel(INamedTypeSymbol type)
@@ -170,6 +204,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
 
         foreach (var property in ModelReader.GetFieldProperties(model, ModelLibrary.Glass))
         {
+            AddInnerTypes(property.Type, property.Locations[0]);
             if ((ModelReader.GetElementType(property.Type) ?? property.Type) is INamedTypeSymbol type && GetLibraryOfBaseTypes(type) == null)
             {
                 AddModel(type);

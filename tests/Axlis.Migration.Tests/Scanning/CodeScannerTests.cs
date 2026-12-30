@@ -178,14 +178,50 @@ public sealed class CodeScannerTests : IDisposable
     [Fact]
     public void Model_DeclaredTwiceIsUnclear()
     {
-        const string code = "[Glass.Mapper.Sc.Configuration.Attributes.SitecoreType] public class A { }";
+        const string code = "[Glass.Mapper.Sc.Configuration.Attributes.SitecoreType] public class A { public string Title { get; set; } }";
         Write("One/A.cs", code);
         Write("Two/A.cs", code);
 
         var report = CodeScanner.ScanFolder(_folder);
 
         Assert.Single(report.Models);
+        Assert.Equal([new PropertyTypeCount(Glass, "string", 1, true)], report.PropertyTypes);
         Assert.Contains("declared more than once", Assert.Single(report.Unclear).Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>A class inside another type may be a model or not. It must not disappear from the report.</summary>
+    [Fact]
+    public void Models_InsideOtherTypesAreUnclear()
+    {
+        Write("Wrapped.cs", """
+            using System;
+            using System.Collections.Generic;
+            using Glass.Mapper.Sc;
+            public class A { }
+            public class B { }
+            public class C { }
+            public class Known { }
+            [Glass.Mapper.Sc.Configuration.Attributes.SitecoreType]
+            public class Page
+            {
+                public PagedList<A> Items { get; set; }
+                public Lazy<List<B>> Lazy { get; set; }
+                public Lazy<Known> LazyKnown { get; set; }
+                public Known Known { get; set; }
+            }
+            public class Reader { public void Read(ISitecoreService service) => service.GetItem<Dictionary<string, C>>("/"); }
+            """);
+
+        var report = CodeScanner.ScanFolder(_folder);
+
+        Assert.Equal(["Known", "Page"], report.Models.Select(model => model.Name));
+        Assert.Equal(
+            [
+                "11 'A' is used by Glass Mapper inside 'PagedList<A>', so it may be a model. It is not counted.",
+                "12 'B' is used by Glass Mapper inside 'System.Lazy<System.Collections.Generic.List<B>>', so it may be a model. It is not counted.",
+                "16 'C' is used by Glass Mapper inside 'System.Collections.Generic.Dictionary<string, C>', so it may be a model. It is not counted.",
+            ],
+            report.Unclear.Select(entry => $"{entry.Location.Line} {entry.Reason}"));
     }
 
     /// <summary>Build output and packages are skipped. A source folder with the name <c>packages</c> is not.</summary>

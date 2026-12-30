@@ -52,14 +52,16 @@ internal static class ModelReader
     /// Synthesis models are different: their generated properties have code that reads the field.
     /// </summary>
     public static IEnumerable<IPropertySymbol> GetFieldProperties(INamedTypeSymbol type, ModelLibrary library)
-        => type.GetMembers().OfType<IPropertySymbol>().Where(property =>
-            property is { IsStatic: false, IsIndexer: false, IsOverride: false, ExplicitInterfaceImplementations.Length: 0 }
-            && property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax syntax
-            && !property.GetAttributes().Any(attribute => KnownLibraries.Is(
-                attribute.AttributeClass, "Glass.Mapper.Sc.Configuration.Attributes.SitecoreIgnoreAttribute"))
-            && (!HasOwnCode(syntax)
-                || (library != ModelLibrary.Axlis
-                    && (property.SetMethod != null || IsGenerated((TypeDeclarationSyntax)syntax.Parent!)))));
+        => type.GetMembers().OfType<IPropertySymbol>()
+            .DistinctBy(property => property.Name) // The same class in two projects has every property twice.
+            .Where(property =>
+                property is { IsStatic: false, IsIndexer: false, IsOverride: false, ExplicitInterfaceImplementations.Length: 0 }
+                && property.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is PropertyDeclarationSyntax syntax
+                && !property.GetAttributes().Any(attribute => KnownLibraries.Is(
+                    attribute.AttributeClass, "Glass.Mapper.Sc.Configuration.Attributes.SitecoreIgnoreAttribute"))
+                && (!HasOwnCode(syntax)
+                    || (library != ModelLibrary.Axlis
+                        && (property.SetMethod != null || IsGenerated((TypeDeclarationSyntax)syntax.Parent!)))));
 
     /// <summary>The type of the elements when a type is a collection with one element type, otherwise <c>null</c>.</summary>
     public static ITypeSymbol? GetElementType(ITypeSymbol type)

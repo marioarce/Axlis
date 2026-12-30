@@ -27,6 +27,7 @@ public static class CommandLine
           axlis migrate map skip <model> [--file <file>]
           axlis migrate plan [--file <file>] [--size <number>] [--json]
           axlis migrate status [--file <file>] [--json]
+          axlis migrate convert [<model> ...] [--file <file>] [--apply] [--json]
 
         scan     Counts the model classes in the C# files of a folder, by library, with their
                  property types, their own logic and the calls to the old library. Lists what the
@@ -38,11 +39,16 @@ public static class CommandLine
         plan     Puts the models of the mapping file in batches, in the order to convert them.
                  It only reads.
         status   Counts how many models are converted. It only reads.
+        convert  Rewrites Glass Mapper classes to Axlis.ORM classes, by default those of the next
+                 batch of the plan. It shows the changes, and writes them only with --apply.
+                 Do not use it on a real project yet: Glass Mapper and Axlis.ORM have not been
+                 tested side by side on a Sitecore site.
 
         Options:
           --catalog <file>  The template catalog.
           --file <file>     The mapping file. The default is axlis-migration.json in the current folder.
           --size <number>   The most models in a batch. The default is 10.
+          --apply           Writes the converted files.
           --json            Writes the result as JSON.
           -h, --help        Shows this text.
           --version         Shows the version.
@@ -105,6 +111,7 @@ public static class CommandLine
         ["migrate", "map", .. var rest] => Map(Arguments.Parse(rest, "--catalog=", "--file=", "--json"), cancellationToken),
         ["migrate", "plan", .. var rest] => Plan(Arguments.Parse(rest, "--file=", "--size=", "--json"), cancellationToken),
         ["migrate", "status", .. var rest] => ShowStatus(Arguments.Parse(rest, "--file=", "--json"), cancellationToken),
+        ["migrate", "convert", .. var rest] => Convert(Arguments.Parse(rest, "--file=", "--apply", "--json"), cancellationToken),
         [] => throw new ArgumentsException("No command."),
         _ => throw new ArgumentsException($"Unknown command '{string.Join(' ', args)}'."),
     };
@@ -154,6 +161,12 @@ public static class CommandLine
         var mapping = MappingStore.Load(file);
         var status = MigrationPlanner.GetStatus(MappingStore.Scan(mapping, file, cancellationToken), mapping);
         return arguments.Has("--json") ? PlanWriter.ToJson(status) : PlanWriter.ToText(status);
+    }
+
+    private static string Convert(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var models = GetValues(arguments, arguments.Values.Count, "A model name is empty.");
+        return ConvertCommand.Convert(models, GetMappingFile(arguments), arguments.Has("--apply"), arguments.Has("--json"), cancellationToken);
     }
 
     private static List<string> GetValues(Arguments arguments, int count, string message)

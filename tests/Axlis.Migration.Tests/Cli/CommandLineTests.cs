@@ -58,7 +58,7 @@ public sealed class CommandLineTests
     /// <summary>Wrong arguments are named, not ignored.</summary>
     [Theory]
     [InlineData("", "No command")]
-    [InlineData("migrate convert x", "Unknown command 'migrate convert x'")]
+    [InlineData("migrate change x", "Unknown command 'migrate change x'")]
     [InlineData("migrate scan", "needs one folder")]
     [InlineData("migrate scan a b", "needs one folder")]
     [InlineData("migrate scan a --jsn", "Unknown option '--jsn'")]

@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Axlis.Cli\Axlis.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Axlis.Mcp\Axlis.Mcp.csproj" />
     <ProjectReference Include="..\..\src\Axlis.Migration\Axlis.Migration.csproj" />
     <ProjectReference Include="..\..\src\Axlis.ORM.Core\Axlis.ORM.Core.csproj" />
   </ItemGroup>

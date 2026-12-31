@@ -212,6 +212,8 @@ It finds what the compiler cannot see, also in classes that you wrote by hand, a
 
 The template of a class comes from `[SitecoreTemplate]`, otherwise from the mapping file. Only `GetField` calls with a name that is written in the code are compared.
 
+Fields whose name starts with `__`, such as `__Updated`, are not reported as missing, because an export often lacks the standard template. When the catalog lacks base templates of a class, a missing field is a warning, not an error.
+
 A base class without a template is compared with the templates of the classes that derive from it. A field is missing only when none of them has it, and it is reported once, for the class that has the member.
 
 ## `axlis migrate status`

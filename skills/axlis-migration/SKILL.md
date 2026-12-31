@@ -1,0 +1,57 @@
+---
+name: axlis-migration
+description: Move the Glass Mapper or Synthesis model classes of a Sitecore project to Axlis.ORM with the Axlis migration kit, one batch at a time. Use it when someone wants to migrate, convert or check Sitecore models, leave Glass Mapper or Synthesis, map classes to templates, or see how far such a migration is.
+compatibility: Needs the tools of the Axlis.Mcp server, or a terminal with the axlis command of Axlis.Cli.
+---
+
+# Move Sitecore models to Axlis.ORM
+
+The migration kit reads the code and the templates of a project, and rewrites model classes. It decides what it can do. You bring the order of work, explain its results and ask the person at the right moments.
+
+Each step has a tool of the `Axlis.Mcp` server and a command of the `axlis` tool. Use the server when its tools are there, otherwise the command line. If you have neither, ask the person to install `Axlis.Mcp` or `Axlis.Cli`.
+
+| Step | Tool | Command |
+|------|------|---------|
+| Write the template catalog | `migrate_catalog` | `axlis migrate catalog` |
+| Count the models | `migrate_scan` | `axlis migrate scan` |
+| Find the templates | `migrate_map` | `axlis migrate map` |
+| Record a template | `migrate_map_confirm` | `axlis migrate map confirm` |
+| Skip a model | `migrate_map_skip` | `axlis migrate map skip` |
+| List the batches | `migrate_plan` | `axlis migrate plan` |
+| Show the changes | `migrate_convert_preview` | `axlis migrate convert` |
+| Write the changes | `migrate_convert_apply` | `axlis migrate convert --apply` |
+| Check converted classes | `migrate_check` | `axlis migrate check` |
+| See how far it is | `migrate_status` | `axlis migrate status` |
+
+The results of the commands say what they found and why. Read them, and do not guess at what they do not say. `axlis --help` and the [README of Axlis.Cli](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Cli/README.md) have the details. A long result of a tool ends with the `startLine` of its next part. Read all parts before you report.
+
+With the command line, run all commands from one folder, normally the root of the repository. The catalog and the mapping file `axlis-migration.json` are written and read there.
+
+## Order of work
+
+1. **Prepare.** Ask where the source code is and where the templates come from. Check that the project is in source control and has no open changes. If it has, ask before you go on.
+2. **Catalog.** Write it from the serialized items of the project, or ask the person for an export of the running site. See [references/catalog.md](references/catalog.md).
+3. **Scan.** Report how many models there are, what is unclear and what the kit does not support.
+4. **Map.** Write the mapping file. For each model that is still open, propose one template and give the reason. The person decides. Record each decision. See [references/decisions.md](references/decisions.md).
+5. **Plan.** Explain the next batch and what blocks it.
+6. **Preview.** Convert without writing. Show the changes, the blocked classes and the reasons.
+7. **Apply.** After a yes, write the changes. Name the same classes that the person saw. Then build the project, run its tests and run the check.
+8. **Finish the batch.** One batch is one commit or one pull request, together with the mapping file. Run the status and go back to step 5.
+
+## When to ask a person
+
+| Moment | Rule |
+|--------|------|
+| Recording a template, or skipping a model | Only for the models that the person named or agreed to. A list may be agreed to at once. A general "go on" is not a decision about a template. |
+| Writing the changes | Only for the classes whose changes the person has seen |
+| A class with its own logic | Show it, propose the change and wait |
+| A replacement for a base class, or an entry in `baseClasses` or `implementations` | Propose it and wait |
+| An error of the check, or a build that fails | Report it. Do not change the mapping file to make it pass. |
+
+These rules are the same with the server and with the command line. When the server is connected and does not offer a tool that records a decision or writes code, the person has not allowed it. Give them the command to run, and do not run it yourself.
+
+## Limits to tell the person
+
+- **Before the first write:** do not use converted classes on a real project yet. Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.
+- The scan reads only the model type of a view. Before the old library is removed, a person checks the views.
+- Synthesis models are counted and mapped, but not converted yet.

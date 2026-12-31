@@ -135,6 +135,27 @@ public sealed class ModelCheckerTests : IDisposable
         Assert.False(result.HasErrors);
     }
 
+    /// <summary>The standard template is not in an export of a project, and nothing of the project is behind it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MissingFieldWithOnlyTheStandardTemplateMissing_IsAnError(bool isStandardThere)
+    {
+        WriteCode(Template1 + "public class Row : ExtendedItem { public string A => GetField<TextField>(\"Gone\"); }");
+        var standard = TemplateCatalog.StandardTemplateId;
+        var row = Template(1, "Row", [standard]);
+        // With the standard template in the catalog, its own bases are still not there.
+        var catalog = new TemplateCatalog(isStandardThere
+            ? [row, new CatalogTemplate { Id = standard, Name = "Standard template", Path = "/sitecore/templates/System/Templates/Standard template", BaseTemplateIds = [Id(9)], Fields = [] }]
+            : [row]);
+
+        var result = ModelChecker.Check(Path.Combine(_folder, "src"), new MappingFile("src", "templates.json", []), catalog);
+
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(CheckLevel.Error, finding.Level);
+        Assert.DoesNotContain("base templates", finding.Text, StringComparison.Ordinal);
+    }
+
     /// <summary>A second field as a fallback is fine when the property also reads its own field.</summary>
     [Theory]
     [InlineData("Count", 0)]

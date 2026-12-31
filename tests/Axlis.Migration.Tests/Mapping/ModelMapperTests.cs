@@ -165,6 +165,17 @@ public sealed class ModelMapperTests : IDisposable
         Assert.Equal([new TemplateCandidate(Id(1), "/sitecore/templates/Project/Sample/Banner", 1, 3)], model.Candidates);
     }
 
+    /// <summary>A missing standard template is no reason why a field of the project is not there.</summary>
+    [Fact]
+    public void TheStandardTemplateAloneIsNoMissingBase()
+    {
+        var model = MapOne(
+            "[SitecoreType] public class Banner { public virtual string Missing { get; set; } }",
+            Template(1, "Banner", [TemplateCatalog.StandardTemplateId], Field(10, "Title")));
+
+        Assert.DoesNotContain("base templates", model.Reason, StringComparison.Ordinal);
+    }
+
     /// <summary>The name alone does not prove anything, and neither does a model whose properties are not all known.</summary>
     [Theory]
     [InlineData("public class Banner { }", "has no properties that read a field")]

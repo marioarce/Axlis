@@ -76,7 +76,9 @@ internal sealed class TemplateMatcher
         if (missing.Count > 0)
         {
             var names = string.Join(", ", missing.Select(property => Describe(property, template)));
-            var hint = _catalog.GetMissingBaseTemplateIds(template.Id).Count > 0
+            // A field of Sitecore itself is in the standard template, so for it that template counts too.
+            var isStandard = missing.Any(property => (property.FieldName ?? property.Property).StartsWith("__", StringComparison.Ordinal));
+            var hint = (isStandard ? _catalog.GetMissingBaseTemplateIds(template.Id).Count > 0 : _catalog.IsIncomplete(template.Id))
                 ? " The catalog does not have all base templates of this template."
                 : string.Empty;
             return Suggest(model, $"{start}, but these properties are not fields of the template: {names}.{hint}", candidates);

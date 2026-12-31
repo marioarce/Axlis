@@ -22,7 +22,7 @@ Writes the template catalog from the serialized items of a project:
 axlis migrate catalog <folder> [--output templates.json]
 ```
 
-It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and its subfolders. It prints how many templates and fields it wrote, the fields without a type, and the base templates that the folder does not have. `check` cannot be certain about the fields of a template with a missing base template.
+It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and its subfolders. It prints how many templates and fields it wrote, the fields without a type, and the base templates that the folder does not have. `check` cannot be certain about the fields of a template with a missing base template. The standard template of Sitecore does not count for this.
 
 Without any template the command fails and writes nothing. An existing file is replaced only when it is a catalog. To read a running site instead, use the script in [Axlis.Migration](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Migration/README.md).
 
@@ -225,7 +225,7 @@ It finds what the compiler cannot see, also in classes that you wrote by hand, a
 
 The template of a class comes from `[SitecoreTemplate]`, otherwise from the mapping file. Only `GetField` calls with a name that is written in the code are compared.
 
-Fields whose name starts with `__`, such as `__Updated`, are not reported as missing, because an export often lacks the standard template. When the catalog lacks base templates of a class, a missing field is a warning, not an error.
+Fields whose name starts with `__`, such as `__Updated`, are not reported as missing, because an export often lacks the standard template. When the catalog lacks base templates of a class, a missing field is a warning, not an error. The standard template of Sitecore does not count for this, because its fields are of Sitecore and not of the project.
 
 A base class without a template is compared with the templates of the classes that derive from it. A field is missing only when none of them has it, and it is reported once, for the class that has the member.
 

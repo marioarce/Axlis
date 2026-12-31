@@ -29,9 +29,9 @@ With the command line, run all commands from one folder, normally the root of th
 
 ## Order of work
 
-1. **Prepare.** Ask where the source code is and where the templates come from. Check that the project is in source control and has no open changes. If it has, ask before you go on.
+1. **Prepare.** Ask where the source code is and where the templates come from. Check that the project is in source control and has no open changes. If it has, ask before you go on. Converted classes need `Axlis.ORM.Core`. Check whether the projects with the models reference it, directly or through another `Axlis.ORM` package. If not, propose to add it and wait for a yes, before the first write.
 2. **Catalog.** Write it from the serialized items of the project, or ask the person for an export of the running site. See [references/catalog.md](references/catalog.md).
-3. **Scan.** Report how many models there are, what is unclear and what the kit does not support.
+3. **Scan.** Report how many models there are, what is unclear and what the kit does not support. If there are Synthesis models, say at once that they can be mapped and planned, but not converted yet.
 4. **Map.** Write the mapping file. For each model that is still open, propose one template and give the reason. The person decides. Record each decision. See [references/decisions.md](references/decisions.md).
 5. **Plan.** Explain the next batch and what blocks it.
 6. **Preview.** Convert without writing. Show the changes, the blocked classes and the reasons.

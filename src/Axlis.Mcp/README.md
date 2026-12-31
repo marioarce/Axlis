@@ -12,6 +12,10 @@ axlis-mcp [<root folder>] [--allow-decisions] [--allow-apply]
 
 Add it to your client as a server that runs this command. The root folder is the current folder by default. Name the folder of your project when your client starts servers somewhere else.
 
+## Skill
+
+The Skill [axlis-migration](https://github.com/marioarce/Axlis/tree/develop/skills/axlis-migration) tells an agent the order of work and when to ask you. It follows the [Agent Skills format](https://agentskills.io/specification), and it also works with the command line alone. Copy the folder `skills/axlis-migration` to where your agent reads skills, in your project or in your user folder. The documentation of your agent names that place.
+
 ## Tools
 
 | Tool | Command | Changes | Offered |

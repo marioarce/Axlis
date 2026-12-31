@@ -52,7 +52,7 @@ internal sealed class MigrationTools(RootFolder root, CommandRunner runner)
     }
 
     private static McpServerTool Tool(string name, Delegate method, string description, bool readOnly = false, bool destructive = false)
-        => McpServerTool.Create(method, new McpServerToolCreateOptions
+        => new RequiredValuesTool(McpServerTool.Create(method, new McpServerToolCreateOptions
         {
             Name = name,
             Description = description,
@@ -61,7 +61,7 @@ internal sealed class MigrationTools(RootFolder root, CommandRunner runner)
             // A second call with the same values gives the same files.
             Idempotent = true,
             OpenWorld = false,
-        });
+        }));
 
     private Task<CallToolResult> Scan(
         [Description(Folder)] string folder,

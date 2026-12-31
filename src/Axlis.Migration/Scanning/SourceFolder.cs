@@ -40,7 +40,8 @@ internal static class SourceFolder
         var pending = new Stack<string>([folder]);
         while (pending.TryPop(out var current))
         {
-            foreach (var file in Directory.EnumerateFiles(current))
+            // A link can lead to a file of another project, which 'convert' would then rewrite.
+            foreach (var file in Directory.EnumerateFiles(current).Where(file => !IsLink(file)))
             {
                 yield return file;
             }
@@ -51,6 +52,12 @@ internal static class SourceFolder
             }
         }
     }
+
+    /// <summary>
+    /// Whether a file or folder is a link. The attribute of a reparse point does not say that for files, because
+    /// the files of a cloud drive can have it too.
+    /// </summary>
+    public static bool IsLink(string path) => new FileInfo(path).LinkTarget != null;
 
     private static bool IsSkipped(DirectoryInfo folder)
         => folder.Name.StartsWith('.')

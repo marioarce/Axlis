@@ -77,7 +77,6 @@ internal sealed class ClassCheck
         CheckDirectives();
         var (baseName, oldBase) = FindBaseClass(place, out var replacement);
         var fields = _context.Catalog.GetAllFields(template.Id);
-        var missing = _context.Catalog.GetMissingBaseTemplateIds(template.Id).Count > 0;
 
         var allRemoved = new List<PropertyDeclarationSyntax>();
         foreach (var part in _parts)
@@ -87,7 +86,7 @@ internal sealed class ClassCheck
             var unmapped = new List<PropertyDeclarationSyntax>();
             foreach (var property in part.Members.OfType<PropertyDeclarationSyntax>())
             {
-                CheckProperty(property, fields, missing, replacement, properties, removed, unmapped);
+                CheckProperty(property, fields, template.Id, replacement, properties, removed, unmapped);
             }
 
             allRemoved.AddRange(removed);
@@ -315,7 +314,7 @@ internal sealed class ClassCheck
     private void CheckProperty(
         PropertyDeclarationSyntax syntax,
         IReadOnlyList<CatalogField> fields,
-        bool hasMissingBases,
+        Guid templateId,
         INamedTypeSymbol? replacement,
         List<PropertyEdit> properties,
         List<PropertyDeclarationSyntax> removed,
@@ -387,7 +386,9 @@ internal sealed class ClassCheck
             : fields.FirstOrDefault(candidate => candidate.Name.Equals(name ?? property.Name, StringComparison.OrdinalIgnoreCase));
         if (field == null)
         {
-            if (hasMissingBases)
+            // A field of Sitecore itself is in the standard template, so for it that template counts too.
+            var isStandard = (name ?? property.Name).StartsWith("__", StringComparison.Ordinal);
+            if (isStandard ? _context.Catalog.GetMissingBaseTemplateIds(templateId).Count > 0 : _context.Catalog.IsIncomplete(templateId))
             {
                 Block(place, $"The field of '{property.Name}' is not there, and the catalog lacks base templates. Export the catalog again.");
             }

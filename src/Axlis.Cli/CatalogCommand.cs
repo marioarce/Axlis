@@ -8,8 +8,6 @@ internal static class CatalogCommand
 {
     public const string DefaultName = "templates.json";
 
-    private static readonly Guid StandardTemplate = new("1930bbeb-7805-471a-a3be-4858ac7cf696");
-
     /// <summary>Reads the items of a folder and writes the catalog. Without a template it writes nothing.</summary>
     public static string Write(string folder, string file, CancellationToken cancellationToken)
     {
@@ -54,7 +52,7 @@ internal static class CatalogCommand
             .GroupBy(entry => entry.Id, entry => entry.Path)
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key.ToString("D"), StringComparer.Ordinal)
-            .Select(group => $"{group.Key:B}{(group.Key == StandardTemplate ? ", the standard template of Sitecore" : string.Empty)}: "
+            .Select(group => $"{group.Key:B}{(group.Key == TemplateCatalog.StandardTemplateId ? ", the standard template of Sitecore" : string.Empty)}: "
                 + $"used by {Count(group.Count(), "template")}, for example {group.First()}"));
         return text.ToString();
     }

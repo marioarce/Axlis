@@ -8,6 +8,12 @@ public sealed class TemplateCatalog
 {
     private readonly Dictionary<Guid, CatalogTemplate> _templatesById = [];
 
+    /// <summary>
+    /// The ID of the standard template of Sitecore, the base of nearly every template. Its fields start with
+    /// <c>__</c>, and an export of the templates of a project usually lacks it.
+    /// </summary>
+    public static Guid StandardTemplateId { get; } = new("1930bbeb-7805-471a-a3be-4858ac7cf696");
+
     /// <summary>Creates a catalog from templates in any order.</summary>
     /// <param name="templates">The templates, with only the fields that each one defines itself.</param>
     /// <exception cref="CatalogFormatException">An ID appears twice, or a value is missing.</exception>
@@ -108,8 +114,15 @@ public sealed class TemplateCatalog
     /// <exception cref="ArgumentException">The catalog does not have the template.</exception>
     public IReadOnlyList<Guid> GetMissingBaseTemplateIds(Guid templateId) => Walk(templateId).MissingIds;
 
+    /// <summary>
+    /// Whether fields that a project defines can be missing from <see cref="GetAllFields"/>. That is so when a
+    /// base template is missing that is not the standard template and is not reached only through it.
+    /// </summary>
+    internal bool IsIncomplete(Guid templateId) => Walk(templateId, StandardTemplateId).MissingIds.Count > 0;
+
     // Visits every template once, so circular and repeated base templates end.
-    private (List<CatalogTemplate> Templates, List<Guid> MissingIds) Walk(Guid templateId)
+    // The base template 'end' and what is only behind it are not followed and not listed as missing.
+    private (List<CatalogTemplate> Templates, List<Guid> MissingIds) Walk(Guid templateId, Guid? end = null)
     {
         if (!_templatesById.ContainsKey(templateId))
         {
@@ -122,7 +135,7 @@ public sealed class TemplateCatalog
         var pending = new Stack<Guid>([templateId]);
         while (pending.TryPop(out var id))
         {
-            if (!visited.Add(id))
+            if (!visited.Add(id) || (id == end && id != templateId))
             {
                 continue;
             }

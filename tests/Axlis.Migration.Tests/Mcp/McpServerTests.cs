@@ -170,6 +170,46 @@ public sealed class McpServerTests : IDisposable
         Assert.Contains("is outside the folder", text, StringComparison.Ordinal);
     }
 
+    /// <summary>The target of a link can go through another link that leads outside.</summary>
+    [Fact]
+    public async Task LinkThroughAnotherLink_IsRefused()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.Combine(_folder, "out", "sub"));
+        Directory.CreateSymbolicLink(Path.Combine(Root, "lk"), Path.Combine("..", "out"));
+        Directory.CreateSymbolicLink(Path.Combine(Root, "l1"), Path.Combine("lk", "sub"));
+        await using var session = await Session.StartAsync(Root);
+
+        var (text, isError) = await session.CallAsync("migrate_scan", ("folder", "l1"));
+
+        Assert.True(isError);
+        Assert.Contains("is outside the folder", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Links that lead to each other refuse the call, and the server goes on.</summary>
+    [Fact]
+    public async Task LinksInACircle_AreRefused()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateSymbolicLink(Path.Combine(Root, "a"), Path.Combine("b", "x"));
+        Directory.CreateSymbolicLink(Path.Combine(Root, "b"), Path.Combine("a", "y"));
+        await using var session = await Session.StartAsync(Root);
+
+        var (text, isError) = await session.CallAsync("migrate_scan", ("folder", "a"));
+
+        Assert.True(isError);
+        Assert.Contains("goes through more than 40 links", text, StringComparison.Ordinal);
+        Assert.False((await session.CallAsync("migrate_scan", ("folder", "src"))).IsError);
+    }
+
     /// <summary>A finding of 'check' is a result. A command that cannot run is an error.</summary>
     [Fact]
     public async Task Check_FindingsAreNotAnError()

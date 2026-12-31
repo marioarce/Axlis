@@ -5,6 +5,10 @@ internal sealed class RootFolder
 {
     private static readonly StringComparison Comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
+    private const int MostLinks = 40;
+
+    private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
+
     private readonly string _real;
 
     public RootFolder(string path)
@@ -36,21 +40,56 @@ internal sealed class RootFolder
             : throw new RefusedException($"'{path}' is outside the folder '{FullPath}', which the server works in.");
     }
 
-    // A link inside the root can point outside of it, so the check is about where a path really leads.
+    // A link inside the root can point outside of it, so the check is about where a path really leads. The target
+    // of a link can go through other links, so its parts are walked in the same way, as the system does it.
     private static string FollowLinks(string path)
     {
         var current = Path.GetPathRoot(path)!;
-        foreach (var part in path[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        var parts = new Stack<string>();
+        Push(path[current.Length..]);
+
+        for (var links = 0; parts.TryPop(out var part);)
         {
-            current = Path.Combine(current, part);
-            var info = new FileInfo(current);
-            if (info.LinkTarget != null)
+            if (part is "." or "..")
             {
-                current = info.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
+                current = part == "." ? current : Path.GetDirectoryName(current) ?? current;
+                continue;
             }
+
+            var next = Path.Combine(current, part);
+            var target = new FileInfo(next).LinkTarget;
+            if (target == null)
+            {
+                current = next;
+                continue;
+            }
+
+            // Links that lead to each other would never end.
+            if (++links > MostLinks)
+            {
+                throw new RefusedException($"'{path}' goes through more than {MostLinks} links.");
+            }
+
+            if (Path.IsPathRooted(target))
+            {
+                var root = Path.GetPathRoot(target)!;
+                current = Path.GetFullPath(root, Path.GetPathRoot(current)!);
+                target = target[root.Length..];
+            }
+
+            Push(target);
         }
 
         return current;
+
+        void Push(string rest)
+        {
+            var found = rest.Split(Separators, StringSplitOptions.RemoveEmptyEntries);
+            for (var index = found.Length - 1; index >= 0; index--)
+            {
+                parts.Push(found[index]);
+            }
+        }
     }
 }
 

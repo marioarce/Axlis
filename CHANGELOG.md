@@ -32,6 +32,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `axlis migrate check` in `Axlis.Cli`, which compares the Axlis classes of a project with the template catalog and exits with 1 on an error, such as a renamed field. `ModelChecker` in `Axlis.Migration` does the same for code.
 - `axlis migrate catalog` in `Axlis.Cli`, which writes the template catalog from the serialized items of a folder and lists fields without a type and base templates that are missing. It never replaces a file that is not a catalog.
 - `Axlis.Mcp` 0.1.0, an MCP server with the command `axlis-mcp`, which offers the `axlis migrate` commands to AI agents as tools. It works inside one folder, and records decisions and writes converted classes only when it is started with the options for that.
+- A Skill in `skills/axlis-migration` that guides an AI agent through a migration, with the server or with the command line alone.
 - `ISitecoreChildrenService` and `IItemChildrenLoader`, optional interfaces for custom services and loaders that return children page by page. Without them, an item with more children than were loaded returns `null` from `Axes.Children` when the built-in lazy loader is used.
 - `Axlis.ORM.Core` also targets `netstandard2.0`, so projects on .NET Framework 4.8 can use the model classes and field types. `ItemConverter`, the types that read GraphQL responses and `ItemTemplateField.JsonValue` are on .NET 8 only.
 - An `ItemTemplateField` constructor without the `JsonElement?` parameter.

@@ -233,8 +233,10 @@ public sealed class McpServerTests : IDisposable
     }
 
     /// <summary>A catalog holds no templates of a linked file or folder.</summary>
-    [Fact]
-    public async Task LinkedItems_AreNotInTheCatalog()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinkedItems_AreNotInTheCatalog(bool folder)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -244,8 +246,15 @@ public sealed class McpServerTests : IDisposable
         var outside = Path.Combine(_folder, "outside");
         SampleItems.Write(outside, ".yml", SampleItems.Unicorn);
         var items = Directory.CreateDirectory(Path.Combine(Root, "items")).FullName;
-        Directory.CreateSymbolicLink(Path.Combine(items, "folder"), outside);
-        File.CreateSymbolicLink(Path.Combine(items, "file.yml"), Directory.GetFiles(outside, "Banner.yml", SearchOption.AllDirectories).Single());
+        if (folder)
+        {
+            Directory.CreateSymbolicLink(Path.Combine(items, "folder"), outside);
+        }
+        else
+        {
+            File.CreateSymbolicLink(Path.Combine(items, "file.yml"), Directory.GetFiles(outside, "Banner.yml", SearchOption.AllDirectories).Single());
+        }
+
         await using var session = await Session.StartAsync(Root);
 
         var (text, isError) = await session.CallAsync("migrate_catalog", ("folder", "items"), ("output", "items.json"));

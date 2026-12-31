@@ -186,7 +186,10 @@ public sealed class ConvertedPropertyTests
         var code = $"{Usings}\n{Models}\npublic class New : ExtendedItem\n{{\n    public virtual {type} P{body}\n}}\n";
         using var stream = new MemoryStream();
         var result = MakeCompilation(Parse(code)).Emit(stream);
-        var problems = result.Diagnostics.Where(found => found.Severity >= DiagnosticSeverity.Warning).ToList();
+        // A newer runtime has newer assemblies than the ones Axlis.ORM.Core names (CS1701).
+        var problems = result.Diagnostics
+            .Where(found => found.Severity >= DiagnosticSeverity.Warning && found.Id is not ("CS1701" or "CS1702"))
+            .ToList();
         Assert.True(problems.Count == 0, string.Join('\n', problems) + "\n" + code);
         return new CompiledProperty(Assembly.Load(stream.ToArray()).GetType("New")!.GetProperty("P")!);
     }

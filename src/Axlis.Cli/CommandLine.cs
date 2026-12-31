@@ -22,6 +22,7 @@ public static class CommandLine
     private const string Help = """
         Usage:
           axlis migrate scan <folder> [--json]
+          axlis migrate catalog <folder> [--output <file>]
           axlis migrate map <folder> --catalog <file> [--file <file>] [--json]
           axlis migrate map confirm <model> <template ID or path> [--file <file>]
           axlis migrate map skip <model> [--file <file>]
@@ -33,6 +34,8 @@ public static class CommandLine
         scan     Counts the model classes in the C# files of a folder, by library, with their
                  property types, their own logic and the calls to the old library. Lists what the
                  code alone does not answer. It only reads.
+        catalog  Writes the template catalog from the serialized items of a folder (Unicorn,
+                 Sitecore CLI or TDS). It never replaces a file that is not a catalog.
         map      Finds the template of each model and writes the mapping file. Keeps the decisions
                  that are already in the file. It never changes code.
         confirm  Records the template that a person chose for a model.
@@ -49,6 +52,7 @@ public static class CommandLine
 
         Options:
           --catalog <file>  The template catalog.
+          --output <file>   The catalog to write. The default is templates.json in the current folder.
           --file <file>     The mapping file. The default is axlis-migration.json in the current folder.
           --size <number>   The most models in a batch. The default is 10.
           --apply           Writes the converted files.
@@ -117,6 +121,7 @@ public static class CommandLine
     private static string Run(string[] args, CancellationToken cancellationToken) => args switch
     {
         ["migrate", "scan", .. var rest] => Scan(Arguments.Parse(rest, "--json"), cancellationToken),
+        ["migrate", "catalog", .. var rest] => Catalog(Arguments.Parse(rest, "--output="), cancellationToken),
         ["migrate", "map", "confirm", .. var rest] => Confirm(Arguments.Parse(rest, "--file="), cancellationToken),
         ["migrate", "map", "skip", .. var rest] => Skip(Arguments.Parse(rest, "--file="), cancellationToken),
         ["migrate", "map", .. var rest] => Map(Arguments.Parse(rest, "--catalog=", "--file=", "--json"), cancellationToken),
@@ -131,6 +136,12 @@ public static class CommandLine
     {
         var report = CodeScanner.ScanFolder(GetValues(arguments, 1, "The command needs one folder.")[0], cancellationToken);
         return arguments.Has("--json") ? ReportWriter.ToJson(report) : ReportWriter.ToText(report);
+    }
+
+    private static string Catalog(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var folder = GetValues(arguments, 1, "The command needs one folder.")[0];
+        return CatalogCommand.Write(folder, arguments.Get("--output") ?? CatalogCommand.DefaultName, cancellationToken);
     }
 
     private static string Map(Arguments arguments, CancellationToken cancellationToken)

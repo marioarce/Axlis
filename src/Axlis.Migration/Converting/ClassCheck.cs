@@ -103,6 +103,7 @@ internal sealed class ClassCheck
             }
         }
 
+        CheckBrackets();
         if (replacement != null && oldBase != null && !SymbolEqualityComparer.Default.Equals(replacement, oldBase))
         {
             CheckOverrides(oldBase, replacement, allRemoved);
@@ -111,6 +112,33 @@ internal sealed class ClassCheck
         foreach (var member in _context.Code.Report.Models.First(model => model.Name == _type.ToDisplayString()).OwnLogic)
         {
             Note(place, $"'{member}' has code of its own. It did not change.");
+        }
+    }
+
+    // The brackets of an attribute are written again, and a removed property goes as a whole.
+    private void CheckBrackets()
+    {
+        foreach (var edit in _plan.Edits)
+        {
+            var lists = ClassEditor.GetOldAttributes(edit, _context.ModelOf(edit.Syntax.SyntaxTree))
+                .Select(attribute => (AttributeListSyntax)attribute.Parent!)
+                .Distinct();
+            foreach (var list in lists)
+            {
+                if (ClassEditor.FindProblem(list) is { } problem)
+                {
+                    Block(list.GetLocation(), problem);
+                }
+            }
+
+            foreach (var property in edit.Removed)
+            {
+                if (property.DescendantTrivia().Any(trivia => trivia.SpanStart > property.SpanStart && trivia.Span.End < property.Span.End
+                    && (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))))
+                {
+                    Block(property.Identifier.GetLocation(), $"There is a comment inside '{property.Identifier.ValueText}', which is removed, and the comment would be lost.");
+                }
+            }
         }
     }
 

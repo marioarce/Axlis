@@ -158,7 +158,8 @@ public sealed class ModelConverterTests : IDisposable
 
     /// <summary>The new base class of 'baseClasses' has to take what the old class filled from the item.</summary>
     [Theory]
-    [InlineData("private string _language; public string Language { get { return _language; } private set { _language = value; } }", ConversionState.Converted)]
+    [InlineData("private string _language; public string Language { get { return _language; } set { _language = value; } }", ConversionState.Converted)]
+    [InlineData("private string _language; public string Language { get { return _language; } private set { _language = value; } }", ConversionState.Blocked)]
     [InlineData("public string Language => \"en\";", ConversionState.Blocked)]
     public void ItemProperty_NeedsTheSetterInTheNewBase(string member, ConversionState expected)
     {
@@ -176,6 +177,45 @@ public sealed class ModelConverterTests : IDisposable
 
         var model = Assert.Single(result.Models);
         Assert.True(expected == model.State, string.Join(" ", model.Reasons.Select(reason => reason.Text)));
+    }
+
+    /// <summary>A project with a base class of its own gets the replacement, and the result compiles.</summary>
+    [Fact]
+    public void Project_WithItsOwnBaseClass_Compiles()
+    {
+        Write($$"""
+            namespace N {
+            using System;
+            public interface ILegacy { Guid Id { get; set; } string Url { get; set; } }
+            public class LegacyBase : ILegacy { public virtual Guid Id { get; set; } public virtual string Url { get; set; } }
+            public class ProjectItem : ExtendedItem, ILegacy
+            {
+                public new virtual Guid Id
+                {
+                    get => TryGetOverride(out Guid value) ? value : Guid.TryParse(base.Id, out var id) ? id : Guid.Empty;
+                    set => SetOverride(value);
+                }
+
+                public virtual string Url
+                {
+                    get => TryGetOverride(out string value) ? value : Path;
+                    set => SetOverride(value);
+                }
+            }
+            {{Class("Row : LegacyBase", 1, "public override string Url { get; set; } public virtual string Title { get; set; }")}}
+            }
+            """);
+        var mapping = Map();
+        mapping = new MappingFile(mapping.Source, mapping.Catalog, mapping.Models, [new BaseClassMapping("N.LegacyBase", "N.ProjectItem")], []);
+
+        var result = Convert(mapping, ["N.Row"]);
+        var model = Assert.Single(result.Models);
+        Assert.True(model.State == ConversionState.Converted, string.Join(" ", model.Reasons.Select(reason => reason.Text)));
+        result.Save(_folder);
+        // The old base class stays until the last class has left it.
+        var path = Path.Combine(_folder, "Models.cs");
+        Assert.Contains("class Row : ProjectItem", File.ReadAllText(path));
+        AssertCompiles();
     }
 
     /// <summary>A base class that 'baseClasses' replaces is not work that waits.</summary>

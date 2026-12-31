@@ -2,6 +2,7 @@ using Axlis.Migration.Catalog;
 using Axlis.Migration.Mapping;
 using Axlis.Migration.Scanning;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Axlis.Migration.Converting;
@@ -73,34 +74,103 @@ internal sealed class ClassCheck
 
         CheckClassRules(place);
         CheckDerivedClasses(place);
+        CheckDirectives();
         var (baseName, oldBase) = FindBaseClass(place, out var replacement);
         var fields = _context.Catalog.GetAllFields(template.Id);
         var missing = _context.Catalog.GetMissingBaseTemplateIds(template.Id).Count > 0;
 
+        var allRemoved = new List<PropertyDeclarationSyntax>();
         foreach (var part in _parts)
         {
             var properties = new List<PropertyEdit>();
             var removed = new List<PropertyDeclarationSyntax>();
+            var unmapped = new List<PropertyDeclarationSyntax>();
             foreach (var property in part.Members.OfType<PropertyDeclarationSyntax>())
             {
-                CheckProperty(property, fields, missing, replacement, properties, removed);
+                CheckProperty(property, fields, missing, replacement, properties, removed, unmapped);
             }
+
+            allRemoved.AddRange(removed);
 
             CheckConstructors(part);
             NoteSerializers(part);
             var named = oldBase == null ? null : part.BaseList?.Types.FirstOrDefault(type => IsBaseClass(type));
             var changesBase = baseName != null && (named != null || (oldBase == null && part == main));
-            if (part == main || changesBase || properties.Count > 0 || removed.Count > 0)
+            if (part == main || changesBase || properties.Count > 0 || removed.Count > 0 || unmapped.Count > 0)
             {
                 _plan.Edits.Add(new ClassEdit(
-                    part, part == main ? template.Id : null, changesBase ? baseName : null, named, properties, removed));
+                    part, part == main ? template.Id : null, changesBase ? baseName : null, named, properties, removed, unmapped));
             }
+        }
+
+        if (replacement != null && oldBase != null && !SymbolEqualityComparer.Default.Equals(replacement, oldBase))
+        {
+            CheckOverrides(oldBase, replacement, allRemoved);
         }
 
         foreach (var member in _context.Code.Report.Models.First(model => model.Name == _type.ToDisplayString()).OwnLogic)
         {
             Note(place, $"'{member}' has code of its own. It did not change.");
         }
+    }
+
+    // Only one branch of a condition is read, so the others would keep their old properties.
+    private void CheckDirectives()
+    {
+        foreach (var part in _parts)
+        {
+            var directive = part.DescendantTrivia().FirstOrDefault(trivia => trivia.IsKind(SyntaxKind.IfDirectiveTrivia)
+                && trivia.SpanStart > part.OpenBraceToken.SpanStart && trivia.SpanStart < part.CloseBraceToken.Span.End);
+            if (directive != default)
+            {
+                Block(directive.GetLocation(), "There is an '#if' inside the class, and only one of its branches would be converted.");
+            }
+        }
+    }
+
+    // An override needs a member to override in the new base class as well.
+    private void CheckOverrides(INamedTypeSymbol oldBase, INamedTypeSymbol replacement, List<PropertyDeclarationSyntax> removed)
+    {
+        var oldChain = BaseTypes(_type)
+            .Where(type => type.SpecialType != SpecialType.System_Object && !_context.Code.Models.ContainsKey(type)
+                || SymbolEqualityComparer.Default.Equals(type, oldBase.OriginalDefinition))
+            .ToHashSet<ISymbol>(SymbolEqualityComparer.Default);
+        var gone = removed.Select(property => property.Identifier.ValueText).ToHashSet(StringComparer.Ordinal);
+        foreach (var member in _type.GetMembers().Where(member => member.IsOverride && !member.IsImplicitlyDeclared))
+        {
+            var overridden = member switch
+            {
+                IPropertySymbol property => property.OverriddenProperty,
+                IMethodSymbol { MethodKind: MethodKind.Ordinary } method => method.OverriddenMethod,
+                IEventSymbol @event => @event.OverriddenEvent,
+                _ => (ISymbol?)null,
+            };
+            if (overridden == null || !oldChain.Contains(overridden.ContainingType.OriginalDefinition) || gone.Contains(member.Name))
+            {
+                continue;
+            }
+
+            if (!CanOverride(replacement, member))
+            {
+                Block(member.Locations[0], $"'{member.Name}' overrides a member that '{replacement.ToDisplayString()}' does not have as virtual.");
+            }
+        }
+    }
+
+    private static bool CanOverride(INamedTypeSymbol replacement, ISymbol member)
+    {
+        for (var type = replacement; type != null; type = type.BaseType)
+        {
+            var found = type.GetMembers(member.Name).FirstOrDefault(candidate => candidate.Kind == member.Kind
+                && (candidate is not IMethodSymbol method || method.Parameters.Select(parameter => parameter.Type.ToDisplayString())
+                    .SequenceEqual(((IMethodSymbol)member).Parameters.Select(parameter => parameter.Type.ToDisplayString()))));
+            if (found != null)
+            {
+                return (found.IsVirtual || found.IsAbstract || found.IsOverride) && !found.IsSealed;
+            }
+        }
+
+        return false;
     }
 
     private bool IsBaseClass(BaseTypeSyntax type)
@@ -163,6 +233,12 @@ internal sealed class ClassCheck
                 return (null, parent);
             }
 
+            if (parent.IsGenericType || replacement.IsGenericType)
+            {
+                Block(place, $"'{name}' is generic, and a generic base class cannot be replaced yet. Give the class a base class without type parameters.");
+                return (null, parent);
+            }
+
             if (!replacement.AllInterfaces.Any(type => KnownLibraries.Is(type, "Axlis.ORM.IExtendedItem")))
             {
                 Block(place, $"'{entry.To}' has to derive from 'ExtendedItem'.");
@@ -187,9 +263,13 @@ internal sealed class ClassCheck
             {
                 replacement = parent;
             }
-            else
+            else if (_context.Mapping.Models.Any(model => model.Model == name && model.State is MappingState.Matched or MappingState.Confirmed))
             {
                 Block(place, $"Its base class '{name}' is not converted and not in this run.");
+            }
+            else
+            {
+                Block(place, $"Its base class '{name}' has no template. If it is a base class of your own, {ReplaceBase(name)}");
             }
 
             return (null, parent);
@@ -197,9 +277,12 @@ internal sealed class ClassCheck
 
         Block(place, parent is IErrorTypeSymbol
             ? $"The folder does not have its base class '{parent.Name}'."
-            : $"Its base class '{name}' needs a new one. Write it, and add {{ \"from\": \"{name}\", \"to\": \"...\" }} to 'baseClasses' in the mapping file.");
+            : $"Its base class '{name}' needs a new one. To do that, {ReplaceBase(name)}");
         return (null, parent);
     }
+
+    private static string ReplaceBase(string name)
+        => $"write its replacement, and add {{ \"from\": \"{name}\", \"to\": \"...\" }} to 'baseClasses' in the mapping file.";
 
     private void CheckProperty(
         PropertyDeclarationSyntax syntax,
@@ -207,7 +290,8 @@ internal sealed class ClassCheck
         bool hasMissingBases,
         INamedTypeSymbol? replacement,
         List<PropertyEdit> properties,
-        List<PropertyDeclarationSyntax> removed)
+        List<PropertyDeclarationSyntax> removed,
+        List<PropertyDeclarationSyntax> unmapped)
     {
         var model = _context.ModelOf(syntax.SyntaxTree);
         var property = (IPropertySymbol)model.GetDeclaredSymbol(syntax)!;
@@ -217,13 +301,16 @@ internal sealed class ClassCheck
             return;
         }
 
-        var attribute = AttributeReader.GetPropertyAttribute(property)
+        // An override without its own attribute has the one of the property that it overrides.
+        var attribute = Overridden(property).Select(AttributeReader.GetPropertyAttribute).FirstOrDefault(found => found != null)
             ?? _type.AllInterfaces.SelectMany(type => type.GetMembers(property.Name).OfType<IPropertySymbol>())
                 .Select(AttributeReader.GetPropertyAttribute)
                 .FirstOrDefault(found => found != null);
         var isMapped = _context.Code.Maps.Read(_type).Properties.TryGetValue(property.Name, out var mapped);
-        if ((isMapped && mapped == null) || Is(attribute, "SitecoreIgnoreAttribute"))
+        // An abstract property has no body to change. Both lose their Glass Mapper attributes.
+        if ((isMapped && mapped == null) || Is(attribute, "SitecoreIgnoreAttribute") || property.IsAbstract)
         {
+            unmapped.Add(syntax);
             return;
         }
 
@@ -349,9 +436,16 @@ internal sealed class ClassCheck
                 && member.Type.ToDisplayString(NullableFlowState.None) == type
                 && (property.SetMethod == null || member.SetMethod != null)
             : property.Name is "Id" or "Name" or "Path" && type.TrimEnd('?') == "string" && property.SetMethod == null;
+        // Code that sets the property today has to reach the new setter.
+        if (fits && property.SetMethod is { } old && member?.SetMethod is { } replaced)
+        {
+            var needed = old.DeclaredAccessibility == Accessibility.Private ? Accessibility.Protected : old.DeclaredAccessibility;
+            fits = replaced.DeclaredAccessibility >= needed;
+        }
+
         if (!fits || meaning != property.Name)
         {
-            var accessors = property.SetMethod == null ? "{ get; }" : "{ get; set; }";
+            var accessors = property.SetMethod == null ? "{ get; }" : "{ get; set; } (the setter as accessible as now)";
             Block(place, $"'{property.Name}' is filled from the item. The new base class needs 'public {type} {property.Name} {accessors}' that gives the {meaning} of the item.");
             return;
         }
@@ -418,6 +512,14 @@ internal sealed class ClassCheck
     }
 
     private static bool Is(AttributeData? attribute, string name) => attribute != null && KnownLibraries.Is(attribute.AttributeClass, GlassAttributes + name);
+
+    private static IEnumerable<IPropertySymbol> Overridden(IPropertySymbol property)
+    {
+        for (var current = property; current != null; current = current.OverriddenProperty)
+        {
+            yield return current;
+        }
+    }
 
     private static IEnumerable<INamedTypeSymbol> BaseTypes(INamedTypeSymbol type)
     {

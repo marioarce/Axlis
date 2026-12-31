@@ -24,13 +24,15 @@ internal sealed record PropertyEdit(PropertyDeclarationSyntax Syntax, CatalogFie
 /// <param name="OldBaseClass">The base class to replace, or <c>null</c> when this part names none.</param>
 /// <param name="Properties">The properties to convert.</param>
 /// <param name="Removed">The properties that the new base class already has.</param>
+/// <param name="Unmapped">The properties that stay and only lose their Glass Mapper attributes.</param>
 internal sealed record ClassEdit(
     ClassDeclarationSyntax Syntax,
     Guid? TemplateId,
     string? BaseClass,
     BaseTypeSyntax? OldBaseClass,
     IReadOnlyList<PropertyEdit> Properties,
-    IReadOnlyList<PropertyDeclarationSyntax> Removed);
+    IReadOnlyList<PropertyDeclarationSyntax> Removed,
+    IReadOnlyList<PropertyDeclarationSyntax>? Unmapped = null);
 
 /// <summary>Changes the text of the classes in one file, and nothing else.</summary>
 internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel model, FileNames names)
@@ -42,7 +44,7 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
 
     /// <summary>The Glass Mapper attributes of a class and of the properties to convert.</summary>
     public static IEnumerable<AttributeSyntax> GetOldAttributes(ClassEdit edit, SemanticModel model)
-        => edit.Properties.Select(property => property.Syntax).Concat(edit.Removed)
+        => edit.Properties.Select(property => property.Syntax).Concat(edit.Removed).Concat(edit.Unmapped ?? [])
             .Select(property => property.AttributeLists)
             .Prepend(edit.Syntax.AttributeLists)
             .SelectMany(lists => lists)
@@ -84,6 +86,11 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
         foreach (var property in edit.Removed)
         {
             Remove(property);
+        }
+
+        foreach (var property in edit.Unmapped ?? [])
+        {
+            ChangeAttributes(property, property.AttributeLists, string.Empty, null);
         }
     }
 

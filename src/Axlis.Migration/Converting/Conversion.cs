@@ -257,7 +257,9 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 && SymbolEqualityComparer.Default.Equals((ModelReader.GetElementType(use.Argument) ?? use.Argument).OriginalDefinition, type))
             .Select(use => new ConversionNote(
                 CodeScanner.ToCodeLocation(use.Location),
-                $"Code asks Glass Mapper for '{type.Name}'. This works only with the bridge."));
+                KnownLibraries.Is(use.Parameter.DeclaringType, "Glass.Mapper.Sc.Maps.SitecoreGlassMap")
+                    ? $"Delete the map class of '{type.Name}'. Glass Mapper does not fill a converted class through it."
+                    : $"Code asks Glass Mapper for '{type.Name}'. This works only with the bridge."));
         var properties = _context.Code.Report.Models
             .Where(model => !model.IsConverted && !_context.Run.Any(converted => converted.ToDisplayString() == model.Name))
             .SelectMany(model => model.References

@@ -6,12 +6,25 @@ The `axlis` command line tool of the [Axlis](https://github.com/marioarce/Axlis)
 
 This is an early version. Its commands prepare the migration of a project, and only `convert --apply` changes code:
 
-1. `scan` counts the models.
-2. `map` finds the template of each model.
-3. `plan` puts the models in batches, in the order to convert them.
-4. `convert` rewrites the classes of a batch.
-5. `check` compares the converted classes with the catalog.
-6. `status` shows how far the migration is.
+1. `catalog` lists the templates of the project.
+2. `scan` counts the models.
+3. `map` finds the template of each model.
+4. `plan` puts the models in batches, in the order to convert them.
+5. `convert` rewrites the classes of a batch.
+6. `check` compares the converted classes with the catalog.
+7. `status` shows how far the migration is.
+
+## `axlis migrate catalog`
+
+Writes the template catalog from the serialized items of a project:
+
+```
+axlis migrate catalog <folder> [--output templates.json]
+```
+
+It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and its subfolders. It prints how many templates and fields it wrote, the fields without a type, and the base templates that the folder does not have. `check` cannot be certain about the fields of a template with a missing base template.
+
+Without any template the command fails and writes nothing. An existing file is replaced only when it is a catalog. To read a running site instead, use the script in [Axlis.Migration](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Migration/README.md).
 
 ## `axlis migrate scan`
 
@@ -55,7 +68,7 @@ axlis migrate map confirm <model> <template ID or path> [--file axlis-migration.
 axlis migrate map skip <model> [--file axlis-migration.json]
 ```
 
-It compares the models of the scan with a template catalog. The README of [Axlis.Migration](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Migration/README.md) shows how to make one. `map` writes only the mapping file and never changes code. Keep the mapping file in source control, because it holds the decisions of your team.
+It compares the models of the scan with a template catalog. `catalog` makes one, and so does the script in [Axlis.Migration](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Migration/README.md). `map` writes only the mapping file and never changes code. Keep the mapping file in source control, because it holds the decisions of your team.
 
 | State | Set by | Meaning |
 |-------|--------|---------|

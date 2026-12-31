@@ -28,6 +28,7 @@ public static class CommandLine
           axlis migrate plan [--file <file>] [--size <number>] [--json]
           axlis migrate status [--file <file>] [--json]
           axlis migrate convert [<model> ...] [--file <file>] [--apply] [--json]
+          axlis migrate check [--file <file>] [--json]
 
         scan     Counts the model classes in the C# files of a folder, by library, with their
                  property types, their own logic and the calls to the old library. Lists what the
@@ -43,6 +44,8 @@ public static class CommandLine
                  batch of the plan. It shows the changes, and writes them only with --apply.
                  Do not use it on a real project yet: Glass Mapper and Axlis.ORM have not been
                  tested side by side on a Sitecore site.
+        check    Compares the Axlis.ORM classes with the template catalog, and lists what still
+                 needs the old library. It only reads.
 
         Options:
           --catalog <file>  The template catalog.
@@ -55,7 +58,7 @@ public static class CommandLine
 
         Exit codes:
           0  The command is complete, also when it lists something that a person has to check.
-          1  The command failed.
+          1  The command failed, or 'check' found an error.
           2  The arguments are not valid.
 
         """;
@@ -82,6 +85,14 @@ public static class CommandLine
 
         try
         {
+            // 'check' is made for build pipelines, so an error in the code fails it.
+            if (args is ["migrate", "check", .. var rest])
+            {
+                var (text, hasErrors) = Check(Arguments.Parse(rest, "--file=", "--json"), cancellationToken);
+                output.Write(text);
+                return hasErrors ? Failed : Success;
+            }
+
             output.Write(Run(args, cancellationToken));
             return Success;
         }
@@ -161,6 +172,12 @@ public static class CommandLine
         var mapping = MappingStore.Load(file);
         var status = MigrationPlanner.GetStatus(MappingStore.Scan(mapping, file, cancellationToken), mapping);
         return arguments.Has("--json") ? PlanWriter.ToJson(status) : PlanWriter.ToText(status);
+    }
+
+    private static (string Text, bool HasErrors) Check(Arguments arguments, CancellationToken cancellationToken)
+    {
+        GetValues(arguments, 0, "The command takes no folder. The mapping file names it.");
+        return CheckCommand.Check(GetMappingFile(arguments), arguments.Has("--json"), cancellationToken);
     }
 
     private static string Convert(Arguments arguments, CancellationToken cancellationToken)

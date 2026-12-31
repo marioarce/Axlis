@@ -37,6 +37,9 @@ public static class ModelChecker
         ["DateField"] = ["Date", "Datetime"],
     };
 
+    // These store the name of an item, not its ID, so a field class that expects IDs reads nothing.
+    private static readonly string[] NameTypes = ["Droplist", "Grouped Droplist"];
+
     private sealed class Checker(ScannedCode code, MappingFile mapping, TemplateCatalog catalog)
     {
         private readonly Dictionary<SyntaxTree, SemanticModel> _models = [];
@@ -50,26 +53,44 @@ public static class ModelChecker
                 .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal)
                 .ToList();
             var templates = classes.ToDictionary(type => type, GetTemplateId, (IEqualityComparer<INamedTypeSymbol>)SymbolEqualityComparer.Default);
-            var covered = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            var found = new Dictionary<INamedTypeSymbol, CatalogTemplate>(SymbolEqualityComparer.Default);
             foreach (var type in classes)
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 if (templates[type] is { } id && FindTemplate(type, id) is { } template)
                 {
-                    CheckClass(type, template);
-                    covered.UnionWith(Chain(type));
+                    found.Add(type, template);
                 }
             }
 
-            // A base class is checked with the classes that derive from it. Without any, nothing was compared.
-            foreach (var type in classes.Where(type => templates[type] == null && !covered.Contains(type)))
+            foreach (var type in classes)
             {
-                if (GetMembers(type, inherited: false).Any(member => FieldCalls(member).Any()))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (templates[type] != null)
+                {
+                    if (found.TryGetValue(type, out var own))
+                    {
+                        CheckClass(type, [own], isOwn: true);
+                    }
+
+                    continue;
+                }
+
+                // A base class without a template is compared with the templates of the classes that derive from it.
+                var derived = found.Where(entry => Chain(entry.Key).Contains(type, SymbolEqualityComparer.Default))
+                    .OrderBy(entry => entry.Key.ToDisplayString(), StringComparer.Ordinal)
+                    .Select(entry => entry.Value)
+                    .ToList();
+                if (derived.Count > 0)
+                {
+                    CheckClass(type, derived, isOwn: false);
+                }
+                else if (GetMembers(type).Any(member => FieldCalls(member).Any()))
                 {
                     Add(CheckLevel.Information, type, type.Locations[0], "It has no template, so its fields were not checked.");
                 }
             }
 
+            CheckHalfConverted();
             CheckSharedTemplates(templates);
             CheckOldUses(classes);
             return new CheckResult
@@ -109,50 +130,54 @@ public static class ModelChecker
             return null;
         }
 
-        private void CheckClass(INamedTypeSymbol type, CatalogTemplate template)
+        // Checks the members that a class declares. A field is missing only if none of the templates has it.
+        private void CheckClass(INamedTypeSymbol type, List<CatalogTemplate> templates, bool isOwn)
         {
-            var fields = catalog.GetAllFields(template.Id);
-            var incomplete = catalog.GetMissingBaseTemplateIds(template.Id).Count > 0
+            var fields = templates.Select(template => catalog.GetAllFields(template.Id)).ToList();
+            var incomplete = templates.Any(template => catalog.GetMissingBaseTemplateIds(template.Id).Count > 0)
                 ? " The catalog lacks base templates, so export it again first."
                 : string.Empty;
-            foreach (var member in GetMembers(type, inherited: true))
+            var missing = isOwn ? "The template has no field" : "No template of a derived class has the field";
+            foreach (var member in GetMembers(type))
             {
                 var property = member as IPropertySymbol;
                 var attribute = property?.GetAttributes().FirstOrDefault(
                     found => KnownLibraries.Is(found.AttributeClass, "Axlis.ORM.Attributes.SitecoreFieldAttribute"));
                 var (name, id) = attribute == null ? (null, null) : code.Attributes.GetField(attribute);
-                var calls = FieldCalls(member).ToList();
                 if (property != null && IsAuto(property))
                 {
                     if (attribute != null)
                     {
                         Add(CheckLevel.Error, type, property.Locations[0], $"'{property.Name}' has '[SitecoreField]' and no code. Nothing fills it.");
                     }
-                    else if (Find(fields, property.Name) != null)
+                    else if (FindAll(fields, property.Name).Count > 0)
                     {
                         Add(CheckLevel.Error, type, property.Locations[0],
                             $"The template has a field '{property.Name}', but '{property.Name}' has no code. Nothing fills it.");
                     }
                 }
 
-                CatalogField? declared = null;
+                List<CatalogField> declared = [];
                 if (attribute != null)
                 {
                     var wanted = name ?? property!.Name;
-                    var byId = Guid.TryParse(id, out var parsed) ? fields.FirstOrDefault(field => field.Id == parsed) : null;
-                    declared = byId ?? Find(fields, wanted);
-                    if (declared == null)
+                    declared = FindAll(fields, wanted);
+                    var renamed = Guid.TryParse(id, out var parsed)
+                        ? fields.SelectMany(list => list).FirstOrDefault(field => field.Id == parsed)
+                        : null;
+                    if (declared.Count == 0 && renamed != null)
                     {
-                        Add(CheckLevel.Error, type, property!.Locations[0], $"The template has no field '{wanted}'{(id == null ? string.Empty : $" or '{id}'")}.{incomplete}");
-                    }
-                    else if (byId != null && !byId.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
-                    {
+                        declared = [renamed];
                         Add(CheckLevel.Error, type, property!.Locations[0],
-                            $"The field '{wanted}' is now called '{byId.Name}'. Fields are read by name, so '{property.Name}' is empty.");
+                            $"The field '{wanted}' is now called '{renamed.Name}'. Fields are read by name, so '{property.Name}' is empty.");
+                    }
+                    else if (declared.Count == 0)
+                    {
+                        Add(CheckLevel.Error, type, property!.Locations[0], $"{missing} '{wanted}'{(id == null ? string.Empty : $" or '{id}'")}.{incomplete}");
                     }
                 }
 
-                foreach (var (fieldName, fieldClass, place) in calls)
+                foreach (var (fieldName, fieldClass, place) in FieldCalls(member))
                 {
                     var same = name != null && fieldName.Equals(name, StringComparison.OrdinalIgnoreCase);
                     if (name != null && !same)
@@ -160,21 +185,38 @@ public static class ModelChecker
                         Add(CheckLevel.Error, type, place, $"'{property!.Name}' names the field '{name}' in '[SitecoreField]' and '{fieldName}' in 'GetField'.");
                     }
 
-                    var field = same ? declared : Find(fields, fieldName);
-                    if (field == null)
+                    var matches = same ? declared : FindAll(fields, fieldName);
+                    if (matches.Count == 0)
                     {
                         if (!same)
                         {
-                            Add(CheckLevel.Error, type, place, $"The template has no field '{fieldName}'.{incomplete}");
+                            Add(CheckLevel.Error, type, place, $"{missing} '{fieldName}'.{incomplete}");
                         }
                     }
-                    else if (fieldClass != null && !Fits(fieldClass, field.Type))
+                    else if (fieldClass != null && matches.FirstOrDefault(field => !Fits(fieldClass, field.Type)) is { } wrong)
                     {
-                        Add(CheckLevel.Error, type, place, $"'{fieldClass}' does not fit the field '{field.Name}' of the type '{field.Type}'.");
+                        Add(CheckLevel.Error, type, place, $"'{fieldClass}' does not fit the field '{wrong.Name}' of the type '{wrong.Type}'.");
                     }
                 }
             }
         }
+
+        // A class below an Axlis class that was not converted itself: nothing fills its properties.
+        private void CheckHalfConverted()
+        {
+            var open = code.Usage.DeclaredTypes
+                .Where(type => type.TypeKind == TypeKind.Class && !ModelReader.IsConverted(type)
+                    && type.AllInterfaces.Any(parent => KnownLibraries.Is(parent, "Axlis.ORM.IExtendedItem")))
+                .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            foreach (var type in open)
+            {
+                Add(CheckLevel.Error, type, type.Locations[0],
+                    "It derives from an Axlis class but is not converted, so its own properties stay empty. Run 'axlis migrate convert' for it.");
+            }
+        }
+
+        private static List<CatalogField> FindAll(List<IReadOnlyList<CatalogField>> fields, string name)
+            => fields.Select(list => Find(list, name)).OfType<CatalogField>().ToList();
 
         private static CatalogField? Find(IReadOnlyList<CatalogField> fields, string name)
             => fields.FirstOrDefault(field => field.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -184,7 +226,8 @@ public static class ModelChecker
         {
             var kind = FieldTypes.GetKind(type);
             var isKnown = kind is not (FieldKind.Unknown or FieldKind.Other)
-                || OtherTypes.Values.Any(types => types.Contains(type, StringComparer.OrdinalIgnoreCase));
+                || OtherTypes.Values.Any(types => types.Contains(type, StringComparer.OrdinalIgnoreCase))
+                || NameTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
             if (!isKnown)
             {
                 return true;
@@ -210,13 +253,11 @@ public static class ModelChecker
             }
         }
 
-        // The members that have code of the project. A member replaces the one of the same name further down.
-        private IEnumerable<ISymbol> GetMembers(INamedTypeSymbol type, bool inherited)
-            => (inherited ? Chain(type) : [type])
-                .SelectMany(owner => owner.GetMembers())
+        // The properties and methods that the class itself declares.
+        private static IEnumerable<ISymbol> GetMembers(INamedTypeSymbol type)
+            => type.GetMembers()
                 .Where(member => !member.IsImplicitlyDeclared && !member.IsStatic
-                    && member is IPropertySymbol { IsIndexer: false } or IMethodSymbol { MethodKind: MethodKind.Ordinary })
-                .DistinctBy(member => member is IPropertySymbol ? member.Name : member.ToDisplayString());
+                    && member is IPropertySymbol { IsIndexer: false } or IMethodSymbol { MethodKind: MethodKind.Ordinary });
 
         private static bool IsAuto(IPropertySymbol property)
             => property is { IsAbstract: false, ExplicitInterfaceImplementations.Length: 0 }

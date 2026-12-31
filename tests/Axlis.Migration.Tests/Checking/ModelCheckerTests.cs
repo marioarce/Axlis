@@ -38,7 +38,7 @@ public sealed class ModelCheckerTests : IDisposable
     [InlineData(Template1 + "public class Row : ExtendedItem { [SitecoreField(\"Title\")] public string A { get; set; } }", "has '[SitecoreField]' and no code")]
     [InlineData(Template1 + "public class Row : ExtendedItem { public string Title { get; set; } }", "has no code")]
     [InlineData(Template1 + "public class Row : ExtendedItem { public string Title { get; } }", "has no code")]
-    [InlineData("public class Base : ExtendedItem { public string A => GetField<TextField>(\"Gone\"); } " + Template1 + "public class Row : Base { }", "has no field 'Gone'")]
+    [InlineData("public class Base : ExtendedItem { public string A => GetField<TextField>(\"Gone\"); } " + Template1 + "public class Row : Base { }", "has the field 'Gone'")]
     public void Mistake_IsAnError(string code, string expected)
     {
         var result = Check(code);
@@ -55,6 +55,71 @@ public sealed class ModelCheckerTests : IDisposable
     [InlineData(Template1 + "public class Row : ExtendedItem { public string Note { get; set; } public object A => typeof(string).GetField(\"Empty\"); }")]
     [InlineData("public abstract class Base : ExtendedItem { public abstract string Title { get; set; } } " + Template1 + "public class Row : Base { public override string Title { get => GetField<TextField>(\"Title\"); set { } } }")]
     public void CorrectCode_HasNoFindings(string code) => Assert.Empty(Check(code).Findings);
+
+    /// <summary>A class below an Axlis class that was not converted is an error, with or without an entry.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HalfConvertedClass_IsAnError(bool isMapped)
+    {
+        var entries = isMapped
+            ? new[] { new MappedModel { Model = "N.Page", State = MappingState.Confirmed, TemplateId = Id(1), Template = "/sitecore/templates/Row" } }
+            : [];
+
+        var result = Check(Template1 + "public class Row : ExtendedItem { } public class Page : Row { public string Text { get; set; } }", entries);
+
+        var finding = Assert.Single(result.Findings, found => found.Level == CheckLevel.Error);
+        Assert.Equal("N.Page", finding.Model);
+        Assert.Contains("is not converted", finding.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A field of a base class without a template is enough in one of the derived classes.</summary>
+    [Theory]
+    [InlineData("Title", 0)]
+    [InlineData("Gone", 1)]
+    public void BaseClassMember_IsReportedOnceAndOnlyWhenNoDerivedClassHasTheField(string field, int errors)
+    {
+        var result = CheckThreeTemplates(
+            "public class Base : ExtendedItem { public string A => GetField<TextField>(\"" + field + "\"); } "
+            + Template1 + "public class Row : Base { } [SitecoreTemplate(\"00000000-0000-0000-0000-000000000002\")] public class Page : Base { } "
+            + "[SitecoreTemplate(\"00000000-0000-0000-0000-000000000003\")] public class Card : Base { }");
+
+        Assert.Equal(errors, result.Findings.Count(found => found.Level == CheckLevel.Error));
+        Assert.All(result.Findings, finding => Assert.Equal("N.Base", finding.Model));
+    }
+
+    /// <summary>A base class with its own template is checked there only.</summary>
+    [Fact]
+    public void BaseClassWithATemplate_IsCheckedThereOnly()
+    {
+        var result = CheckThreeTemplates(
+            Template1 + "public class Row : ExtendedItem { public string A => GetField<TextField>(\"Title\"); } "
+            + "[SitecoreTemplate(\"00000000-0000-0000-0000-000000000002\")] public class Page : Row { }");
+
+        Assert.Empty(result.Findings);
+    }
+
+    /// <summary>A Droplist stores a name, so a field class that expects IDs reads nothing.</summary>
+    [Theory]
+    [InlineData("Droplist", "ItemReferenceField")]
+    [InlineData("Grouped Droplist", "MultilistField")]
+    public void Droplist_DoesNotFitAReference(string type, string fieldClass)
+    {
+        WriteCode(Template1 + "public class Row : ExtendedItem { public object A => GetField<" + fieldClass + ">(\"Choice\"); }");
+        var catalog = new TemplateCatalog([Template(1, "Row", fields: [new CatalogField { Id = Id(103), Name = "Choice", Type = type, Section = "Data", Shared = false, Unversioned = false }])]);
+
+        var result = ModelChecker.Check(Path.Combine(_folder, "src"), new MappingFile("src", "templates.json", []), catalog);
+
+        Assert.Contains("does not fit", Assert.Single(result.Findings).Text, StringComparison.Ordinal);
+    }
+
+    // Only the first template has the field 'Title'.
+    private CheckResult CheckThreeTemplates(string code)
+    {
+        WriteCode(code);
+        var catalog = new TemplateCatalog([Template(1, "Row", fields: [Field(101, "Title")]), Template(2, "Page"), Template(3, "Card")]);
+        return ModelChecker.Check(Path.Combine(_folder, "src"), new MappingFile("src", "templates.json", []), catalog);
+    }
 
     /// <summary>A class without a template in the code takes the one of the mapping file.</summary>
     [Fact]

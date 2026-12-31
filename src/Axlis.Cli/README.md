@@ -137,18 +137,33 @@ public class Banner : ExtendedItem
 - A class and the classes that derive from it are converted in the same run.
 - A second run changes nothing.
 
-Images, links, files, dates and references to classes that are not converted yet block their class for now.
+Images, links, files, dates and references to classes that are not converted yet block their class for now. So do an `#if` inside a class and a generic base class that `baseClasses` would have to replace.
+
+If a class had a `SitecoreGlassMap<T>`, delete the map class after the conversion. The report names it.
 
 ### Your own base class
 
 A converted class derives from `ExtendedItem`. If your models have a base class of their own, write its replacement, derived from `ExtendedItem`, and name it in the mapping file. When your models have properties that Glass Mapper fills from the item, the replacement has to have them:
 
 ```csharp
-public class ProjectItem : ExtendedItem
+public class ProjectItem : ExtendedItem, ILegacyBase
 {
-    public string Url => Path; // Give what your old base class gave.
+    // Old code uses the ID as a Guid, so the replacement does too.
+    public new virtual Guid Id
+    {
+        get => TryGetOverride(out Guid value) ? value : Guid.TryParse(base.Id, out var id) ? id : Guid.Empty;
+        set => SetOverride(value);
+    }
+
+    public virtual string Url
+    {
+        get => TryGetOverride(out string value) ? value : Path; // Give what your old base class gave.
+        set => SetOverride(value);
+    }
 }
 ```
+
+Each member needs the name and the type of the old one. A property that could be set needs a setter that is as accessible. A member that a model overrides has to be `virtual`.
 
 ```json
 "baseClasses": [ { "from": "Site.Models.OldBase", "to": "Site.Models.ProjectItem" } ]
@@ -167,6 +182,8 @@ When a property has an interface as its type and several classes implement it, n
 | Fills every property when it creates the object | Reads the field when the property is used |
 | Replaces the initial value of a property | The initial value is removed |
 | Fills each object once | An override set in memory stays with the object, also in a cache |
+| A list field that the item does not have is `null` | It is an empty list |
+| Text that is no number in a number field throws an exception | It is `0`, or `null` for a type with `?` |
 
 ## `axlis migrate status`
 

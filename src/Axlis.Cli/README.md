@@ -22,7 +22,7 @@ Writes the template catalog from the serialized items of a project:
 axlis migrate catalog <folder> [--output templates.json]
 ```
 
-It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and its subfolders. It prints how many templates and fields it wrote, the fields without a type, and the base templates that the folder does not have. `check` cannot be certain about the fields of a template with a missing base template. The standard template of Sitecore does not count for this.
+It reads the YAML files of Unicorn, Sitecore CLI and TDS, and the older `.item` files of TDS, in the folder and its subfolders. Links to files or folders are not followed. It prints how many templates and fields it wrote, the fields without a type, and the base templates that the folder does not have. `check` cannot be certain about the fields of a template with a missing base template. The standard template of Sitecore does not count for this.
 
 Without any template the command fails and writes nothing. An existing file is replaced only when it is a catalog. To read a running site instead, use the script in [Axlis.Migration](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Migration/README.md).
 
@@ -52,7 +52,7 @@ It reads the `.cs` files of the folder and its subfolders, and the `@model` or `
 
 - Only the `@model` or `@inherits` line of a Razor view is read, so calls inside views are not counted. Web Forms files (`.ascx`, `.aspx`) and code in an inactive `#if` block are not read.
 - Classes that are registered in another way, for example by name in a configuration file, are not found.
-- `bin`, `obj` and `node_modules`, folders with NuGet packages, links to other folders and folders that start with a dot are skipped.
+- `bin`, `obj` and `node_modules`, folders with NuGet packages, links to files or folders, and folders that start with a dot are skipped.
 
 ### Output for programs
 

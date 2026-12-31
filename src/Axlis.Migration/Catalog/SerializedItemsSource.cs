@@ -1,5 +1,6 @@
 using System.Globalization;
 using Axlis.Migration.Catalog.Serialization;
+using Axlis.Migration.Scanning;
 
 namespace Axlis.Migration.Catalog;
 
@@ -55,7 +56,7 @@ public sealed class SerializedItemsSource : ICatalogSource
         var items = new Dictionary<Guid, SerializedItem>();
 
         // Sorted, so the same folder always reports the same problem first.
-        var files = Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories)
+        var files = EnumerateFiles(_folder)
             .Where(SerializedItemReader.CanRead)
             .Order(StringComparer.Ordinal);
         foreach (var file in files)
@@ -74,6 +75,24 @@ public sealed class SerializedItemsSource : ICatalogSource
         }
 
         return items;
+    }
+
+    // Links are not followed, as in a scan, so that a catalog holds the templates of this folder only.
+    private static IEnumerable<string> EnumerateFiles(string folder)
+    {
+        var pending = new Stack<string>([folder]);
+        while (pending.TryPop(out var current))
+        {
+            foreach (var file in Directory.EnumerateFiles(current).Where(file => !SourceFolder.IsLink(file)))
+            {
+                yield return file;
+            }
+
+            foreach (var child in Directory.EnumerateDirectories(current).Where(child => !SourceFolder.IsLink(child)))
+            {
+                pending.Push(child);
+            }
+        }
     }
 
     /// <summary>

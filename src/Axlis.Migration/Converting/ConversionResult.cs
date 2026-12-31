@@ -34,8 +34,12 @@ public sealed class ConvertedFile
 {
     private readonly Encoding _encoding;
 
-    internal ConvertedFile(string file, string before, string after, Encoding encoding)
+    private readonly IReadOnlyList<(int Start, int End, string Text)> _changes;
+
+    internal ConvertedFile(
+        string file, string before, string after, Encoding encoding, IReadOnlyList<(int Start, int End, string Text)> changes)
     {
+        _changes = changes;
         File = file;
         Before = before;
         After = after;
@@ -50,6 +54,9 @@ public sealed class ConvertedFile
 
     /// <summary>The new text.</summary>
     public string After { get; }
+
+    /// <summary>The change as a unified diff.</summary>
+    public string GetDiff() => UnifiedDiff.Write(File, Before, _changes);
 
     /// <summary>The bytes of the new text, with the encoding and the byte order mark that the file has.</summary>
     public byte[] GetBytes() => [.. _encoding.GetPreamble(), .. _encoding.GetBytes(After)];

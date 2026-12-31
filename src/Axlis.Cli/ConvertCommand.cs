@@ -40,7 +40,7 @@ internal static class ConvertCommand
         SchemaVersion,
         Applied = applied,
         result.Models,
-        Files = result.Files.Select(file => new { file.File, Diff = LineDiff.Write(file.File, file.Before, file.After) }),
+        Files = result.Files.Select(file => new { file.File, Diff = file.GetDiff() }),
         Warning,
     });
 
@@ -57,7 +57,7 @@ internal static class ConvertCommand
         AddModels(text, result, ConversionState.Skipped, "Skipped");
         foreach (var file in result.Files)
         {
-            text.Append('\n').Append(LineDiff.Write(file.File, file.Before, file.After));
+            text.Append('\n').Append(file.GetDiff());
         }
 
         if (result.Files.Count > 0)

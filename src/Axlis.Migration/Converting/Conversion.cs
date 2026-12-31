@@ -218,7 +218,8 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 classes = classes.Select(edit => edit.BaseClass == "ExtendedItem" ? edit with { BaseClass = written } : edit).ToList();
             }
 
-            var after = new ClassEditor(root, model, names).Apply(classes);
+            var editor = new ClassEditor(root, model, names);
+            var after = editor.Apply(classes);
             var (encoding, before) = files[tree]!.Value;
             var broken = CSharpSyntaxTree.ParseText(after, (CSharpParseOptions)tree.Options).GetDiagnostics()
                 .FirstOrDefault(found => found.Severity == DiagnosticSeverity.Error);
@@ -227,7 +228,7 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 throw new InvalidOperationException($"The new text of '{tree.FilePath}' has a syntax error, so nothing is written. This is a bug: {broken}");
             }
 
-            changed.Add(new ConvertedFile(tree.FilePath, before, after, encoding));
+            changed.Add(new ConvertedFile(tree.FilePath, before, after, encoding, editor.Changes));
         }
 
         return changed;

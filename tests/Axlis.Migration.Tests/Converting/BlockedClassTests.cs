@@ -69,6 +69,22 @@ public sealed class BlockedClassTests : IDisposable
         Assert.Contains(model.Reasons, found => found.Text.Contains(reason, StringComparison.Ordinal));
     }
 
+    /// <summary>Only a field of Sitecore itself can be missing because the standard template is missing.</summary>
+    [Theory]
+    [InlineData("Gone", "The template has no field 'Gone'")]
+    [InlineData("__Updated", "lacks base templates")]
+    public void Catalog_WithoutTheStandardTemplate_ExplainsTheMissingField(string field, string reason)
+    {
+        File.WriteAllText(Path.Combine(_folder, "Models.cs"), Usings + "namespace N { " + Type
+            + "public class Row { [SitecoreField(\"" + field + "\")] public virtual string Stamp { get; set; } } }");
+        var mapping = new MappingFile("src", "templates.json", [new MappedModel { Model = "N.Row", State = MappingState.Confirmed, TemplateId = Id(1), Template = "/sitecore/templates/Row" }]);
+        var other = new TemplateCatalog([Template(1, "Row", [TemplateCatalog.StandardTemplateId])]);
+
+        var model = Assert.Single(ModelConverter.Convert(_folder, mapping, other, ["N.Row"]).Models);
+
+        Assert.Contains(model.Reasons, found => found.Text.Contains(reason, StringComparison.Ordinal));
+    }
+
     /// <summary>A property without code that stays does not keep its Glass Mapper attribute.</summary>
     [Fact]
     public void IgnoredProperty_LosesItsAttribute()

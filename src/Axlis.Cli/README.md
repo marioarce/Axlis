@@ -205,11 +205,14 @@ It finds what the compiler cannot see, also in classes that you wrote by hand, a
 | `[SitecoreField]` and `GetField` name different fields | Error |
 | A property with `[SitecoreField]` and no code | Error |
 | A property without code, when the template has a field with its name | Error |
+| A class that derives from an `Axlis.ORM` class and was not converted | Error |
 | Code asks the old library for a converted class, or an old class has a property of its type | Warning |
 | Two classes have the same template | Information |
 | A class reads fields, but no template is known for it | Information |
 
 The template of a class comes from `[SitecoreTemplate]`, otherwise from the mapping file. Only `GetField` calls with a name that is written in the code are compared.
+
+A base class without a template is compared with the templates of the classes that derive from it. A field is missing only when none of them has it, and it is reported once, for the class that has the member.
 
 ## `axlis migrate status`
 

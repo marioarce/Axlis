@@ -272,21 +272,50 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
         }
     }
 
-    // A file can start with a comment about its license. A comment of the first class has to stay with the class.
-    // 'extern alias' has to stay in front of the imports, and attributes of the assembly behind them.
+    // Where the first import of a file goes. A file can start with a comment about its license. A comment of the
+    // first class has to stay with the class. 'extern alias' and '#define' have to stay in front of the imports,
+    // and attributes of the assembly behind them.
     private int GetStartOfCode()
     {
         var first = root.AttributeLists.FirstOrDefault() ?? (SyntaxNode?)root.Members.FirstOrDefault();
-        return root.Externs.Count > 0 && first != null ? first.FullSpan.Start
+        var start = root.Externs.Count > 0 && first != null ? first.FullSpan.Start
             : first is AttributeListSyntax or BaseNamespaceDeclarationSyntax ? first.SpanStart
             : 0;
+        return GetStartOfBlock(Math.Max(start, GetEndOfDefines()));
     }
 
     // The line of the first import, or of the '#if' around it that the classes are not in.
-    private int GetStartOfImports(UsingDirectiveSyntax first)
+    private int GetStartOfImports(UsingDirectiveSyntax first) => GetLineStart(GetStartOfBlock(first.SpanStart));
+
+    // A position, or the start of the '#if' around it that the classes are not in.
+    private int GetStartOfBlock(int position)
     {
-        var condition = OpenConditions(first.SpanStart).Cast<int?>().FirstOrDefault(start => !_conditions.Contains(start!.Value));
-        return GetLineStart(condition ?? first.SpanStart);
+        var condition = OpenConditions(position).Cast<int?>().FirstOrDefault(start => !_conditions.Contains(start!.Value));
+        return condition is { } found ? GetLineStart(found) : position;
+    }
+
+    // Behind the last '#define' or '#undef', and behind the '#endif' of the block around it when the block ends there.
+    private int GetEndOfDefines()
+    {
+        var (end, depth, found) = (0, 0, false);
+        var code = root.GetFirstToken(includeZeroWidth: true).SpanStart;
+        foreach (var trivia in root.DescendantTrivia().TakeWhile(trivia => trivia.SpanStart < code))
+        {
+            if (trivia.IsKind(SyntaxKind.IfDirectiveTrivia))
+            {
+                depth++;
+            }
+            else if (trivia.IsKind(SyntaxKind.EndIfDirectiveTrivia) && --depth == 0 && found)
+            {
+                end = trivia.FullSpan.End;
+            }
+            else if (trivia.IsKind(SyntaxKind.DefineDirectiveTrivia) || trivia.IsKind(SyntaxKind.UndefDirectiveTrivia))
+            {
+                (end, found) = (trivia.FullSpan.End, true);
+            }
+        }
+
+        return end;
     }
 
     // Where each '#if' starts that is still open at a position, the outermost first.

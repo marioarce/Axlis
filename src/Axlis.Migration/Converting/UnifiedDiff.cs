@@ -11,6 +11,9 @@ internal static class UnifiedDiff
 {
     private const int Context = 3;
 
+    // Marks a last line without a new line, so it differs from the same line with one.
+    private const char NoNewLine = '\0';
+
     public static string Write(string file, string text, IReadOnlyList<(int Start, int End, string Text)> edits)
     {
         var lines = Compare(text, edits);
@@ -42,7 +45,15 @@ internal static class UnifiedDiff
             var oldCount = part.Count(line => line.Kind != '+');
             var newCount = part.Count(line => line.Kind != '-');
             result.Append(CultureInfo.InvariantCulture, $"@@ -{oldLine},{oldCount} +{newLine},{newCount} @@\n");
-            part.ForEach(line => result.Append(line.Kind).Append(line.Text).Append('\n'));
+            foreach (var (kind, line) in part)
+            {
+                result.Append(kind).Append(line.TrimEnd(NoNewLine)).Append('\n');
+                if (line.EndsWith(NoNewLine))
+                {
+                    result.Append("\\ No newline at end of file\n");
+                }
+            }
+
             (oldLine, newLine, index) = (oldLine + oldCount, newLine + newCount, end);
         }
 
@@ -67,13 +78,14 @@ internal static class UnifiedDiff
                 part.Replace(start - from, end - from, replacement);
             }
 
-            lines.AddRange(Split(text[position..from]).Select(line => (' ', line)));
+            lines.AddRange(Split(text[position..from], false).Select(line => (' ', line)));
             var before = text[from..to];
-            lines.AddRange(CompareLines(Split(before), Split(part.Apply(before))));
+            var atEnd = to == text.Length;
+            lines.AddRange(CompareLines(Split(before, atEnd), Split(part.Apply(before), atEnd)));
             position = to;
         }
 
-        lines.AddRange(Split(text[position..]).Select(line => (' ', line)));
+        lines.AddRange(Split(text[position..], true).Select(line => (' ', line)));
         return lines;
     }
 
@@ -89,10 +101,20 @@ internal static class UnifiedDiff
         return found < 0 ? text.Length : found + 1;
     }
 
-    private static string[] Split(string text)
+    private static string[] Split(string text, bool atEnd)
     {
         var lines = text.ReplaceLineEndings("\n").Split('\n');
-        return lines[^1].Length == 0 ? lines[..^1] : lines;
+        if (lines[^1].Length == 0)
+        {
+            return lines[..^1];
+        }
+
+        if (atEnd)
+        {
+            lines[^1] += NoNewLine;
+        }
+
+        return lines;
     }
 
     // The longest run of lines that both parts have. The equal start and end are left out of the table.

@@ -210,6 +210,62 @@ public sealed class McpServerTests : IDisposable
         Assert.False((await session.CallAsync("migrate_scan", ("folder", "src"))).IsError);
     }
 
+    /// <summary>A linked file in the folder can be a file of another project.</summary>
+    [Fact]
+    public async Task LinkedFile_IsNotConverted()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var outside = Path.Combine(_folder, "Row.cs");
+        File.Move(Source, outside);
+        File.CreateSymbolicLink(Source, outside);
+        File.WriteAllText(Path.Combine(Root, "src", "Other.cs"), Code.Replace("class Row", "class Other", StringComparison.Ordinal));
+        await using var session = await Session.StartAsync(Root, apply: true);
+        await session.TextAsync("migrate_map", ("folder", "src"), ("catalog", "templates.json"));
+
+        var (text, _) = await session.CallAsync("migrate_convert_apply", ("models", new[] { "N.Row" }));
+
+        Assert.DoesNotContain("Converted: 1", text, StringComparison.Ordinal);
+        Assert.Equal(Code, File.ReadAllText(outside));
+    }
+
+    /// <summary>A catalog holds no templates of a linked file or folder.</summary>
+    [Fact]
+    public async Task LinkedItems_AreNotInTheCatalog()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var outside = Path.Combine(_folder, "outside");
+        SampleItems.Write(outside, ".yml", SampleItems.Unicorn);
+        var items = Directory.CreateDirectory(Path.Combine(Root, "items")).FullName;
+        Directory.CreateSymbolicLink(Path.Combine(items, "folder"), outside);
+        File.CreateSymbolicLink(Path.Combine(items, "file.yml"), Directory.GetFiles(outside, "Banner.yml", SearchOption.AllDirectories).Single());
+        await using var session = await Session.StartAsync(Root);
+
+        var (text, isError) = await session.CallAsync("migrate_catalog", ("folder", "items"), ("output", "items.json"));
+
+        Assert.True(isError);
+        Assert.False(File.Exists(Path.Combine(Root, "items.json")), text);
+    }
+
+    /// <summary>A call without a value that the tool needs says which one.</summary>
+    [Fact]
+    public async Task MissingValue_IsNamed()
+    {
+        await using var session = await Session.StartAsync(Root);
+
+        var (text, isError) = await session.CallAsync("migrate_scan");
+
+        Assert.True(isError);
+        Assert.Contains("It needs a value for 'folder'", text, StringComparison.Ordinal);
+    }
+
     /// <summary>A finding of 'check' is a result. A command that cannot run is an error.</summary>
     [Fact]
     public async Task Check_FindingsAreNotAnError()

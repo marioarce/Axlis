@@ -128,10 +128,11 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
         var files = ReadFiles(open.Select(model => model.Type));
         var plans = Settle(open, files, results);
         var changed = Change(plans, files);
+        var oldProperties = FindOldProperties();
         foreach (var plan in plans)
         {
             var name = plan.Type.ToDisplayString();
-            results[name] = new ModelConversion(name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type)]);
+            results[name] = new ModelConversion(name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name])]);
         }
 
         return new ConversionResult { Models = results.Values.OrderBy(result => result.Model, StringComparer.Ordinal).ToList(), Files = changed };
@@ -250,8 +251,24 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 .ToList(),
         };
 
+    // The properties of classes that stay with Glass Mapper, by the name of their type. One pass over all models,
+    // because a search for each converted class grows with the square of the models.
+    private ILookup<string, ConversionNote> FindOldProperties()
+    {
+        var run = _context.Run.Select(converted => converted.ToDisplayString()).ToHashSet(StringComparer.Ordinal);
+        return _context.Code.Report.Models
+            .Where(model => !model.IsConverted && !run.Contains(model.Name))
+            .SelectMany(model => model.References.Select(reference => (model, reference)))
+            .ToLookup(
+                use => use.reference.Type,
+                use => new ConversionNote(
+                    use.model.Location,
+                    $"'{use.model.Name}.{use.reference.Property}' has this class as its type, and Glass Mapper still fills '{use.model.Name}'."),
+                StringComparer.Ordinal);
+    }
+
     // Code that still asks Glass Mapper for the class, and old classes with a property of its type.
-    private IEnumerable<ConversionNote> FindOldUses(INamedTypeSymbol type)
+    private IEnumerable<ConversionNote> FindOldUses(INamedTypeSymbol type, IEnumerable<ConversionNote> properties)
     {
         var calls = _context.Code.Usage.TypeArguments
             .Where(use => KnownLibraries.LibraryOf(use.Parameter) == ModelLibrary.Glass
@@ -261,12 +278,6 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 KnownLibraries.Is(use.Parameter.DeclaringType, "Glass.Mapper.Sc.Maps.SitecoreGlassMap")
                     ? $"Delete the map class of '{type.Name}'. Glass Mapper does not fill a converted class through it."
                     : $"Code asks Glass Mapper for '{type.Name}'. This works only with the bridge."));
-        var properties = _context.Code.Report.Models
-            .Where(model => !model.IsConverted && !_context.Run.Any(converted => converted.ToDisplayString() == model.Name))
-            .SelectMany(model => model.References
-                .Where(reference => reference.Type == type.ToDisplayString())
-                .Select(reference => new ConversionNote(
-                    model.Location, $"'{model.Name}.{reference.Property}' has this class as its type, and Glass Mapper still fills '{model.Name}'.")));
         return calls.Concat(properties).Distinct();
     }
 }

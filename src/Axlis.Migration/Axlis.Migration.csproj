@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Axlis.Migration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Scanning\KnownLibraries.txt" LogicalName="KnownLibraries.txt" />
   </ItemGroup>
 

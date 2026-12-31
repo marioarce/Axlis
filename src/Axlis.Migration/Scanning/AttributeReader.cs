@@ -47,6 +47,18 @@ internal sealed class AttributeReader(ValueReader values)
             GetArgument(attribute, "FieldId", "fieldId", isId ? 0 : null));
     }
 
+    /// <summary>
+    /// The settings of an attribute that have a name, with their code. The value of <c>[SitecoreInfo]</c> has the
+    /// name <c>Type</c>, also without one.
+    /// </summary>
+    public static IEnumerable<(string Name, ExpressionSyntax Value)> GetSettings(AttributeData attribute)
+        => GetArguments(attribute)
+            .Select(argument => (
+                Name: argument.NameEquals?.Name.Identifier.ValueText ?? argument.NameColon?.Name.Identifier.ValueText
+                    ?? (KnownLibraries.Is(attribute.AttributeClass, GlassAttributes + "SitecoreInfoAttribute") ? "Type" : string.Empty),
+                Value: argument.Expression))
+            .Where(argument => argument.Name.Length > 0);
+
     private string? ReadTemplateId(INamedTypeSymbol type)
         => GetAttribute(type, GlassAttributes + "SitecoreTypeAttribute") is { } glass ? GetArgument(glass, "TemplateId", "templateId", 1)
             : GetAttribute(type, KnownLibraries.SynthesisTemplate) is { } synthesis ? GetArgument(synthesis, "TemplateId", "templateId", 0)

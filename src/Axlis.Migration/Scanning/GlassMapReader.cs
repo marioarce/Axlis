@@ -6,7 +6,11 @@ namespace Axlis.Migration.Scanning;
 /// <summary>What a <c>SitecoreGlassMap&lt;T&gt;</c> of the project says about its model.</summary>
 /// <param name="TemplateId">The template ID.</param>
 /// <param name="Properties">The properties that the map names. One that is not filled from a field has the value <c>null</c>.</param>
-internal sealed record GlassMap(string? TemplateId, IReadOnlyDictionary<string, ScannedField?> Properties);
+internal sealed record GlassMap(string? TemplateId, IReadOnlyDictionary<string, ScannedField?> Properties)
+{
+    /// <summary>The methods of the map that say more than which field a property reads.</summary>
+    public IReadOnlyList<string> OtherRules { get; init; } = [];
+}
 
 /// <summary>
 /// Reads the maps that configure Glass Mapper in code instead of with attributes, such as
@@ -19,6 +23,9 @@ internal sealed class GlassMapReader(IEnumerable<INamedTypeSymbol> declaredTypes
     // The methods of a map for properties that are filled from the item and not from a field.
     private static readonly HashSet<string> OtherSources =
         ["Children", "Delegate", "Id", "Ignore", "Info", "Item", "Linked", "Node", "Parent", "Query", "Self"];
+
+    private static readonly HashSet<string> FieldRules =
+        ["Map", "AutoMap", "Type", "TemplateId", "Field", "FieldName", "FieldId", "ImportMap", "Ignore"];
 
     private readonly ILookup<ISymbol?, INamedTypeSymbol> _mapClasses = declaredTypes
         .Select(type => (Class: type, Model: GetModel(type)))
@@ -68,7 +75,9 @@ internal sealed class GlassMapReader(IEnumerable<INamedTypeSymbol> declaredTypes
             }
         }
 
-        return new GlassMap(templateId, properties);
+        var otherRules = calls.Select(GetMethodName).Where(name => name.Length > 0 && name != "nameof" && !FieldRules.Contains(name))
+            .Distinct().Order(StringComparer.Ordinal).ToList();
+        return new GlassMap(templateId, properties) { OtherRules = otherRules };
     }
 
     private IEnumerable<INamedTypeSymbol> FindImported(INamedTypeSymbol mapClass, InvocationExpressionSyntax call)

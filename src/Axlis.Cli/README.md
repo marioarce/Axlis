@@ -129,7 +129,7 @@ axlis migrate convert [<model> ...] [--file axlis-migration.json] [--apply] [--j
 
 > **Do not use converted classes on a real project yet.** Glass Mapper and `Axlis.ORM` have not been tested side by side on a Sitecore site.
 
-Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes.
+Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes. The converted classes need a reference to `Axlis.ORM.Core` in their project, which `convert` does not add.
 
 A property keeps its type and reads the field in its getter:
 

@@ -73,16 +73,20 @@ public sealed class BlockedClassTests : IDisposable
     [Fact]
     public void IgnoredProperty_LosesItsAttribute()
     {
-        var model = Convert(Type + "public class Row { [SitecoreIgnore] " + Title + " }", null);
+        var model = Convert(Type + "public class Row { [SitecoreIgnore] " + Title + " }", null, out var text);
 
         Assert.Equal(ConversionState.Converted, model.State);
+        Assert.DoesNotContain("SitecoreIgnore", text);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private static TemplateCatalog Catalog() => new([Template(1, "Row", fields: Field(101, "Title"))]);
 
-    private ModelConversion Convert(string code, string? newBase)
+    private ModelConversion Convert(string code, string? newBase) => Convert(code, newBase, out _);
+
+    // The text is what the first file looks like after the change.
+    private ModelConversion Convert(string code, string? newBase, out string text)
     {
         File.WriteAllText(Path.Combine(_folder, "Models.cs"), Usings + "namespace N { " + code + "\n}");
         var mapping = new MappingFile("src", "templates.json", ModelMapper.Map(CodeScanner.ScanFolder(_folder), Catalog(), []).Models);
@@ -94,6 +98,8 @@ public sealed class BlockedClassTests : IDisposable
                 : [.. mapping.Models, new MappedModel { Model = "N.Row", State = MappingState.Confirmed, TemplateId = Id(1) }],
             newBase == null ? [] : [new BaseClassMapping(old, newBase)],
             []);
-        return ModelConverter.Convert(_folder, mapping, Catalog(), ["N.Row"]).Models.Single(model => model.Model == "N.Row");
+        var result = ModelConverter.Convert(_folder, mapping, Catalog(), ["N.Row"]);
+        text = result.Files.Count > 0 ? result.Files[0].After : string.Empty;
+        return result.Models.Single(model => model.Model == "N.Row");
     }
 }

@@ -107,7 +107,7 @@ public static class CommandLine
             return Failed;
         }
         catch (Exception exception) when (exception
-            is CommandException or CatalogFormatException or MappingFormatException or IOException or UnauthorizedAccessException)
+            is CommandException or CatalogFormatException or MappingFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             error.WriteLine($"The command failed. {exception.Message}");
             return Failed;

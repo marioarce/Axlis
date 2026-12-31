@@ -7,6 +7,9 @@ internal sealed class TextEdits
 {
     private readonly List<(int Start, int End, string Text)> _edits = [];
 
+    /// <summary>The changes.</summary>
+    public IReadOnlyList<(int Start, int End, string Text)> All => _edits;
+
     /// <summary>Puts text at a position. Several texts at one position keep their order.</summary>
     public void Insert(int position, string text) => _edits.Add((position, position, text));
 

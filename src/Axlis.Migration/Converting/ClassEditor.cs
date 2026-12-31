@@ -42,6 +42,12 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
     private readonly string _text = root.SyntaxTree.ToString();
     private readonly TextEdits _edits = new();
 
+    // The '#if' blocks that all changed classes are in.
+    private HashSet<int> _conditions = [];
+
+    /// <summary>The changes that <see cref="Apply"/> made.</summary>
+    public IReadOnlyList<(int Start, int End, string Text)> Changes => _edits.All;
+
     /// <summary>The Glass Mapper attributes of a class and of the properties to convert.</summary>
     public static IEnumerable<AttributeSyntax> GetOldAttributes(ClassEdit edit, SemanticModel model)
         => edit.Properties.Select(property => property.Syntax).Concat(edit.Removed).Concat(edit.Unmapped ?? [])
@@ -55,14 +61,30 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
     public static string? FindProblem(PropertyDeclarationSyntax property)
         => property.DescendantTrivia()
             .Where(trivia => trivia.SpanStart >= property.Identifier.Span.End && trivia.Span.End < property.Span.End)
-            .Any(trivia => !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia))
+            .Any(IsCommentOrDirective)
                 ? "There is a comment or a directive inside the property, and it would be lost."
                 : null;
+
+    /// <summary>Why the brackets of an attribute cannot be changed, or <c>null</c>.</summary>
+    public static string? FindProblem(AttributeListSyntax list)
+        => list.DescendantTrivia()
+            .Where(trivia => trivia.SpanStart > list.SpanStart && trivia.Span.End < list.Span.End)
+            .Any(IsCommentOrDirective)
+                ? "There is a comment or a directive inside the brackets of an attribute, and it would be lost."
+                : null;
+
+    private static bool IsCommentOrDirective(SyntaxTrivia trivia)
+        => !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia);
 
     /// <summary>Makes the new text of the file.</summary>
     public string Apply(IEnumerable<ClassEdit> classes)
     {
-        foreach (var edit in classes)
+        var all = classes.ToList();
+        _conditions = all.Count == 0 ? [] : all
+            .Select(edit => OpenConditions(edit.Syntax.SpanStart).AsEnumerable())
+            .Aggregate((shared, next) => shared.Intersect(next))
+            .ToHashSet();
+        foreach (var edit in all)
         {
             Change(edit);
         }
@@ -217,7 +239,9 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
             : root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
                 .OfType<BaseNamespaceDeclarationSyntax>()
                 .FirstOrDefault(space => space.Usings.Count > 0)?.Usings ?? default;
-        var kept = all.Where(directive => FileNames.IsPlain(directive) && !names.OldUsings.Contains(directive)).ToList();
+        var plain = all.Where(directive => FileNames.IsPlain(directive) && !names.OldUsings.Contains(directive)).ToList();
+        // An import that not every build sees cannot be the place for one that the classes need.
+        var kept = plain.Where(directive => OpenConditions(directive.SpanStart).All(_conditions.Contains)).ToList();
         if (added.Count == 0)
         {
             return;
@@ -225,7 +249,7 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
 
         if (kept.Count == 0)
         {
-            var start = all.Count > 0 ? GetLineStart(all[0].SpanStart) : GetStartOfCode();
+            var start = all.Count > 0 ? GetStartOfImports(all[0]) : GetStartOfCode();
             var lines = string.Concat(added.Order(NamespaceOrder.SystemFirst).Select(name => $"{GetIndent(start)}using {name};{GetNewLine(start)}"));
             _edits.Insert(start, lines + (all.Count > 0 ? string.Empty : GetNewLine(start)));
             return;
@@ -249,7 +273,40 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
     }
 
     // A file can start with a comment about its license. A comment of the first class has to stay with the class.
-    private int GetStartOfCode() => root.Members.FirstOrDefault() is BaseNamespaceDeclarationSyntax space ? space.SpanStart : 0;
+    // 'extern alias' has to stay in front of the imports, and attributes of the assembly behind them.
+    private int GetStartOfCode()
+    {
+        var first = root.AttributeLists.FirstOrDefault() ?? (SyntaxNode?)root.Members.FirstOrDefault();
+        return root.Externs.Count > 0 && first != null ? first.FullSpan.Start
+            : first is AttributeListSyntax or BaseNamespaceDeclarationSyntax ? first.SpanStart
+            : 0;
+    }
+
+    // The line of the first import, or of the '#if' around it that the classes are not in.
+    private int GetStartOfImports(UsingDirectiveSyntax first)
+    {
+        var condition = OpenConditions(first.SpanStart).Cast<int?>().FirstOrDefault(start => !_conditions.Contains(start!.Value));
+        return GetLineStart(condition ?? first.SpanStart);
+    }
+
+    // Where each '#if' starts that is still open at a position, the outermost first.
+    private List<int> OpenConditions(int position)
+    {
+        var open = new List<int>();
+        foreach (var trivia in root.DescendantTrivia().TakeWhile(trivia => trivia.SpanStart < position))
+        {
+            if (trivia.IsKind(SyntaxKind.IfDirectiveTrivia))
+            {
+                open.Add(trivia.SpanStart);
+            }
+            else if (trivia.IsKind(SyntaxKind.EndIfDirectiveTrivia) && open.Count > 0)
+            {
+                open.RemoveAt(open.Count - 1);
+            }
+        }
+
+        return open;
+    }
 
     private static bool IsOld(AttributeSyntax attribute, SemanticModel model) => KnownLibraries.LibraryOf(GetClass(attribute, model)) == ModelLibrary.Glass;
 

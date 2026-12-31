@@ -42,6 +42,18 @@ public sealed class ChangedFileTests : IDisposable
         Assert.Equal(file.After, Patch(file.Before, file.GetDiff()));
     }
 
+    /// <summary>A file that does not end with a new line says so in its diff, as 'patch' expects.</summary>
+    [Fact]
+    public void Diff_MarksAMissingNewLineAtTheEnd()
+    {
+        var file = Convert(Class.TrimEnd('\n'));
+
+        var diff = file.GetDiff();
+
+        Assert.EndsWith(" }\n\\ No newline at end of file\n", diff, StringComparison.Ordinal);
+        Assert.Equal(file.After, Patch(file.Before, diff));
+    }
+
     /// <summary>New imports go where the compiler allows them, and where every build sees them.</summary>
     [Theory]
     [InlineData("[assembly: System.CLSCompliant(false)]\nnamespace N\n{\n" + Class + "}\n")]
@@ -49,6 +61,10 @@ public sealed class ChangedFileTests : IDisposable
     [InlineData("#if !NET48\nusing System;\n#endif\n\nnamespace N\n{\n" + Class + "}\n")]
     [InlineData("using System.Text;\n#if !NET48\nusing System;\n#endif\n\nnamespace N\n{\n" + Class + "}\n")]
     [InlineData("#if !NET48\nusing System;\n#endif\n// Models\n" + Class)]
+    [InlineData("#if !NET48\n[assembly: System.CLSCompliant(false)]\n#endif\n\nnamespace N\n{\n" + Class + "}\n")]
+    [InlineData("#define FAST\n\n" + Class)]
+    [InlineData("// License\n#define FAST\n#undef SLOW\n// A row.\n" + Class)]
+    [InlineData("#if !NET48\n#define FAST\n#endif\n" + Class)]
     public void Imports_AreWhereTheyWork(string code)
     {
         var file = Convert(code);
@@ -127,7 +143,7 @@ public sealed class ChangedFileTests : IDisposable
         var old = text.Split('\n');
         var result = new List<string>();
         var next = 0;
-        foreach (var line in diff.Split('\n').Skip(2).SkipLast(1))
+        foreach (var line in diff.Split('\n').Skip(2).SkipLast(1).Where(line => !line.StartsWith('\\')))
         {
             if (line.StartsWith("@@", StringComparison.Ordinal))
             {

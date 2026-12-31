@@ -113,6 +113,54 @@ public sealed class ModelCheckerTests : IDisposable
         Assert.Contains("does not fit", Assert.Single(result.Findings).Text, StringComparison.Ordinal);
     }
 
+    /// <summary>An export often lacks Sitecore's own fields, so they are not reported.</summary>
+    [Theory]
+    [InlineData("public System.DateTime? A => GetField<DateField>(\"__Updated\");")]
+    [InlineData("[SitecoreField(\"__Display Name\")] public string A => GetField<TextField>(\"__Display Name\");")]
+    public void StandardFields_AreNotReported(string member)
+        => Assert.Empty(Check(Template1 + "public class Row : ExtendedItem { " + member + " }").Findings);
+
+    /// <summary>A field can be in a base template that the catalog lacks, so it is only a warning then.</summary>
+    [Fact]
+    public void MissingFieldOfAnIncompleteCatalog_IsAWarning()
+    {
+        WriteCode(Template1 + "public class Row : ExtendedItem { public string A => GetField<TextField>(\"Gone\"); "
+            + "[SitecoreField(\"Also\")] public string B => GetField<TextField>(\"Also\"); }");
+        var catalog = new TemplateCatalog([Template(1, "Row", baseIds: [Id(9)])]);
+
+        var result = ModelChecker.Check(Path.Combine(_folder, "src"), new MappingFile("src", "templates.json", []), catalog);
+
+        Assert.Equal(2, result.Findings.Count);
+        Assert.All(result.Findings, finding => Assert.Equal(CheckLevel.Warning, finding.Level));
+        Assert.False(result.HasErrors);
+    }
+
+    /// <summary>A second field as a fallback is fine when the property also reads its own field.</summary>
+    [Theory]
+    [InlineData("Count", 0)]
+    [InlineData("Tree", 1)]
+    public void FallbackField_IsOnlyCheckedForExistence(string fallback, int errors)
+    {
+        var result = Check(Template1 + "public class Row : ExtendedItem { [SitecoreField(\"Title\")] public string A => "
+            + "GetField<TextField>(\"Title\") ?? GetField<TextField>(\"" + fallback + "\"); }");
+
+        Assert.Equal(errors, result.Findings.Count);
+        Assert.All(result.Findings, finding => Assert.Contains("has no field", finding.Text, StringComparison.Ordinal));
+    }
+
+    /// <summary>A property of a base class is fine when the derived classes that have the field override it.</summary>
+    [Theory]
+    [InlineData("public override string Title { get => GetField<TextField>(\"Title\"); set { } }", 0)]
+    [InlineData("", 1)]
+    public void OverriddenBaseProperty_NeedsNoCode(string member, int errors)
+    {
+        var result = CheckThreeTemplates(
+            "public class Base : ExtendedItem { public virtual string Title { get; set; } } "
+            + Template1 + "public class Row : Base { " + member + " }");
+
+        Assert.Equal(errors, result.Findings.Count(found => found.Level == CheckLevel.Error));
+    }
+
     // Only the first template has the field 'Title'.
     private CheckResult CheckThreeTemplates(string code)
     {

@@ -69,7 +69,7 @@ public static class ModelChecker
                 {
                     if (found.TryGetValue(type, out var own))
                     {
-                        CheckClass(type, [own], isOwn: true);
+                        CheckClass(type, [(type, own)], isOwn: true);
                     }
 
                     continue;
@@ -78,7 +78,7 @@ public static class ModelChecker
                 // A base class without a template is compared with the templates of the classes that derive from it.
                 var derived = found.Where(entry => Chain(entry.Key).Contains(type, SymbolEqualityComparer.Default))
                     .OrderBy(entry => entry.Key.ToDisplayString(), StringComparer.Ordinal)
-                    .Select(entry => entry.Value)
+                    .Select(entry => (entry.Key, entry.Value))
                     .ToList();
                 if (derived.Count > 0)
                 {
@@ -131,12 +131,13 @@ public static class ModelChecker
         }
 
         // Checks the members that a class declares. A field is missing only if none of the templates has it.
-        private void CheckClass(INamedTypeSymbol type, List<CatalogTemplate> templates, bool isOwn)
+        private void CheckClass(INamedTypeSymbol type, List<(INamedTypeSymbol Class, CatalogTemplate Template)> targets, bool isOwn)
         {
-            var fields = templates.Select(template => catalog.GetAllFields(template.Id)).ToList();
-            var incomplete = templates.Any(template => catalog.GetMissingBaseTemplateIds(template.Id).Count > 0)
-                ? " The catalog lacks base templates, so export it again first."
-                : string.Empty;
+            var fields = targets.Select(target => catalog.GetAllFields(target.Template.Id)).ToList();
+            var isIncomplete = targets.Any(target => catalog.GetMissingBaseTemplateIds(target.Template.Id).Count > 0);
+            // A field that is not found may be in a base template that the catalog lacks, so that is not certain.
+            var missingLevel = isIncomplete ? CheckLevel.Warning : CheckLevel.Error;
+            var incomplete = isIncomplete ? " The catalog lacks base templates, so export it again first." : string.Empty;
             var missing = isOwn ? "The template has no field" : "No template of a derived class has the field";
             foreach (var member in GetMembers(type))
             {
@@ -144,7 +145,7 @@ public static class ModelChecker
                 var attribute = property?.GetAttributes().FirstOrDefault(
                     found => KnownLibraries.Is(found.AttributeClass, "Axlis.ORM.Attributes.SitecoreFieldAttribute"));
                 var (name, id) = attribute == null ? (null, null) : code.Attributes.GetField(attribute);
-                if (property != null && IsAuto(property))
+                if (property != null && IsAuto(property) && (isOwn || !IsOverridden(property, name ?? property.Name, targets)))
                 {
                     if (attribute != null)
                     {
@@ -171,16 +172,19 @@ public static class ModelChecker
                         Add(CheckLevel.Error, type, property!.Locations[0],
                             $"The field '{wanted}' is now called '{renamed.Name}'. Fields are read by name, so '{property.Name}' is empty.");
                     }
-                    else if (declared.Count == 0)
+                    else if (declared.Count == 0 && !IsStandardField(wanted))
                     {
-                        Add(CheckLevel.Error, type, property!.Locations[0], $"{missing} '{wanted}'{(id == null ? string.Empty : $" or '{id}'")}.{incomplete}");
+                        Add(missingLevel, type, property!.Locations[0], $"{missing} '{wanted}'{(id == null ? string.Empty : $" or '{id}'")}.{incomplete}");
                     }
                 }
 
-                foreach (var (fieldName, fieldClass, place) in FieldCalls(member))
+                var calls = FieldCalls(member).ToList();
+                // Code may read a second field as a fallback. Only a property that never reads its own field is wrong.
+                var readsOwn = calls.Any(call => call.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                foreach (var (fieldName, fieldClass, place) in calls)
                 {
                     var same = name != null && fieldName.Equals(name, StringComparison.OrdinalIgnoreCase);
-                    if (name != null && !same)
+                    if (name != null && !readsOwn)
                     {
                         Add(CheckLevel.Error, type, place, $"'{property!.Name}' names the field '{name}' in '[SitecoreField]' and '{fieldName}' in 'GetField'.");
                     }
@@ -188,9 +192,9 @@ public static class ModelChecker
                     var matches = same ? declared : FindAll(fields, fieldName);
                     if (matches.Count == 0)
                     {
-                        if (!same)
+                        if (!same && !IsStandardField(fieldName))
                         {
-                            Add(CheckLevel.Error, type, place, $"{missing} '{fieldName}'.{incomplete}");
+                            Add(missingLevel, type, place, $"{missing} '{fieldName}'.{incomplete}");
                         }
                     }
                     else if (fieldClass != null && matches.FirstOrDefault(field => !Fits(fieldClass, field.Type)) is { } wrong)
@@ -199,6 +203,19 @@ public static class ModelChecker
                     }
                 }
             }
+        }
+
+        // An export often holds only the templates of a project, so Sitecore's own fields are not in the catalog.
+        private static bool IsStandardField(string name) => name.StartsWith("__", StringComparison.Ordinal);
+
+        // Whether each derived class that has the field reads it in an override of the property.
+        private bool IsOverridden(IPropertySymbol property, string field, List<(INamedTypeSymbol Class, CatalogTemplate Template)> targets)
+        {
+            var withField = targets.Where(target => Find(catalog.GetAllFields(target.Template.Id), field) != null).ToList();
+            return withField.Count > 0 && withField.All(target => Chain(target.Class)
+                .TakeWhile(owner => !SymbolEqualityComparer.Default.Equals(owner, property.ContainingType))
+                .SelectMany(owner => owner.GetMembers(property.Name).OfType<IPropertySymbol>())
+                .FirstOrDefault() is { IsOverride: true } found && !IsAuto(found));
         }
 
         // A class below an Axlis class that was not converted itself: nothing fills its properties.

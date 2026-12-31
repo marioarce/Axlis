@@ -134,7 +134,7 @@ public static class ModelChecker
         private void CheckClass(INamedTypeSymbol type, List<(INamedTypeSymbol Class, CatalogTemplate Template)> targets, bool isOwn)
         {
             var fields = targets.Select(target => catalog.GetAllFields(target.Template.Id)).ToList();
-            var isIncomplete = targets.Any(target => catalog.GetMissingBaseTemplateIds(target.Template.Id).Count > 0);
+            var isIncomplete = targets.Any(target => catalog.IsIncomplete(target.Template.Id));
             // A field that is not found may be in a base template that the catalog lacks, so that is not certain.
             var missingLevel = isIncomplete ? CheckLevel.Warning : CheckLevel.Error;
             var incomplete = isIncomplete ? " The catalog lacks base templates, so export it again first." : string.Empty;

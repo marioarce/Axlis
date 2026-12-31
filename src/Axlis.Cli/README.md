@@ -10,7 +10,8 @@ This is an early version. Its commands prepare the migration of a project, and o
 2. `map` finds the template of each model.
 3. `plan` puts the models in batches, in the order to convert them.
 4. `convert` rewrites the classes of a batch.
-5. `status` shows how far the migration is.
+5. `check` compares the converted classes with the catalog.
+6. `status` shows how far the migration is.
 
 ## `axlis migrate scan`
 
@@ -185,6 +186,31 @@ When a property has an interface as its type and several classes implement it, n
 | A list field that the item does not have is `null` | It is an empty list |
 | Text that is no number in a number field throws an exception | It is `0`, or `null` for a type with `?` |
 
+## `axlis migrate check`
+
+Compares the `Axlis.ORM` classes of the folder with the template catalog:
+
+```
+axlis migrate check [--file axlis-migration.json] [--json]
+```
+
+It finds what the compiler cannot see, also in classes that you wrote by hand, and changes nothing. It does not build the project. It exits with 1 when there is an error, so you can use it in a build pipeline.
+
+| Finding | Level |
+|---------|-------|
+| The template ID of a class is not in the catalog | Error |
+| A field is not in the template or its base templates | Error |
+| The field has another name now. Fields are read by name, so the property is empty | Error |
+| The field class does not fit the field type, such as `BooleanField` on a text field | Error |
+| `[SitecoreField]` and `GetField` name different fields | Error |
+| A property with `[SitecoreField]` and no code | Error |
+| A property without code, when the template has a field with its name | Error |
+| Code asks the old library for a converted class, or an old class has a property of its type | Warning |
+| Two classes have the same template | Information |
+| A class reads fields, but no template is known for it | Information |
+
+The template of a class comes from `[SitecoreTemplate]`, otherwise from the mapping file. Only `GetField` calls with a name that is written in the code are compared.
+
 ## `axlis migrate status`
 
 Counts how far the migration is:
@@ -203,5 +229,5 @@ axlis migrate status [--file axlis-migration.json] [--json]
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | The command is complete, also when it lists something to check |
-| 1 | The command failed, for example because a file could not be read |
+| 1 | The command failed, for example because a file could not be read, or `check` found an error |
 | 2 | The arguments are not valid |

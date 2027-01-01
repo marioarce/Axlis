@@ -16,6 +16,8 @@ internal sealed class ItemReaderValues(IItemReader reader)
     private ReadOnce<IItem?> _parent;
     private ReadOnce<ItemChildrenData> _children;
 
+    public IItemReader Reader => reader;
+
     public string? DisplayName => _displayName.Get(() => reader.DisplayName);
 
     public string? Path => _path.Get(() => reader.Path);

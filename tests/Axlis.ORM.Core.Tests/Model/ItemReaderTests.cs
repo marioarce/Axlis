@@ -21,6 +21,18 @@ public sealed class ItemReaderTests
         Assert.Empty(_reader.Calls);
     }
 
+    /// <summary>The reader can be asked for. An item that was made with its values has none.</summary>
+    [Fact]
+    public void Reader_IsTheOneOfTheItem()
+    {
+        var item = new Item(_reader);
+        var made = new Item("id", "/home", "home", null, 1, false, null, null, null, null);
+
+        Assert.Same(_reader, item.Reader);
+        Assert.Null(made.Reader);
+        Assert.Empty(_reader.Calls);
+    }
+
     /// <summary>One property reads one field. Later reads, also from another model, read nothing.</summary>
     [Fact]
     public void Property_ReadsOneFieldOnce()

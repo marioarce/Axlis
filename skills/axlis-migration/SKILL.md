@@ -52,7 +52,6 @@ These rules are the same with the server and with the command line. When the ser
 
 ## Limits to tell the person
 
-- **Before the first write:** do not use converted classes on a real project yet. Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.
 - A converted class needs the package `Axlis.ORM.Bridge.GlassMapper.Sitecore102` as long as the site has Glass Mapper. The person installs it and runs its check page on the site first.
 - A property that calls `GlassBridge.Read` needs Glass Mapper. The status counts these calls. When the class of such a value is converted, convert the classes that the report names once more.
 - The scan reads only the model type of a view. Before the old library is removed, a person checks the views.

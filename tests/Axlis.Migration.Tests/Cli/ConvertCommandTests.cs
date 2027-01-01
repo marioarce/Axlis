@@ -53,7 +53,6 @@ public sealed class ConvertCommandTests : IDisposable
         Assert.Contains("+++ b/Models.cs", output);
         Assert.Contains("install Axlis.ORM.Bridge.GlassMapper.Sitecore102", output);
         Assert.Contains("Run its check page on your site first", output);
-        Assert.Contains("Do not use converted classes on a real project yet", output);
         Assert.Equal(Code, File.ReadAllText(CodePath));
     }
 

@@ -45,8 +45,6 @@ public static class CommandLine
         status   Counts how many models are converted. It only reads.
         convert  Rewrites Glass Mapper classes to Axlis.ORM classes, by default those of the next
                  batch of the plan. It shows the changes, and writes them only with --apply.
-                 Do not use it on a real project yet: Glass Mapper and Axlis.ORM have not been
-                 tested side by side on a Sitecore site.
         check    Compares the Axlis.ORM classes with the template catalog, and lists what still
                  needs the old library. It only reads.
 

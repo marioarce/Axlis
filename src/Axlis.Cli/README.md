@@ -127,8 +127,6 @@ Rewrites Glass Mapper classes to `Axlis.ORM` classes:
 axlis migrate convert [<model> ...] [--file axlis-migration.json] [--apply] [--json]
 ```
 
-> **Do not use converted classes on a real project yet.** Glass Mapper and `Axlis.ORM` have not been tested side by side on a Sitecore site.
-
 Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes. The converted classes need a reference to `Axlis.ORM.Core` in their project, which `convert` does not add. A date property calls `Sitecore.DateUtil.ToServerTime`, so that a UTC date is in the time of the server, as with Glass Mapper. Such a class needs Sitecore, so a later move to .NET 8 has to replace the call.
 
 A property keeps its type and reads the field in its getter:

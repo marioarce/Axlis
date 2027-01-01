@@ -37,8 +37,6 @@ Without the options, an agent can look at the project and write the catalog and 
 
 `migrate_convert_apply` needs the names of the classes, so it changes the classes that you saw in the preview and not another batch. It is marked as destructive, so a client can ask you before each call.
 
-Do not use converted classes on a real project yet: Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.
-
 ## Paths and values
 
 - Paths start at the root folder. A path outside of it is refused, also a link that leads outside and a `source` or `catalog` in the mapping file.

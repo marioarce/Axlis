@@ -11,9 +11,6 @@ internal static class ConvertCommand
 {
     private const int SchemaVersion = 1;
 
-    private const string Warning = "Do not use converted classes on a real project yet. "
-        + "Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.";
-
     private const string Package = "Axlis.ORM.Bridge.GlassMapper.Sitecore102";
 
     private const string CheckPage = "https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.ORM.Bridge.GlassMapper.Samples";
@@ -54,7 +51,6 @@ internal static class ConvertCommand
         Files = result.Files.Select(file => new { file.File, Diff = file.GetDiff() }),
         Package,
         CheckPage,
-        Warning,
     });
 
     private static string ToText(ConversionResult result, bool applied)
@@ -77,7 +73,6 @@ internal static class ConvertCommand
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{(applied ? "Written" : "Nothing is written. Add --apply to write")}: {result.Files.Count} {(result.Files.Count == 1 ? "file" : "files")}.\n");
             text.Append('\n').Append(NextStep).Append('\n');
-            text.Append('\n').Append(Warning).Append('\n');
         }
 
         return text.ToString();

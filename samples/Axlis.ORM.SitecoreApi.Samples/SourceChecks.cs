@@ -279,7 +279,7 @@ public sealed class SourceChecks(string? otherSite)
     private static string Summarize(Item item)
     {
         var texts = item.Fields!.Select(field => ((ItemTemplateField)field).ResolvedValue ?? field.FieldValue);
-        var children = item.Children!.Select(child => child.Url);
+        var children = item.Children?.Select(child => child.Url) ?? [];
         return $"{item.Url} {Describe(item.Parent)} {string.Join(" ", children)} {string.Join(" ", texts)}";
     }
 

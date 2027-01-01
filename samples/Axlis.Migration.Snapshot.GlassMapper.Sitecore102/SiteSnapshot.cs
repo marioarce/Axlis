@@ -101,7 +101,8 @@ public sealed class SiteSnapshot
                         properties = Load(service, type, id, language, before?[id].Properties);
                     }
 
-                    model.Items.Add(new SnapshotItem(id, item?.Paths.FullPath, properties));
+                    // An item that is gone since the earlier snapshot keeps its path, because the file needs one.
+                    model.Items.Add(new SnapshotItem(id, item?.Paths.FullPath ?? before?[id].Path, properties));
                 }
 
                 if (model.Items.Count == 0)

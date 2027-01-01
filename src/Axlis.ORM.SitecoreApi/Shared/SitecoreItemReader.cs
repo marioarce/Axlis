@@ -14,6 +14,9 @@ namespace Axlis.ORM.SitecoreApi;
 /// <summary>Reads the parts of an item from the Sitecore item when they are needed.</summary>
 internal sealed class SitecoreItemReader(SitecoreItem item, ReadContext context) : IItemReader
 {
+    /// <summary>Gets the Sitecore item that is read.</summary>
+    public SitecoreItem Source => item;
+
     public string Id => Values.Id(item.ID.Guid);
 
     public string Name => item.Name;

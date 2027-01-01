@@ -45,6 +45,21 @@ internal sealed class ConversionContext(ScannedCode code, MappingFile mapping, T
         return new GlassMap(null, properties) { OtherRules = maps.SelectMany(map => map.OtherRules).Distinct().ToList() };
     }
 
+    /// <summary>The fields of the run with a type that is not known, by their IDs.</summary>
+    public Dictionary<Guid, string> UnknownFields { get; } = [];
+
+    /// <summary>The type to read a field as. A type that stays unknown is counted for the report.</summary>
+    public string ReadFieldType(CatalogField field)
+    {
+        var type = Mapping.ReadFieldType(field.Type);
+        if (!string.IsNullOrWhiteSpace(type) && !FieldTypes.IsKnown(type))
+        {
+            UnknownFields[field.Id] = type.Trim();
+        }
+
+        return type;
+    }
+
     /// <summary>Whether a class is an Axlis class after the run.</summary>
     public bool IsConverted(INamedTypeSymbol type)
         => Run.Contains(type) || ModelReader.IsConverted(type);
@@ -235,7 +250,17 @@ internal sealed class Conversion(
             }
         }
 
-        return new ConversionResult { Models = results.Values.OrderBy(result => result.Model, StringComparer.Ordinal).ToList(), Files = changed };
+        var unknown = _context.UnknownFields.Values
+            .GroupBy(type => type, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new UnknownFieldType(group.Order(StringComparer.Ordinal).First(), group.Count()))
+            .OrderBy(type => type.Type, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new ConversionResult
+        {
+            Models = results.Values.OrderBy(result => result.Model, StringComparer.Ordinal).ToList(),
+            Files = changed,
+            UnknownFieldTypes = unknown,
+        };
     }
 
     private (INamedTypeSymbol? Type, MappedModel? Entry, ConversionState? State, string? Reason) Find(string name)
@@ -379,7 +404,8 @@ internal sealed class Conversion(
                         property.Field,
                         property.ReadsStoredText,
                         new NamesInFile(_context, type, names, model, property.Syntax.SpanStart),
-                        property.Syntax.Type.ToString()),
+                        property.Syntax.Type.ToString(),
+                        _context.ReadFieldType(property.Field)),
                 })
                 .ToList(),
         };

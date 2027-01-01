@@ -29,6 +29,11 @@ public sealed record ConversionNote(CodeLocation Location, string Text);
 public sealed record ModelConversion(
     string Model, ConversionState State, IReadOnlyList<ConversionNote> Reasons, IReadOnlyList<ConversionNote> Notes);
 
+/// <summary>A field type that is not known, and the number of fields with it among those of the run.</summary>
+/// <param name="Type">The field type.</param>
+/// <param name="Fields">The number of fields.</param>
+public sealed record UnknownFieldType(string Type, int Fields);
+
 /// <summary>A file with its old and its new text.</summary>
 public sealed class ConvertedFile
 {
@@ -75,6 +80,9 @@ public sealed class ConversionResult
 
     /// <summary>The files that change, sorted by path.</summary>
     public required IReadOnlyList<ConvertedFile> Files { get; init; }
+
+    /// <summary>The field types that the mapping file can name in <c>fieldTypes</c>, sorted by name.</summary>
+    public IReadOnlyList<UnknownFieldType> UnknownFieldTypes { get; init; } = [];
 
     /// <summary>Writes the files.</summary>
     /// <param name="folder">The folder that was scanned.</param>

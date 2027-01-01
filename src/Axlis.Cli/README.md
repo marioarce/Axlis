@@ -178,7 +178,7 @@ public class CallToAction : ExtendedItem, ICallToAction
 
 ### Values that Glass Mapper goes on to make
 
-Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. The same goes for a list on a field type that `Axlis.ORM` does not know, such as a list field of your project, and the report names that type. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
+Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. The same goes for a value with a class, single or a list, on a field type that `Axlis.ORM` does not know, such as a list field of your project, and the report names that type. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
 
 ```csharp
 [SitecoreField("Image", FieldId = "{8F0C0A11-0000-0000-0000-000000000003}")]
@@ -201,6 +201,18 @@ public virtual Image Image
 - A property with an interface that several classes implement, or only classes of derived interfaces, is read this way too, unless `implementations` names one.
 - Such a property needs Glass Mapper. `status` counts the calls, and the old library can go only when none is left.
 - When the class of a value is converted later, the report says which classes to convert again. Only the code that `convert` wrote is replaced, and code that you changed stays. Without a model, and with nothing left in the plan, `convert` looks at all classes that still call `GlassBridge.Read`.
+
+### Field types of your project
+
+A value of a field type that `Axlis.ORM` does not know keeps coming from Glass Mapper. The report of `convert` names each such type once, with the number of its fields among the classes of the run. If you know that a type stores its value like a known one, say so in the mapping file:
+
+```json
+"fieldTypes": [ { "type": "My List", "like": "Treelist" } ]
+```
+
+`convert` and `check` then treat a field of that type like one of the known type, in any letter case. `catalog` and `map` keep the type as it is in Sitecore. A `like` that is no known type is an error, and the message lists the known ones.
+
+Say it only when the stored value has the same form, for example IDs separated by `|` for a `Treelist`. Axlis cannot check this. A class that was converted earlier gets the Axlis form when `convert` looks at it again.
 
 ### The bridge
 

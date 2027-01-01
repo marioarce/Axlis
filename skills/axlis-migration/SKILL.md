@@ -55,6 +55,7 @@ These rules are the same with the server and with the command line. When the ser
 ## Limits to tell the person
 
 - For an interface with a template and no class, the conversion writes a new class file. Show it like any other change. When a project file lists its files one by one, the person adds the new file to it.
+- The report of the conversion names the field types that it does not know. Ask the person how each one stores its value. Only when they say that it is like a known type, add it to `fieldTypes` in the mapping file. Do not guess this from the name.
 - A converted class needs the package `Axlis.ORM.Bridge.GlassMapper.Sitecore102` as long as the site has Glass Mapper. The person installs it and runs its check page on the site first.
 - A property that calls `GlassBridge.Read` needs Glass Mapper. The status counts these calls. When the class of such a value is converted, convert the classes that the report names once more.
 - The scan reads only the model type of a view. Before the old library is removed, a person checks the views.

@@ -129,7 +129,7 @@ axlis migrate convert [<model> ...] [--file axlis-migration.json] [--apply] [--j
 
 > **Do not use converted classes on a real project yet.** Glass Mapper and `Axlis.ORM` have not been tested side by side on a Sitecore site.
 
-Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes. The converted classes need a reference to `Axlis.ORM.Core` in their project, which `convert` does not add.
+Without a model it takes the next batch of the plan. It shows the changes as a diff, and writes them only with `--apply`. Commit your code first, so that you can see and undo the changes. The converted classes need a reference to `Axlis.ORM.Core` in their project, which `convert` does not add. A date property calls `Sitecore.DateUtil.ToServerTime`, so that a UTC date is in the time of the server, as with Glass Mapper. Such a class needs Sitecore, so a later move to .NET 8 has to replace the call.
 
 A property keeps its type and reads the field in its getter:
 
@@ -152,7 +152,7 @@ public class Banner : ExtendedItem
 - A class and the classes that derive from it are converted in the same run.
 - A second run changes nothing.
 
-Images, links, files, dates and references to classes that are not converted yet block their class for now. So do an `#if` inside a class and a generic base class that `baseClasses` would have to replace.
+Images, links, files and references to classes that are not converted yet block their class for now. So do an `#if` inside a class and a generic base class that `baseClasses` would have to replace.
 
 If a class had a `SitecoreGlassMap<T>`, delete the map class after the conversion. The report names it.
 
@@ -198,6 +198,8 @@ When a property has an interface as its type and several classes implement it, n
 | Replaces the initial value of a property | The initial value is removed |
 | Fills each object once | An override set in memory stays with the object, also in a cache |
 | A list field that the item does not have is `null` | It is an empty list |
+| Reads a date with its ticks | Reads a date to the second |
+| Text that is no date in a date field gives `DateTime.MinValue`, also for `DateTime?` | `DateTime?` gives `null` |
 | Text that is no number in a number field throws an exception | It is `0`, or `null` for a type with `?` |
 
 ## `axlis migrate check`

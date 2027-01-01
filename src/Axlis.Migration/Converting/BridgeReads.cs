@@ -46,7 +46,8 @@ internal static class BridgeReads
                 continue;
             }
 
-            var reader = FieldReader.Create(property.Type, field, false, new PlainNames(context, type), syntax.Type.ToString());
+            var reader = FieldReader.Create(
+                property.Type, field, false, new PlainNames(context, type), syntax.Type.ToString(), context.ReadFieldType(field));
             if (reader.Problem != null)
             {
                 Stays(reader.Problem);

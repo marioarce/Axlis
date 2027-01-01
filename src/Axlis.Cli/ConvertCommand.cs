@@ -49,6 +49,7 @@ internal static class ConvertCommand
         Applied = applied,
         result.Models,
         Files = result.Files.Select(file => new { file.File, Diff = file.GetDiff() }),
+        result.UnknownFieldTypes,
         Package,
         CheckPage,
     });
@@ -64,6 +65,15 @@ internal static class ConvertCommand
         AddModels(text, result, ConversionState.Converted, applied ? "Converted" : "To convert");
         AddModels(text, result, ConversionState.Blocked, "Blocked, not changed");
         AddModels(text, result, ConversionState.Skipped, "Skipped");
+        if (result.UnknownFieldTypes.Count > 0)
+        {
+            text.AddSection(
+                $"Field types that Axlis.ORM does not know: {result.UnknownFieldTypes.Count}",
+                result.UnknownFieldTypes
+                    .Select(type => string.Create(CultureInfo.InvariantCulture, $"{type.Type}: {type.Fields} {(type.Fields == 1 ? "field" : "fields")}"))
+                    .Append("Name the known type that each behaves like in 'fieldTypes' of the mapping file."));
+        }
+
         foreach (var file in result.Files)
         {
             text.Append('\n').Append(file.GetDiff());

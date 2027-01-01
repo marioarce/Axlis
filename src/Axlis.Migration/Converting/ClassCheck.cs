@@ -426,7 +426,8 @@ internal sealed class ClassCheck
             return;
         }
 
-        var reader = FieldReader.Create(property.Type, field, readsStoredText, new PlainNames(_context, _type), syntax.Type.ToString());
+        var reader = FieldReader.Create(
+            property.Type, field, readsStoredText, new PlainNames(_context, _type), syntax.Type.ToString(), _context.ReadFieldType(field));
         var problem = reader.Problem ?? ClassEditor.FindProblem(syntax);
         if (problem == null && reader.UsesBridge && property.DeclaredAccessibility != Accessibility.Public)
         {
@@ -453,7 +454,7 @@ internal sealed class ClassCheck
 
         if (reader.UsesBridge)
         {
-            var why = FieldTypes.GetKind(field.Type) == FieldKind.Other && ModelReader.GetElementType(property.Type) != null
+            var why = !FieldTypes.IsKnown(_context.ReadFieldType(field))
                 ? $" Axlis.ORM does not know the type '{field.Type}' of the field '{field.Name}'."
                 : string.Empty;
             Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.{why}");

@@ -197,7 +197,7 @@ public static class ModelChecker
                             Add(missingLevel, type, place, $"{missing} '{fieldName}'.{incomplete}");
                         }
                     }
-                    else if (fieldClass != null && matches.FirstOrDefault(field => !Fits(fieldClass, field.Type)) is { } wrong)
+                    else if (fieldClass != null && matches.FirstOrDefault(field => !Fits(fieldClass, mapping.ReadFieldType(field.Type))) is { } wrong)
                     {
                         Add(CheckLevel.Error, type, place, $"'{fieldClass}' does not fit the field '{wrong.Name}' of the type '{wrong.Type}'.");
                     }

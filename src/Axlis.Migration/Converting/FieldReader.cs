@@ -28,9 +28,12 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
     /// <param name="readsStoredText">Whether the property asks for the stored text of a rich text field.</param>
     /// <param name="names">Finds classes and writes the names of types.</param>
     /// <param name="written">The type of the property, as the code has it.</param>
-    public static FieldReader Create(ITypeSymbol type, CatalogField field, bool readsStoredText, ITypeNames names, string written)
+    /// <param name="readAs">The field type to read the field as, if the mapping file names another than its own.</param>
+    public static FieldReader Create(
+        ITypeSymbol type, CatalogField field, bool readsStoredText, ITypeNames names, string written, string? readAs = null)
     {
-        var kind = FieldTypes.GetKind(field.Type);
+        readAs ??= field.Type;
+        var kind = FieldTypes.GetKind(readAs);
         if (kind == FieldKind.Unknown)
         {
             return Blocked($"The catalog has no type for the field '{field.Name}'. Export the catalog again.");
@@ -62,7 +65,7 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
 
         if (valueType.SpecialType == SpecialType.System_DateTime)
         {
-            return CreateDate(type, isNullable, field, name, names);
+            return CreateDate(type, isNullable, field, readAs, name, names);
         }
 
         if (type.ToDisplayString() == "System.Collections.Specialized.NameValueCollection")
@@ -71,8 +74,8 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
         }
 
         return ModelReader.GetElementType(type) is { } element
-            ? CreateList(type, element, field, name, kind, names, written)
-            : CreateReference(type, field, name, kind, names, written);
+            ? CreateList(type, element, field, name, kind, FieldTypes.IsKnown(readAs), names, written)
+            : CreateReference(type, field, name, kind, FieldTypes.IsKnown(readAs), names, written);
     }
 
     /// <summary>The code for a type that Axlis.ORM has no form for: Glass Mapper makes the value.</summary>
@@ -81,9 +84,10 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
 
     // Glass Mapper gives a UTC date in the time of the server, which is a setting of Sitecore and not of the
     // computer. DateUtil changes a UTC date only, as Glass Mapper does.
-    private static FieldReader CreateDate(ITypeSymbol type, bool isNullable, CatalogField field, string name, ITypeNames names)
+    private static FieldReader CreateDate(
+        ITypeSymbol type, bool isNullable, CatalogField field, string readAs, string name, ITypeNames names)
     {
-        if (!DateTypes.Contains(field.Type.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (!DateTypes.Contains(readAs.Trim(), StringComparer.OrdinalIgnoreCase))
         {
             return DoesNotFit(type, field);
         }
@@ -100,13 +104,16 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
     }
 
     private static FieldReader CreateReference(
-        ITypeSymbol type, CatalogField field, string name, FieldKind kind, ITypeNames names, string written)
+        ITypeSymbol type, CatalogField field, string name, FieldKind kind, bool isKnown, ITypeNames names, string written)
         => names.FindClass(type, out var problem) is not { } model ? NoClass(problem, names, written)
+            // A type that is not known, such as one of the project itself: Glass Mapper goes on to read it.
+            : !isKnown ? FromBridge(names.WriteBridge(), written)
             : kind != FieldKind.Reference ? DoesNotFit(type, field)
             : new($"GetField<{names.WriteFieldClass("ItemReferenceField")}>({name}).AsItem<{names.Write(model)}>()");
 
     private static FieldReader CreateList(
-        ITypeSymbol type, ITypeSymbol element, CatalogField field, string name, FieldKind kind, ITypeNames names, string written)
+        ITypeSymbol type, ITypeSymbol element, CatalogField field, string name, FieldKind kind, bool isKnown, ITypeNames names,
+        string written)
     {
         // As<T>() gives a list that cannot be changed, and the same one every time.
         var copy = type switch
@@ -126,7 +133,7 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
 
         // Axlis.ORM makes no other kind of list, and cannot read one from a field type that it does not know,
         // such as a list field of the project itself. Glass Mapper goes on to do it.
-        if (copy == null || kind == FieldKind.Other)
+        if (copy == null || !isKnown)
         {
             return FromBridge(names.WriteBridge(), written);
         }

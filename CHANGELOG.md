@@ -43,6 +43,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An item that was read and has no children now gives an empty list for `Children` and `Axes.Children`, not `null`. `null` means that the children were not fetched. Code that tests for `null` to find items without children has to test for an empty list.
 - `Axes.GetChildren<T>`, `GetDescendants<T>` and `ClosestParent<T>` return only items of the template in `[SitecoreTemplate]` of `T`, or of one that inherits from it. They returned every item, whatever its template. `ClosestParent<T>` starts at the parent, and not at the item itself. A class without `[SitecoreTemplate]` accepts every item, as before. With GraphQL, this can need one small request for up to 10 templates.
 - `GetItemByPathQuery.Query` and `GetItemFlatQuery.Query` use variables for all arguments, because Experience Edge does not allow a mix of variables and literals. Code that sends these queries itself must also send `language` and `idFormat`, and the page sizes for `GetItemByPathQuery`.
 - Items in `Axlis.ORM` come with fewer nested items: the first 10 children of each child instead of 50, no children of the parent, and 12 children per item in a batch of 10. `Axes` loads the rest when it is used, with extra requests. Code that reads `IItem.Children` directly sees only what was loaded.

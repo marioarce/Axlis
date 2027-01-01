@@ -119,7 +119,7 @@ public sealed class ItemReaderTests
         Assert.Equal("text of Title", before);
         Assert.Null(item.Parent);
         Assert.Same(template, item.Template);
-        Assert.Null(item.Children);
+        Assert.Empty(item.Children!);
         Assert.Equal("set", page.Title.Value);
         Assert.Equal("set", item.Fields!.Single().FieldValue);
     }

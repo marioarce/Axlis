@@ -20,6 +20,8 @@ It references Sitecore and Glass Mapper only, no Axlis package, because the firs
 
 The page also says whether the second file is the same as the first one. Two runs without a change in between give the same file.
 
+The file has no class names, so the page lists the class it loaded for each model, and counts the Axlis classes. A second run with none of them has tested no converted class, and the page says so. A run that loads no model gives an error and no file, and so does a text to replace that is in no model name.
+
 ## What is in the file
 
 - For each model, the items with its template below the root: half of the number from those with the most filled fields, the rest from those with the fewest. A model without an item is listed on the page, because it is not tested.

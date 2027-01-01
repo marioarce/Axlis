@@ -126,6 +126,13 @@ public class SnapshotPage : Page
             .Append(", Glass Mapper ").Append(Encode(file.GlassMapper)).Append(", ").Append(file.Models.Count).Append(" models, ")
             .Append(items.Count).Append(" items, ").Append(items.Count(item => item.Properties == null)).Append(" not returned by Glass Mapper, ")
             .Append(items.Sum(item => item.Properties?.Values.Count(node => node.Error != null) ?? 0)).Append(" properties with an error.</p>");
+        html.Append("<ul>");
+        foreach (var line in snapshot.Classes.Describe(request.Earlier != null))
+        {
+            html.Append("<li>").Append(Encode(line)).Append("</li>");
+        }
+
+        html.Append("</ul>");
         if (request.Earlier != null)
         {
             html.Append("<p><b>Compared with the earlier snapshot: ")

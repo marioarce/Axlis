@@ -158,6 +158,13 @@ public sealed class StepsTests
         Assert.Single(services, service => service.ServiceType == typeof(SitecoreApiItemSource));
     }
 
+    /// <summary>A model that was made by hand has no Sitecore item.</summary>
+    [Fact]
+    public void Unwrap_ModelMadeByHand_IsNull()
+    {
+        Assert.Null(SitecoreApiItemSource.Unwrap(new Page()));
+    }
+
     private sealed class OwnCreateConcrete(DependencyResolver resolver) : CreateConcreteTask(resolver.LazyLoadingHelper)
     {
     }

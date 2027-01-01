@@ -190,25 +190,101 @@ As long as the site has Glass Mapper, the projects with converted classes need t
 
 A converted class derives from `ExtendedItem`. If your models have a base class of their own, write its replacement, derived from `ExtendedItem`, and name it in the mapping file. When your models have properties that Glass Mapper fills from the item, the replacement has to have them:
 
+This example has what such a base class usually has. Keep the members that your old one has, with their names and types. `ILegacyBase` is the interface of the old base class.
+
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using Axlis.ORM.Core;
+using Axlis.ORM.SitecoreApi;
+using Glass.Mapper.Sc;
+using Sitecore.Data;
+using Item = Sitecore.Data.Items.Item; // Axlis has a class with the name Item, too.
+
 public class ProjectItem : ExtendedItem, ILegacyBase
 {
-    // Old code uses the ID as a Guid, so the replacement does too.
-    public new virtual Guid Id
+    public new virtual ID Id
     {
-        get => TryGetOverride(out Guid value) ? value : Guid.TryParse(base.Id, out var id) ? id : Guid.Empty;
+        get => TryGetOverride(out ID value) ? value : SitecoreItem?.ID;
         set => SetOverride(value);
     }
 
-    public virtual string Url
+    public new virtual string Name
     {
-        get => TryGetOverride(out string value) ? value : Path; // Give what your old base class gave.
+        get => TryGetOverride(out string value) ? value : base.Name;
+        set => SetOverride(value);
+    }
+
+    public virtual string DisplayName
+    {
+        get => TryGetOverride(out string value) ? value : SitecoreItem?.DisplayName;
+        set => SetOverride(value);
+    }
+
+    public virtual string Template
+    {
+        get => TryGetOverride(out string value) ? value : SitecoreItem?.TemplateName;
+        set => SetOverride(value);
+    }
+
+    public virtual ID TemplateId
+    {
+        get => TryGetOverride(out ID value) ? value : SitecoreItem?.TemplateID;
+        set => SetOverride(value);
+    }
+
+    public virtual int Version
+    {
+        get => TryGetOverride(out int value) ? value : SitecoreItem?.Version.Number ?? 0;
+        set => SetOverride(value);
+    }
+
+    public virtual IEnumerable<ILegacyBase> Children
+    {
+        get
+        {
+            if (TryGetOverride(out IEnumerable<ILegacyBase> value))
+            {
+                return value;
+            }
+
+            var item = SitecoreItem;
+            if (item == null)
+            {
+                return Enumerable.Empty<ILegacyBase>();
+            }
+
+            // Glass Mapper makes the children, because they can be classes that are not converted yet. Use InferType
+            // only if your old attribute had it. The service is not disposed: the children load through it later.
+            var service = new SitecoreService(item.Database);
+            value = item.Children
+                .Select(child => service.GetItem<ILegacyBase>(new GetItemByItemOptions(child) { InferType = true }))
+                .Where(child => child != null)
+                .ToList();
+            SetOverride(value);
+            return value;
+        }
+
+        set => SetOverride(value);
+    }
+
+    public virtual Item SitecoreItem
+    {
+        get => TryGetOverride(out Item value) ? value : SitecoreApiItemSource.Unwrap(this);
+        set => SetOverride(value);
+    }
+
+    public virtual Item Parent
+    {
+        get => TryGetOverride(out Item value) ? value : SitecoreItem?.Parent;
         set => SetOverride(value);
     }
 }
 ```
 
-Each member needs the name and the type of the old one. A property that could be set needs a setter that is as accessible. A member that a model overrides has to be `virtual`.
+Each member needs the name and the type of the old one. A property that could be set needs a setter that is as accessible. A member that a model overrides has to be `virtual`. The tool does not write this class. The [sample classes of the bridge](https://github.com/marioarce/Axlis/blob/develop/samples/Axlis.ORM.Bridge.GlassMapper.Samples/BaseClass.cs) have it, and their check page compares it with Glass Mapper.
+
+For a model that was made by hand, the members are empty, and `Children` is an empty list where Glass Mapper left `null`.
 
 ```json
 "baseClasses": [ { "from": "Site.Models.OldBase", "to": "Site.Models.ProjectItem" } ]

@@ -20,6 +20,7 @@ A page that checks [`Axlis.ORM.Bridge.GlassMapper.Sitecore102`](../../src/Axlis.
 | Class, Values, Dates | The converted class comes back, with the values of the Glass class. Dates in UTC and without a time zone. |
 | Lists | Converted classes in a list of a class that is not converted |
 | InferType | From an interface, from a base class and from the class itself |
+| Base class | A replacement for a base class of a project, in `BaseClass.cs`: its members, its children and parent, and a model made by hand |
 | Glass values | The same image, link, file, ID, class that is not converted and list of it. A change in a link stays. |
 | Missing items | `null` in the same cases: no item, no version, another template |
 | Lazy loading | Every option of Glass Mapper |

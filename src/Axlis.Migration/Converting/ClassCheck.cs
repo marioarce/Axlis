@@ -24,6 +24,12 @@ internal sealed class ClassCheck
 {
     private const string GlassAttributes = "Glass.Mapper.Sc.Configuration.Attributes.";
 
+    // The settings of [SitecoreType] that a converted class needs no equivalent for.
+    private static readonly HashSet<string> DroppedSettings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TemplateId", "AutoMap", "CodeFirst", "TemplateName", "Name", "DisplayName", "Icon",
+    };
+
     // The members that every converted class has, from BaseItem and ExtendedItem.
     private static readonly HashSet<string> ItemMembers =
         ["Id", "Name", "Path", "Axes", "RawInnerItem", "SetInnerItem", "GetField", "GetCacheKeyValue", "SetOverride", "TryGetOverride"];
@@ -215,12 +221,28 @@ internal sealed class ClassCheck
             Block(place, $"'[{name}]' on the class has no equivalent yet.");
         }
 
+        foreach (var setting in FindOtherSettings())
+        {
+            Block(place, $"'[SitecoreType]' has the setting '{setting}', which the converted class would not have.");
+        }
+
         var map = _context.Code.Maps.Read(_type);
         foreach (var rule in map.OtherRules)
         {
             Block(place, $"The map of the class has '{rule}', which cannot be converted.");
         }
     }
+
+    // The settings are read from the code, because the known libraries declare the attribute without them. The
+    // values without a name are the template ID and whether the class is for code first.
+    private IEnumerable<string> FindOtherSettings()
+        => _type.GetAttributes()
+            .Where(attribute => KnownLibraries.Is(attribute.AttributeClass, GlassAttributes + "SitecoreTypeAttribute"))
+            .Select(attribute => (AttributeSyntax)attribute.ApplicationSyntaxReference!.GetSyntax())
+            .SelectMany(attribute => attribute.ArgumentList?.Arguments ?? [])
+            .Select(argument => argument.NameEquals?.Name.Identifier.ValueText ?? argument.NameColon?.Name.Identifier.ValueText)
+            .OfType<string>()
+            .Where(name => !DroppedSettings.Contains(name));
 
     // A derived class gets the base of the converted class, but its properties stay as they are.
     private void CheckDerivedClasses(Location place)

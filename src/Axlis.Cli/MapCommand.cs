@@ -14,7 +14,7 @@ internal static class MapCommand
         var file = File.Exists(mappingFile) ? MappingFile.Load(mappingFile) : null;
         var previous = file?.Models ?? [];
         var report = CodeScanner.ScanFolder(folder, MappingStore.GetConfirmed(previous), cancellationToken);
-        var result = ModelMapper.Map(report, catalog, previous);
+        var result = ModelMapper.Map(report, catalog, previous, file?.Implementations);
         new MappingFile(
             MappingStore.ToStoredPath(folder, mappingFile),
             MappingStore.ToStoredPath(catalogFile, mappingFile),

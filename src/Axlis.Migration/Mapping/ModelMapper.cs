@@ -12,18 +12,25 @@ public static class ModelMapper
     /// <param name="report">The scan. It should have been made with the confirmed models as known models.</param>
     /// <param name="catalog">The templates.</param>
     /// <param name="previous">The entries of the last run.</param>
-    public static MappingResult Map(ScanReport report, TemplateCatalog catalog, IEnumerable<MappedModel>? previous = null)
+    /// <param name="implementations">The classes that people chose for interfaces.</param>
+    public static MappingResult Map(
+        ScanReport report,
+        TemplateCatalog catalog,
+        IEnumerable<MappedModel>? previous = null,
+        IEnumerable<ChosenClass>? implementations = null)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        var converted = report.Models.Where(model => model.IsConverted).Select(model => model.Name).ToHashSet(StringComparer.Ordinal);
+        var converted = report.Models.Where(model => model.IsConverted || model.HasConvertedClass)
+            .Select(model => model.Name)
+            .ToHashSet(StringComparer.Ordinal);
         var decided = (previous ?? [])
             .Where(entry => entry.IsDecided && !converted.Contains(entry.Model))
             .ToDictionary(entry => entry.Model, StringComparer.Ordinal);
         var matcher = new TemplateMatcher(catalog);
         var baseModels = report.Models.SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
-        var models = GetModelsToMap(report)
+        var models = GetModelsToMap(report, implementations)
             .Where(model => !decided.ContainsKey(model.Name))
             .Select(model => NoteDerivedModels(matcher.Match(model), baseModels))
             .Concat(decided.Values)
@@ -56,13 +63,18 @@ public static class ModelMapper
     /// The models that need an entry. An interface follows the class that implements it, and one that is only a base
     /// of other interfaces needs no class.
     /// </summary>
-    internal static IEnumerable<ScannedModel> GetModelsToMap(ScanReport report)
+    internal static IEnumerable<ScannedModel> GetModelsToMap(ScanReport report, IEnumerable<ChosenClass>? implementations = null)
     {
         var implemented = GetImplemented(report);
         var bases = GetBaseInterfaces(report).ToHashSet(StringComparer.Ordinal);
+        // A chosen class that is not there yet is still to be written, also when other classes have the interface.
+        var chosen = (implementations ?? [])
+            .Where(choice => !report.DeclaredTypes.Contains(choice.Class))
+            .Select(choice => choice.Interface)
+            .ToHashSet(StringComparer.Ordinal);
         return report.Models.Where(model => !model.IsConverted
-            && !(model.IsInterface && implemented.Contains(model.Name))
-            && !bases.Contains(model.Name));
+            && (chosen.Contains(model.Name) && !model.HasConvertedClass
+                || !(model.IsInterface && implemented.Contains(model.Name)) && !bases.Contains(model.Name)));
     }
 
     private static HashSet<string> GetImplemented(ScanReport report)

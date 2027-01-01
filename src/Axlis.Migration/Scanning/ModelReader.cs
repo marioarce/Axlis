@@ -1,3 +1,4 @@
+using Axlis.Migration.Converting;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -38,6 +39,8 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
             Location = CodeScanner.ToCodeLocation(main.Identifier.GetLocation()),
             IsConverted = IsConverted(type),
             IsAskedFor = isAskedFor,
+            HasConvertedClass = type.TypeKind == TypeKind.Interface
+                && InterfaceClasses.OwnClasses(type, models.Keys).Any(IsConverted),
             TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId,
             BaseModels = GetBaseTypes(type).Concat(type.AllInterfaces)
                 .Select(parent => parent.OriginalDefinition)

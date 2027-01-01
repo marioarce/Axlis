@@ -25,6 +25,9 @@ public sealed class BlockedClassTests : IDisposable
     [Theory]
     [InlineData(Type + "public record Row { " + Title + " }", null, "Only classes can be converted")]
     [InlineData(Row + " public class Row { }", null, "declared more than once")]
+    [InlineData("[SitecoreType(TemplateId = \"" + Id1 + "\", EnforceTemplate = SitecoreEnforceTemplate.Template)] public class Row { " + Title + " }", null, "'[SitecoreType]' has the setting 'EnforceTemplate'")]
+    [InlineData("[SitecoreType(TemplateId = \"" + Id1 + "\", Cachable = true)] public class Row { " + Title + " }", null, "'[SitecoreType]' has the setting 'Cachable'")]
+    [InlineData("[SitecoreType(TemplateId = \"" + Id1 + "\", BranchId = \"" + Id1 + "\")] public class Row { " + Title + " }", null, "'[SitecoreType]' has the setting 'BranchId'")]
     [InlineData("[SitecoreNode] " + Row, null, "'[SitecoreNodeAttribute]' on the class")]
     [InlineData(Row + " public class RowMap : SitecoreGlassMap<Row> { public override void Configure() { Map(x => x.Cachable()); } }", null, "The map of the class has 'Cachable'")]
     [InlineData("public class Old { } " + Type + "public class Row : Old { " + Title + " }", "N.Gone", "does not have this class")]
@@ -52,6 +55,18 @@ public sealed class BlockedClassTests : IDisposable
 
         Assert.Equal(ConversionState.Blocked, model.State);
         Assert.Contains(model.Reasons, found => found.Text.Contains(reason, StringComparison.Ordinal));
+    }
+
+    /// <summary>Settings that say where the template is, or that only matter for code first, do not block.</summary>
+    [Theory]
+    [InlineData("TemplateId = \"" + Id1 + "\", AutoMap = true")]
+    [InlineData("TemplateId = \"" + Id1 + "\", CodeFirst = true, TemplateName = \"Row\"")]
+    [InlineData("true, \"" + Id1 + "\"")]
+    public void SettingsWithoutEffectOnReading_AreDropped(string arguments)
+    {
+        var model = Convert("[SitecoreType(" + arguments + ")] public class Row { " + Title + " }", null);
+
+        Assert.Equal(ConversionState.Converted, model.State);
     }
 
     /// <summary>A template that the catalog no longer has, or has only in part, blocks the class.</summary>

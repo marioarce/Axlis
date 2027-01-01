@@ -232,6 +232,52 @@ public sealed class InterfaceClassTests : IDisposable
         }
     }
 
+    /// <summary>A class in another namespace finds the types that its interfaces write.</summary>
+    [Theory]
+    [InlineData("Size", "using Site.Models.Interfaces;")]
+    [InlineData("Models.Size", "")]
+    [InlineData("List<Size[]>", "using System.Collections.Generic;")]
+    [InlineData("Size?", "")]
+    public void ClassInAnotherNamespace_FindsTheTypes(string written, string usings)
+    {
+        WriteCard($"{written} Size {{ get; set; }}", usings);
+
+        var text = ConvertCard();
+
+        Assert.Contains("namespace Other", text);
+        AssertCompiles();
+    }
+
+    /// <summary>Two types of the same name, which two interfaces of the chain use, stay apart.</summary>
+    [Theory]
+    [InlineData("Other", "Site.Models.Size Wide")]
+    [InlineData("Site.Models.Interfaces", "Elsewhere.Size Narrow")]
+    public void TwoTypesWithOneName_StayApart(string space, string line)
+    {
+        WriteCard("Size Wide { get; set; }", "", baseMembers: "Size Narrow { get; set; }", baseUsings: "using Elsewhere;");
+
+        var text = ConvertCard(space);
+
+        // The type that the new file would not find by its short name has its full name.
+        Assert.Contains(line, text);
+        AssertCompiles();
+    }
+
+    /// <summary>A type that the folder does not have, written with a part of its namespace, has no full name.</summary>
+    [Fact]
+    public void UnknownQualifiedType_Blocks()
+    {
+        WriteCard("Vendor.Thing Value { get; set; }", "");
+        var mapping = CardMapping("Other");
+
+        var result = Convert(mapping, "Site.Models.Interfaces.ICard");
+
+        var model = Assert.Single(result.Models);
+        Assert.Equal(ConversionState.Blocked, model.State);
+        Assert.Contains("'Vendor.Thing'", Assert.Single(model.Reasons).Text);
+        Assert.Empty(result.Files);
+    }
+
     /// <summary>A file is never replaced, and a project that lists its files is named.</summary>
     [Fact]
     public void Files_AreNotReplaced_AndProjectsThatListThemAreNamed()
@@ -271,6 +317,51 @@ public sealed class InterfaceClassTests : IDisposable
             {
                 Model = choice.Interface, State = MappingState.Confirmed, TemplateId = Id(template), Template = "/sitecore/templates/Project/Sample/BaseLink",
             }));
+
+    private void WriteCard(string members, string usings, string baseMembers = "", string baseUsings = "")
+    {
+        File.WriteAllText(Path.Combine(_folder, "Sizes.cs"), """
+            namespace Site.Models { public enum Size { Small } }
+            namespace Elsewhere { public enum Size { Large } }
+            """);
+        File.WriteAllText(Path.Combine(_folder, "Base.cs"), $$"""
+            {{baseUsings}}
+
+            namespace Site.Base
+            {
+                public interface ICardBase
+                {
+                    {{baseMembers}}
+                }
+            }
+            """);
+        File.WriteAllText(Path.Combine(_folder, "ICard.cs"), Usings + $$"""
+            {{usings}}
+
+            namespace Site.Models.Interfaces
+            {
+                [SitecoreType(TemplateId = "{{Id(1)}}")]
+                public interface ICard : Site.Base.ICardBase
+                {
+                    {{members}}
+                }
+            }
+            """);
+    }
+
+    private MappingFile CardMapping(string space)
+        => new("src", "templates.json",
+            [new MappedModel { Model = "Site.Models.Interfaces.ICard", State = MappingState.Confirmed, TemplateId = Id(1), Template = "/sitecore/templates/Project/Sample/Style" }],
+            implementations: [new ChosenClass("Site.Models.Interfaces.ICard", $"{space}.Card")]);
+
+    private string ConvertCard(string space = "Other")
+    {
+        var result = Convert(CardMapping(space), "Site.Models.Interfaces.ICard");
+        result.Save(_folder);
+        var model = Assert.Single(result.Models);
+        Assert.True(model.State == ConversionState.Converted, string.Join(" ", model.Reasons.Select(reason => reason.Text)));
+        return File.ReadAllText(Path.Combine(_folder, Assert.Single(result.Files).File));
+    }
 
     private void WriteModels(string actionMembers, string more = "", string pageMembers = "public virtual ICallToAction Action { get; set; }")
         => File.WriteAllText(Path.Combine(_folder, "Models.cs"), Usings + $$"""

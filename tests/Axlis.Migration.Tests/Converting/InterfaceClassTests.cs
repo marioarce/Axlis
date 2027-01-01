@@ -175,21 +175,112 @@ public sealed class InterfaceClassTests : IDisposable
         Assert.Empty(result.Files);
     }
 
-    /// <summary>A class with the interface that is no model yet is the right class, and 'map confirm' takes it.</summary>
+    /// <summary>The class that a project has for an interface is its model, and no second one is written.</summary>
     [Theory]
-    [InlineData("CallToAction", false)]
-    [InlineData("ActionCard", true)]
-    public void ClassThatIsNoModel_IsNamed(string name, bool isChosen)
+    [InlineData("CallToAction")]
+    [InlineData("ActionCard")]
+    public void OneClass_IsTheModel(string name)
     {
-        WriteModels("IStyle Style { get; set; }", $"public class {name} : ICallToAction {{ public virtual string Label {{ get; set; }} public virtual IStyle Style {{ get; set; }} public virtual string Target {{ get; set; }} }}");
-        var mapping = isChosen ? With(Map(), implementations: [new ChosenClass("N.ICallToAction", "N.ActionCard")], template: 2) : Map();
+        WriteModels("IStyle Style { get; set; }", Card(name));
+        var mapping = Map();
 
+        var entry = Assert.Single(mapping.Models, model => model.Model == $"N.{name}");
+        Assert.Contains("It is the class of 'N.ICallToAction'.", entry.Reason);
+        Assert.DoesNotContain(mapping.Models, model => model.Model == "N.ICallToAction");
+        var report = CodeScanner.ScanFolder(_folder);
+        Assert.Contains($"N.{name}", MigrationPlanner.CreatePlan(report, mapping).Batches.SelectMany(batch => batch.Models).Select(model => model.Model));
+        Assert.Empty(MigrationPlanner.CreatePlan(report, mapping).Difference.NotInFile);
+
+        var result = Convert(mapping, $"N.{name}", "N.ICallToAction", "N.Page");
+        result.Save(_folder);
+
+        Assert.DoesNotContain(result.Files, file => file.IsNew);
+        Assert.Contains($"AsItem<{name}>()", Read("Models.cs"));
+        AssertCompiles();
+    }
+
+    /// <summary>With several classes, the one with the name of the interface is its model.</summary>
+    [Fact]
+    public void SeveralClasses_TheOneWithTheName_IsTheModel()
+    {
+        WriteModels("IStyle Style { get; set; }", Card("CallToAction") + Card("ActionCard"));
+
+        var models = Map().Models.Select(model => model.Model).ToList();
+
+        Assert.Contains("N.CallToAction", models);
+        Assert.DoesNotContain("N.ActionCard", models);
+        Assert.DoesNotContain("N.ICallToAction", models);
+    }
+
+    /// <summary>With several classes and no name that fits, a person names one, and no class is written.</summary>
+    [Fact]
+    public void SeveralClasses_AreListed_AndAPersonNamesOne()
+    {
+        WriteModels("IStyle Style { get; set; }", Card("TextCard") + Card("ActionCard"));
+        var mapping = Map();
+
+        var entry = Assert.Single(mapping.Models, model => model.Model == "N.ICallToAction");
+        Assert.Contains("Several classes implement it: N.ActionCard, N.TextCard.", entry.Reason);
         var result = Convert(mapping, "N.ICallToAction");
-
-        var model = Assert.Single(result.Models);
-        Assert.Equal(ConversionState.Blocked, model.State);
-        Assert.Contains($"'axlis migrate map confirm N.{name} {Id(2)}'", Assert.Single(model.Reasons).Text);
         Assert.Empty(result.Files);
+        Assert.Contains("N.ActionCard, N.TextCard", Assert.Single(Assert.Single(result.Models).Reasons).Text);
+
+        var chosen = new MappingFile("src", "templates.json", mapping.Models, implementations: [new ChosenClass("N.ICallToAction", "N.TextCard")]);
+        var report = CodeScanner.ScanFolder(_folder, ["N.TextCard"]);
+        var next = ModelMapper.Map(report, _catalog, chosen.Models, chosen.Implementations).Models.Select(model => model.Model).ToList();
+        Assert.Contains("N.TextCard", next);
+        Assert.DoesNotContain("N.ICallToAction", next);
+        result = Convert(chosen, "N.Page");
+        Assert.Contains("GlassBridge.Read<ICallToAction>", Assert.Single(result.Files).After);
+    }
+
+    /// <summary>A class that Axlis cannot create is not taken, and its name is not used a second time.</summary>
+    [Theory]
+    [InlineData("public CallToAction(int id) { }", "", "Axlis cannot create it")]
+    [InlineData("", "abstract ", "Axlis cannot create it")]
+    public void ClassThatCannotBeCreated_IsNamed(string constructor, string modifier, string reason)
+    {
+        WriteModels("IStyle Style { get; set; }", Card("CallToAction", constructor, modifier));
+
+        var result = Convert(Map(), "N.ICallToAction");
+
+        Assert.Contains(reason, Assert.Single(Assert.Single(result.Models).Reasons).Text);
+        Assert.Empty(result.Files);
+    }
+
+    /// <summary>A class of a derived interface is not the class of the base interface.</summary>
+    [Fact]
+    public void ClassOfADerivedInterface_IsItsModelOnly()
+    {
+        WriteModels("IStyle Style { get; set; }", Card("ActionCard"), pageMembers: "public virtual IBaseLink Links { get; set; } public virtual ICallToAction Action { get; set; }");
+
+        var mapping = Map();
+
+        Assert.Contains("'N.ICallToAction'", mapping.Models.Single(model => model.Model == "N.ActionCard").Reason);
+        Convert(mapping, "N.ActionCard", "N.Page").Save(_folder);
+        Assert.Contains("AsItem<ActionCard>()", Read("Models.cs"));
+        Assert.Contains("GlassBridge.Read<IBaseLink>", Read("Models.cs"));
+    }
+
+    /// <summary>A decision about the interface from an earlier run goes to its class.</summary>
+    [Theory]
+    [InlineData(MappingState.Confirmed)]
+    [InlineData(MappingState.Skipped)]
+    public void EarlierDecision_GoesToTheClass(MappingState state)
+    {
+        WriteModels("IStyle Style { get; set; }", Card("ActionCard"));
+        var earlier = new MappedModel
+        {
+            Model = "N.ICallToAction",
+            State = state,
+            TemplateId = state == MappingState.Skipped ? null : Id(2),
+            Template = state == MappingState.Skipped ? null : "/sitecore/templates/Project/Sample/CallToAction",
+        };
+
+        var models = ModelMapper.Map(CodeScanner.ScanFolder(_folder, ["N.ICallToAction"]), _catalog, [earlier]).Models;
+
+        Assert.Equal(state, models.Single(model => model.Model == "N.ActionCard").State);
+        Assert.DoesNotContain(models, model => model.Model == "N.ICallToAction");
     }
 
     /// <summary>A named class in the namespace of its interface goes next to it, not where most files are.</summary>
@@ -397,6 +488,9 @@ public sealed class InterfaceClassTests : IDisposable
                 {{more}}
             }
             """);
+
+    private static string Card(string name, string constructor = "", string modifier = "")
+        => $"public {modifier}class {name} : ICallToAction {{ {constructor} public virtual string Label {{ get; set; }} public virtual IStyle Style {{ get; set; }} public virtual string Target {{ get; set; }} }}\n";
 
     private MappingFile Map()
     {

@@ -48,6 +48,7 @@ internal static class MappingJson
                 }).ToList(),
                 BaseClasses = file.BaseClasses.Count == 0 ? null : file.BaseClasses,
                 Implementations = file.Implementations.Count == 0 ? null : file.Implementations,
+                FieldTypes = file.FieldTypes.Count == 0 ? null : file.FieldTypes,
             },
             Options);
         return json.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
@@ -61,7 +62,8 @@ internal static class MappingJson
             RequireKnownVersion(json);
             var file = JsonSerializer.Deserialize<FileContent>(json, Options)!;
             var models = file.Models ?? throw new MappingFormatException("The mapping file has no list of models.");
-            return new MappingFile(file.Source!, file.Catalog!, models.Select(ToModel), RequireEntries(file.BaseClasses), RequireEntries(file.Implementations));
+            return new MappingFile(file.Source!, file.Catalog!, models.Select(ToModel), RequireEntries(file.BaseClasses), RequireEntries(file.Implementations),
+                RequireEntries(file.FieldTypes));
         }
         catch (JsonException exception)
         {
@@ -134,6 +136,8 @@ internal static class MappingJson
         public IReadOnlyList<BaseClassMapping?>? BaseClasses { get; init; }
 
         public IReadOnlyList<ChosenClass?>? Implementations { get; init; }
+
+        public IReadOnlyList<FieldTypeAlias?>? FieldTypes { get; init; }
     }
 
     private sealed class ModelContent

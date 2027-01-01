@@ -20,7 +20,8 @@ internal static class MapCommand
             MappingStore.ToStoredPath(catalogFile, mappingFile),
             result.Models,
             file?.BaseClasses,
-            file?.Implementations).Save(mappingFile);
+            file?.Implementations,
+            file?.FieldTypes).Save(mappingFile);
         return asJson ? MapWriter.ToJson(result) : MapWriter.ToText(result, mappingFile);
     }
 

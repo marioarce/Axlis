@@ -63,6 +63,19 @@ internal static class FieldTypes
         ["tree list"] = FieldKind.ReferenceList,
     };
 
+    // Their values have no kind of their own here, but Sitecore brings these types with it.
+    private static readonly string[] OtherKnown =
+    [
+        "Date", "Datetime", "Image", "File", "General Link", "General Link with Search", "link", "Droplist", "Grouped Droplist",
+    ];
+
+    /// <summary>The field types that are known, sorted by name.</summary>
+    public static IEnumerable<string> Known => Kinds.Keys.Concat(OtherKnown).Order(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a field type is known, in any letter case.</summary>
+    public static bool IsKnown(string? type)
+        => type != null && (Kinds.ContainsKey(type.Trim()) || OtherKnown.Contains(type.Trim(), StringComparer.OrdinalIgnoreCase));
+
     /// <summary>Gets the kind of a field type, in any letter case.</summary>
     public static FieldKind GetKind(string type)
         => string.IsNullOrWhiteSpace(type) ? FieldKind.Unknown : Kinds.GetValueOrDefault(type.Trim(), FieldKind.Other);

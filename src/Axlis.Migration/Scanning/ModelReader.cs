@@ -53,6 +53,9 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .Select(property => new ScannedReference(property.Name, property.Type!.ToDisplayString(), property.Type.TypeKind == TypeKind.Interface))
                 .OrderBy(reference => reference.Property, StringComparer.Ordinal)
                 .ToList(),
+            ReadsThroughBridge = declarations
+                .SelectMany(declaration => declaration.Members.OfType<PropertyDeclarationSyntax>())
+                .Any(ReadsThroughBridge),
             OwnLogic = declarations
                 .Where(declaration => !IsGenerated(declaration))
                 .SelectMany(declaration => declaration.Members)
@@ -224,6 +227,15 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
             .Select(reference => (TypeDeclarationSyntax)reference.GetSyntax())
             .OrderBy(declaration => declaration.SyntaxTree.FilePath, StringComparer.Ordinal)
             .ThenBy(declaration => declaration.SpanStart);
+
+    /// <summary>Whether the code of a property calls <c>GlassBridge.Read</c>.</summary>
+    public static bool ReadsThroughBridge(PropertyDeclarationSyntax property)
+        => property.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(IsBridgeRead);
+
+    /// <summary>Whether a call is one of <c>GlassBridge.Read</c>.</summary>
+    public static bool IsBridgeRead(InvocationExpressionSyntax call)
+        => call.Expression is MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Read" } } access
+            && access.Expression.ToString().Split('.')[^1] == "GlassBridge";
 
     /// <summary>Whether a program wrote a part of a type.</summary>
     public static bool IsGenerated(TypeDeclarationSyntax declaration)

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Axlis.Migration.Scanning;
 
 /// <summary>What <see cref="CodeScanner"/> found in a folder. Lists have a fixed order.</summary>
@@ -17,6 +19,9 @@ public sealed class ScanReport
 
     /// <summary>The methods of the old libraries that the code calls, with the number of calls.</summary>
     public required IReadOnlyList<LibraryCallCount> LibraryCalls { get; init; }
+
+    /// <summary>Calls of <c>GlassBridge.Read</c>, which need Glass Mapper.</summary>
+    public int BridgeReads { get; init; }
 
     /// <summary>What the source code alone does not answer. A person has to look at these.</summary>
     public required IReadOnlyList<UnclearCode> Unclear { get; init; }
@@ -92,6 +97,10 @@ public sealed class ScannedModel
     /// keep them. Members of generated code are not listed.
     /// </summary>
     public required IReadOnlyList<string> OwnLogic { get; init; }
+
+    /// <summary>Whether a property asks Glass Mapper for its value, with <c>GlassBridge.Read</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReadsThroughBridge { get; init; }
 }
 
 /// <summary>A model property that reads a field.</summary>

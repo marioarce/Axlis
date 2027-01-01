@@ -21,6 +21,9 @@ public sealed class MigrationStatus
     /// <summary>Calls to the old libraries.</summary>
     public required int OldLibraryCalls { get; init; }
 
+    /// <summary>Calls of <c>GlassBridge.Read</c>. Glass Mapper makes those values.</summary>
+    public required int BridgeReads { get; init; }
+
     /// <summary>Models and model interfaces that still belong to an old library.</summary>
     public required int OldModels { get; init; }
 
@@ -34,5 +37,5 @@ public sealed class MigrationStatus
     public int? Percentage => Total == 0 ? null : Converted * 100 / Total;
 
     /// <summary>Whether the scanned code no longer uses the old libraries.</summary>
-    public bool CanRemoveOldLibrary => OldLibraryCalls == 0 && OldModels == 0;
+    public bool CanRemoveOldLibrary => OldLibraryCalls == 0 && OldModels == 0 && BridgeReads == 0;
 }

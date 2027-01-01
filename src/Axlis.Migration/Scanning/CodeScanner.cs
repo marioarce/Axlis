@@ -90,6 +90,7 @@ public static class CodeScanner
                 .ThenByDescending(call => call.Count)
                 .ThenBy(call => call.Method, StringComparer.Ordinal)
                 .ToList(),
+            BridgeReads = usage.BridgeReads,
             Unclear = unclear.ToList(),
             DeclaredTypes = usage.DeclaredTypes.Select(type => type.ToDisplayString()).ToHashSet(StringComparer.Ordinal),
         };

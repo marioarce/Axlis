@@ -16,6 +16,9 @@ internal sealed class LibraryUsage(UnclearList unclear)
     /// <summary>Every type that the code passes for a type parameter, such as <c>Banner</c> in <c>GetItem&lt;Banner&gt;()</c>.</summary>
     public List<(ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> TypeArguments { get; } = [];
 
+    /// <summary>The calls of <c>GlassBridge.Read</c>.</summary>
+    public int BridgeReads { get; private set; }
+
     /// <summary>The types that Razor views name as their model.</summary>
     public List<(ITypeSymbol Type, Location Location)> ViewModels { get; } = [];
 
@@ -83,6 +86,11 @@ internal sealed class LibraryUsage(UnclearList unclear)
         }
 
         var method = found.ReducedFrom ?? found;
+        if (ModelReader.IsBridgeRead(call))
+        {
+            BridgeReads++;
+        }
+
         if (KnownLibraries.LibraryOf(method) is ModelLibrary.Glass or ModelLibrary.Synthesis)
         {
             Calls.Add((KnownLibraries.LibraryOf(method)!.Value, $"{method.ContainingType.Name}.{method.Name}"));

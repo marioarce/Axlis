@@ -31,6 +31,8 @@ internal sealed class MigrationTools(RootFolder root, CommandRunner runner)
         yield return Tool("migrate_status", Status, "Counts how many models are converted.", readOnly: true);
         yield return Tool("migrate_check", Check, "Compares the converted classes with the template catalog.", readOnly: true);
         yield return Tool(
+            "migrate_compare", Compare, "Compares two snapshots of what Glass Mapper returns, from before and after a conversion.", readOnly: true);
+        yield return Tool(
             "migrate_convert_preview", Preview, "Shows how classes would be converted, by default the next batch. It writes nothing.", readOnly: true);
 
         if (allowDecisions)
@@ -105,6 +107,13 @@ internal sealed class MigrationTools(RootFolder root, CommandRunner runner)
         [Description(StartLine)] int startLine = 1,
         CancellationToken cancellationToken = default)
         => Run(() => ["check", .. FileOf(file)], startLine, cancellationToken);
+
+    private Task<CallToolResult> Compare(
+        [Description("The snapshot from before the conversion.")] string before,
+        [Description("The snapshot from after the conversion.")] string after,
+        [Description(StartLine)] int startLine = 1,
+        CancellationToken cancellationToken = default)
+        => Run(() => ["compare", PathOf(before), PathOf(after)], startLine, cancellationToken);
 
     private Task<CallToolResult> Preview(
         [Description("The classes, with their namespaces. Without them, the next batch of the plan.")] string[]? models = null,

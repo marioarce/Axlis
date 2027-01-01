@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Axlis.Migration.Catalog;
+using Axlis.Migration.Comparing;
 using Axlis.Migration.Mapping;
 using Axlis.Migration.Planning;
 using Axlis.Migration.Scanning;
@@ -30,6 +31,7 @@ public static class CommandLine
           axlis migrate status [--file <file>] [--json]
           axlis migrate convert [<model> ...] [--file <file>] [--apply] [--json]
           axlis migrate check [--file <file>] [--json]
+          axlis migrate compare <before.json> <after.json> [--json]
 
         scan     Counts the model classes in the C# files of a folder, by library, with their
                  property types, their own logic and the calls to the old library. Lists what the
@@ -47,6 +49,8 @@ public static class CommandLine
                  batch of the plan. It shows the changes, and writes them only with --apply.
         check    Compares the Axlis.ORM classes with the template catalog, and lists what still
                  needs the old library. It only reads.
+        compare  Compares two snapshots of what Glass Mapper returns for the models, one from before
+                 a conversion and one from after it, and lists the differences. It only reads.
 
         Options:
           --catalog <file>  The template catalog.
@@ -60,7 +64,7 @@ public static class CommandLine
 
         Exit codes:
           0  The command is complete, also when it lists something that a person has to check.
-          1  The command failed, or 'check' found an error.
+          1  The command failed, 'check' found an error, or 'compare' found a difference.
           2  The arguments are not valid.
 
         """;
@@ -95,6 +99,14 @@ public static class CommandLine
                 return hasErrors ? Failed : Success;
             }
 
+            // 'compare' is a check too: a difference fails it.
+            if (args is ["migrate", "compare", .. var files])
+            {
+                var (report, differs) = Compare(Arguments.Parse(files, "--json"), cancellationToken);
+                output.Write(report);
+                return differs ? Failed : Success;
+            }
+
             output.Write(Run(args, cancellationToken));
             return Success;
         }
@@ -109,7 +121,7 @@ public static class CommandLine
             return Failed;
         }
         catch (Exception exception) when (exception
-            is CommandException or CatalogFormatException or MappingFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)
+            is CommandException or CatalogFormatException or SnapshotFormatException or MappingFormatException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             error.WriteLine($"The command failed. {exception.Message}");
             return Failed;
@@ -187,6 +199,12 @@ public static class CommandLine
     {
         GetValues(arguments, 0, "The command takes no folder. The mapping file names it.");
         return CheckCommand.Check(GetMappingFile(arguments), arguments.Has("--json"), cancellationToken);
+    }
+
+    private static (string Text, bool HasDifferences) Compare(Arguments arguments, CancellationToken cancellationToken)
+    {
+        var files = GetValues(arguments, 2, "The command needs two snapshot files.");
+        return CompareCommand.Compare(files[0], files[1], arguments.Has("--json"), cancellationToken);
     }
 
     private static string Convert(Arguments arguments, CancellationToken cancellationToken)

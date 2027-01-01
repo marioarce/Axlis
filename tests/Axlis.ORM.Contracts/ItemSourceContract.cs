@@ -25,6 +25,7 @@ public sealed partial class ItemSourceContract
         new("An item has its children", contract => contract.ItemHasItsChildren()),
         new("The pages of children are complete", contract => contract.PagesOfChildrenAreComplete()),
         new("An item without children has an empty page", contract => contract.ItemWithoutChildrenHasAnEmptyPage()),
+        new("An item without children has an empty list", contract => contract.ItemWithoutChildrenHasAnEmptyList()),
         new("The base templates of an item are known", contract => contract.BaseTemplatesAreKnown()),
         new("Typed navigation gives only items of the template", contract => contract.TypedNavigationChecksTheTemplate()),
         new("Another language has other values", contract => contract.AnotherLanguageHasOtherValues()),

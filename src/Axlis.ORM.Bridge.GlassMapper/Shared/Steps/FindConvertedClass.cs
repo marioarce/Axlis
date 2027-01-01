@@ -17,7 +17,8 @@ namespace Axlis.ORM.Bridge.GlassMapper.Steps;
 /// </remarks>
 internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
 {
-    private static readonly ConcurrentDictionary<(Context, Type, ID), ConvertedClassConfiguration?> Choices = new();
+    // The choices of each context.
+    private static readonly ConcurrentDictionary<Context, ConcurrentDictionary<(Type, ID), ConvertedClassConfiguration?>> Choices = new();
 
     private readonly BridgeLog _log;
 
@@ -37,8 +38,9 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
 
         var added = ConvertedClassLoader.Add(context, type, log);
 
-        // The new class can be the right one for an interface or a base class, too.
-        Choices.Clear();
+        // The new class can be the right one for an interface or a base class, too. A thread that is still choosing
+        // keeps the old dictionary, so its choice is not used again.
+        Choices[context] = new();
         return added;
     }
 
@@ -65,7 +67,8 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
             return own;
         }
 
-        return Choices.GetOrAdd((args.Context, requested, template), _ => Choose(args.Context, requested, template)) ?? own;
+        var choices = Choices.GetOrAdd(args.Context, _ => new());
+        return choices.GetOrAdd((requested, template), _ => Choose(args.Context, requested, template)) ?? own;
     }
 
     private ConvertedClassConfiguration? Choose(Context context, Type requested, ID template)

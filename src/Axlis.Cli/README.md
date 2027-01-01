@@ -147,6 +147,7 @@ public class Banner : ExtendedItem
 ```
 
 - **All or nothing**: a class that has one part that cannot be converted does not change. The report names each reason. A property that stayed as it is would compile and stay empty.
+- A setting of `[SitecoreType]` that changes how an item is read or created, such as `EnforceTemplate`, `Cachable` or `BranchId`, blocks the class. `TemplateId`, `AutoMap` and the settings for code first do not.
 - Only the converted parts of a file change. Comments, layout, line endings and encoding stay.
 - A class and the classes that derive from it are converted in the same run.
 - A second run changes nothing.

@@ -40,6 +40,8 @@ internal sealed class BridgeChecks
         Guard("Dates", CompareDates);
         Guard("Lists", CheckLists);
         Guard("InferType", CheckInferType);
+        Guard("Base class", CompareBaseClass);
+        Guard("Base class", CompareBaseClassByHand);
         Guard("Glass values", () => CompareGlassValues("filled", Ids.FilledBanner));
         Guard("Glass values", () => CompareGlassValues("empty", Ids.EmptyBanner));
         Guard("Glass values", CheckChangeInPlace);
@@ -105,6 +107,43 @@ internal sealed class BridgeChecks
 
         static void Infer(GetItemByIdOptions options) => options.InferType = true;
     }
+
+    private void CompareBaseClass()
+    {
+        var before = Get<Before.LegacyPage>(Ids.ContentFolder)!;
+        var after = Get<After.LegacyPage>(Ids.ContentFolder)!;
+        Equal("Base class", "Its members", ShowMembers(before), ShowMembers(after));
+        Equal("Base class", "Its Sitecore item", before.SitecoreItem?.Uri, after.SitecoreItem?.Uri);
+
+        var children = before.Children!.ToList();
+        var others = after.Children!.ToList();
+        Equal("Base class", "Number of children", children.Count, others.Count);
+        for (var index = 0; index < Math.Min(children.Count, others.Count); index++)
+        {
+            Equal("Base class", $"Child {index + 1}", ShowChild(children[index]), ShowChild(others[index]));
+        }
+
+        // Both could be wrong in the same way.
+        Equal("Base class", "InferType found the converted class of a child", true, others.Any(child => child is After.ChildSlide));
+        Equal("Base class", "The item without a version is not a child", false, others.Any(child => child.Id == new ID(Ids.WithoutVersion)));
+
+        static string ShowChild(ILegacyBase child)
+            => $"{ShowMembers(child)}, item {child.SitecoreItem?.Uri}, class {(child is After.ChildSlide ? "converted" : "of Glass Mapper")}";
+    }
+
+    private void CompareBaseClassByHand()
+    {
+        var before = new Before.LegacyPage();
+        var after = new After.LegacyPage();
+        Equal("Base class", "Made by hand: its members", ShowMembers(before), ShowMembers(after));
+        Equal("Base class", "Made by hand: item and parent", $"{before.SitecoreItem?.ID}{before.Parent?.ID}", $"{after.SitecoreItem?.ID}{after.Parent?.ID}");
+
+        // The old class has no list then, and the new one an empty list.
+        Equal("Base class", "Made by hand: number of children", 0, after.Children?.Count());
+    }
+
+    private static string ShowMembers(ILegacyBase model)
+        => $"{model.Id} | {model.Name} | {model.DisplayName} | {model.Template} | {model.TemplateId} | version {model.Version} | parent {model.Parent?.ID}";
 
     private void CompareGlassValues(string name, string id)
     {

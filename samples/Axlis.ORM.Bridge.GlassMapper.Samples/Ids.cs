@@ -25,5 +25,6 @@ public static class Ids
     public const string MediaFolder = "{B21D6E00-0000-4000-8000-000000000200}";
     public const string Image = "{B21D6E00-0000-4000-8000-000000000201}";
     public const string File = "{B21D6E00-0000-4000-8000-000000000202}";
+    public const string WithoutVersion = "{B21D6E00-0000-4000-8000-000000000140}";
     public const string Missing = "{B21D6E00-0000-4000-8000-00000000FFFF}";
 }

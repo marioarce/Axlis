@@ -82,6 +82,7 @@ internal static class TestItems
             Set(Add("Style", new ID(Ids.StyleTemplate), content, Ids.Style), ("Value", "dark"));
             Set(Add("Slide 1", new ID(Ids.SlideTemplate), content, Ids.Slide1), ("Heading", "First <slide> & more"), ("IsActive", "1"));
             Set(Add("Slide 2", new ID(Ids.SlideTemplate), content, Ids.Slide2), ("Heading", "Second slide"));
+            Add("Without a version", TemplateIDs.Folder, content, Ids.WithoutVersion).Versions.RemoveAll(false);
             foreach (var (name, id) in new[]
             {
                 ("Filled banner", Ids.FilledBanner), ("Saved before", Ids.SavedBefore), ("Saved after", Ids.SavedAfter),

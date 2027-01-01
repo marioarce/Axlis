@@ -150,9 +150,13 @@ public static class SnapshotJson
             {
                 json.Append(character).Append(text[++index]);
             }
-            else if (character < ' ' || char.IsSurrogate(character))
+            else if (char.IsSurrogate(character))
             {
-                // A lone surrogate cannot be stored in UTF-8, and would change when the file is saved.
+                // Half of a pair, such as from a text that was cut inside an emoji. JSON readers refuse it.
+                json.Append('\uFFFD');
+            }
+            else if (character < ' ')
+            {
                 json.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
             }
             else

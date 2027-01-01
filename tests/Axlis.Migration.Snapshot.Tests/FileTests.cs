@@ -26,7 +26,7 @@ public class FileTests
 
         Assert.Equal(text, SnapshotJson.Write(SnapshotJson.Read(text)));
         Assert.True(text.IndexOf("Project.Abc", StringComparison.Ordinal) < text.IndexOf("Project.Banner", StringComparison.Ordinal));
-        Assert.Contains("lone \\ud800", text);
+        Assert.Contains("lone \ufffd", text);
         Assert.Contains("\"missing\": true", text);
         Assert.DoesNotContain("\r", text);
     }

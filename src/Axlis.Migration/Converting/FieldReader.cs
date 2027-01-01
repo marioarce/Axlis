@@ -124,8 +124,9 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
             return NoClass(problem, names, written);
         }
 
-        // Axlis.ORM makes no other kind of list.
-        if (copy == null)
+        // Axlis.ORM makes no other kind of list, and cannot read one from a field type that it does not know,
+        // such as a list field of the project itself. Glass Mapper goes on to do it.
+        if (copy == null || kind == FieldKind.Other)
         {
             return FromBridge(names.WriteBridge(), written);
         }

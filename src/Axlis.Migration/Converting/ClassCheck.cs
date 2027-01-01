@@ -453,7 +453,10 @@ internal sealed class ClassCheck
 
         if (reader.UsesBridge)
         {
-            Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.");
+            var why = FieldTypes.GetKind(field.Type) == FieldKind.Other && ModelReader.GetElementType(property.Type) != null
+                ? $" Axlis.ORM does not know the type '{field.Type}' of the field '{field.Name}'."
+                : string.Empty;
+            Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.{why}");
         }
 
         properties.Add(new PropertyEdit(syntax, field, reader, hides && ItemMembers.Contains(property.Name))

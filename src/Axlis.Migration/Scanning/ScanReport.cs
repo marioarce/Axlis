@@ -101,6 +101,9 @@ public sealed class ScannedModel
     /// <summary>Whether a property asks Glass Mapper for its value, with <c>GlassBridge.Read</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ReadsThroughBridge { get; init; }
+
+    /// <summary>Whether a view is typed to the model, or code asks the old library for it. A map does not count.</summary>
+    internal bool IsAskedFor { get; init; }
 }
 
 /// <summary>A model property that reads a field.</summary>

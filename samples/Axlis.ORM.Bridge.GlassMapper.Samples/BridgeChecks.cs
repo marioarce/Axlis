@@ -40,6 +40,9 @@ internal sealed class BridgeChecks
         Guard("Dates", CompareDates);
         Guard("Lists", CheckLists);
         Guard("InferType", CheckInferType);
+        Guard("Glass values", () => CompareGlassValues("filled", Ids.FilledBanner));
+        Guard("Glass values", () => CompareGlassValues("empty", Ids.EmptyBanner));
+        Guard("Glass values", CheckChangeInPlace);
         Guard("Missing items", CheckMissingItems);
         Guard("Lazy loading", CheckLazyLoading);
         Guard("Saving", CheckSavingText);
@@ -101,6 +104,34 @@ internal sealed class BridgeChecks
         Equal("InferType", "From the class itself", TypeOf<After.Banner>(), TypeOf(Get<After.Banner>(Ids.FilledBanner, Infer)));
 
         static void Infer(GetItemByIdOptions options) => options.InferType = true;
+    }
+
+    private void CompareGlassValues(string name, string id)
+    {
+        var beforeBanner = Get<Before.Banner>(id)!;
+        var afterBanner = Get<After.Banner>(id)!;
+        Equal("Glass values", $"Image, {name}", ShowProperties(beforeBanner.Image), ShowProperties(afterBanner.Image));
+        Equal("Glass values", $"Link, {name}", ShowProperties(beforeBanner.Link), ShowProperties(afterBanner.Link));
+        var before = Get<Before.GlassValues>(id)!;
+        var after = Get<After.GlassValues>(id)!;
+        Equal("Glass values", $"File, {name}", ShowProperties(before.File), ShowProperties(after.File));
+        Equal("Glass values", $"Guid, {name}", before.StyleId, after.StyleId);
+        Equal("Glass values", $"Class that is not converted, {name}", before.Style?.Value ?? Null, after.Style?.Value ?? Null);
+        Equal("Glass values", $"List of a class that is not converted, {name}", Show(before.Slides), Show(after.Slides));
+        if (id == Ids.FilledBanner)
+        {
+            // Both could be wrong in the same way.
+            Equal("Glass values", "The link has its text", "A link", afterBanner.Link?.Text);
+            Equal("Glass values", "The image has its item", new Guid(Ids.Image), afterBanner.Image?.MediaId);
+        }
+    }
+
+    private void CheckChangeInPlace()
+    {
+        var model = Get<After.Banner>(Ids.FilledBanner)!;
+        model.Link!.Text = "Changed in place";
+        Equal("Glass values", "A change in the link stays", "Changed in place", model.Link.Text);
+        Equal("Glass values", "Another object of the item does not have it", "A link", Get<After.Banner>(Ids.FilledBanner)!.Link?.Text);
     }
 
     private void CheckMissingItems()
@@ -165,6 +196,7 @@ internal sealed class BridgeChecks
         }
 
         TestItems.Publish(Ids.TemplateFolder);
+        TestItems.Publish(Ids.MediaFolder);
         TestItems.Publish(Ids.ContentFolder);
         _service = new SitecoreService(TestItems.Web);
         try
@@ -266,6 +298,11 @@ internal sealed class BridgeChecks
 
     private static string Show(IEnumerable<ISlide>? slides)
         => slides == null ? Null : $"[{string.Join("; ", slides.Select(slide => $"{slide.Heading} {slide.IsActive}"))}]";
+
+    private static string ShowProperties(object? value)
+        => value == null
+            ? Null
+            : string.Join(", ", value.GetType().GetProperties().Select(property => $"{property.Name}: {property.GetValue(value)}"));
 
     private static string Show(object? value) => value switch { null => Null, string text => $"\"{text}\"", _ => value.ToString() };
 

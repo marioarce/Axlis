@@ -17,7 +17,8 @@ namespace Axlis.ORM.Bridge.GlassMapper.Steps;
 /// </remarks>
 internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
 {
-    private static readonly ConcurrentDictionary<(Context, Type, ID), ConvertedClassConfiguration?> Choices = new();
+    // The choices of each context.
+    private static readonly ConcurrentDictionary<Context, ConcurrentDictionary<(Type, ID), ConvertedClassConfiguration?>> Choices = new();
 
     private readonly BridgeLog _log;
 
@@ -25,6 +26,22 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
     {
         Name = nameof(FindConvertedClass);
         _log = log;
+    }
+
+    /// <summary>Returns the configuration of a converted class, and adds it if it is not there yet.</summary>
+    public static ConvertedClassConfiguration? GetOrAdd(Context context, Type type, BridgeLog log)
+    {
+        if (context[type] is ConvertedClassConfiguration existing)
+        {
+            return existing;
+        }
+
+        var added = ConvertedClassLoader.Add(context, type, log);
+
+        // The new class can be the right one for an interface or a base class, too. A thread that is still choosing
+        // keeps the old dictionary, so its choice is not used again.
+        Choices[context] = new();
+        return added;
     }
 
     public override void Execute(ConfigurationResolverArgs args)
@@ -41,19 +58,7 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
     private ConvertedClassConfiguration? Find(ConfigurationResolverArgs args)
     {
         var requested = args.Options.Type;
-        ConvertedClassConfiguration? own = null;
-        if (ConvertedClasses.IsConverted(requested))
-        {
-            own = args.Context[requested] as ConvertedClassConfiguration;
-            if (own == null)
-            {
-                own = ConvertedClassLoader.Add(args.Context, requested, _log);
-
-                // The new class can be the right one for an interface or a base class, too.
-                Choices.Clear();
-            }
-        }
-
+        var own = ConvertedClasses.IsConverted(requested) ? GetOrAdd(args.Context, requested, _log) : null;
         if (!args.Options.InferType
             || args.AbstractTypeCreationContext is not SitecoreTypeCreationContext creation
             || (creation.Item?.TemplateID ?? creation.TemplateId) is not { } template
@@ -62,7 +67,8 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
             return own;
         }
 
-        return Choices.GetOrAdd((args.Context, requested, template), _ => Choose(args.Context, requested, template)) ?? own;
+        var choices = Choices.GetOrAdd(args.Context, _ => new());
+        return choices.GetOrAdd((requested, template), _ => Choose(args.Context, requested, template)) ?? own;
     }
 
     private ConvertedClassConfiguration? Choose(Context context, Type requested, ID template)

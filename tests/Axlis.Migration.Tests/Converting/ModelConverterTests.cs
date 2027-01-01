@@ -71,7 +71,7 @@ public sealed class ModelConverterTests : IDisposable
     {
         Write($$"""
             namespace N {
-            {{Class("Row", 1, "public virtual string Title { get; set; } public virtual byte[] Data { get; set; }")}}
+            {{Class("Row", 1, "public virtual string Title { get; set; } public virtual bool Data { get; set; }")}}
             }
             """);
         var catalog = new TemplateCatalog([Template(1, "Row", fields: [Field(101, "Title"), Field(106, "Data")])]);

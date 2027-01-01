@@ -15,6 +15,9 @@ namespace Axlis.Migration.Converting;
 /// <param name="Problem">Why the property cannot be converted.</param>
 internal sealed record FieldReader(string Expression, bool KeepsObject = false, bool NeedsLinq = false, string? Problem = null)
 {
+    /// <summary>Whether the value comes from Glass Mapper, through the bridge.</summary>
+    public bool UsesBridge { get; init; }
+
     private const string Collections = "System.Collections.Generic.";
 
     private static readonly string[] DateTypes = ["Date", "Datetime"];
@@ -24,7 +27,8 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
     /// <param name="field">The field in the catalog.</param>
     /// <param name="readsStoredText">Whether the property asks for the stored text of a rich text field.</param>
     /// <param name="names">Finds classes and writes the names of types.</param>
-    public static FieldReader Create(ITypeSymbol type, CatalogField field, bool readsStoredText, ITypeNames names)
+    /// <param name="written">The type of the property, as the code has it.</param>
+    public static FieldReader Create(ITypeSymbol type, CatalogField field, bool readsStoredText, ITypeNames names, string written)
     {
         var kind = FieldTypes.GetKind(field.Type);
         if (kind == FieldKind.Unknown)
@@ -67,9 +71,13 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
         }
 
         return ModelReader.GetElementType(type) is { } element
-            ? CreateList(type, element, field, name, kind, names)
-            : CreateReference(type, field, name, kind, names);
+            ? CreateList(type, element, field, name, kind, names, written)
+            : CreateReference(type, field, name, kind, names, written);
     }
+
+    /// <summary>The code for a type that Axlis.ORM has no form for: Glass Mapper makes the value.</summary>
+    public static FieldReader FromBridge(string bridge, string written)
+        => new($"{bridge}.Read<{written}>(this)", KeepsObject: true) { UsesBridge = true };
 
     // Glass Mapper gives a UTC date in the time of the server, which is a setting of Sitecore and not of the
     // computer. DateUtil changes a UTC date only, as Glass Mapper does.
@@ -92,13 +100,13 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
     }
 
     private static FieldReader CreateReference(
-        ITypeSymbol type, CatalogField field, string name, FieldKind kind, ITypeNames names)
-        => names.FindClass(type, out var problem) is not { } model ? Blocked(problem!)
+        ITypeSymbol type, CatalogField field, string name, FieldKind kind, ITypeNames names, string written)
+        => names.FindClass(type, out var problem) is not { } model ? NoClass(problem, names, written)
             : kind != FieldKind.Reference ? DoesNotFit(type, field)
             : new($"GetField<{names.WriteFieldClass("ItemReferenceField")}>({name}).AsItem<{names.Write(model)}>()");
 
     private static FieldReader CreateList(
-        ITypeSymbol type, ITypeSymbol element, CatalogField field, string name, FieldKind kind, ITypeNames names)
+        ITypeSymbol type, ITypeSymbol element, CatalogField field, string name, FieldKind kind, ITypeNames names, string written)
     {
         // As<T>() gives a list that cannot be changed, and the same one every time.
         var copy = type switch
@@ -111,14 +119,15 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
                 _ => null,
             },
         };
-        if (copy == null)
-        {
-            return Blocked($"Properties of the type '{type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}' cannot be converted yet.");
-        }
-
         if (names.FindClass(element, out var problem) is not { } model)
         {
-            return Blocked(problem!);
+            return NoClass(problem, names, written);
+        }
+
+        // Axlis.ORM makes no other kind of list.
+        if (copy == null)
+        {
+            return FromBridge(names.WriteBridge(), written);
         }
 
         if (kind != FieldKind.ReferenceList)
@@ -132,6 +141,10 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
         return copy.Length == 0 ? new(expression) : new($"{expression}.{copy}{cast}()", KeepsObject: true, NeedsLinq: true);
     }
 
+    // Without a problem there is no Axlis class for the type, and Glass Mapper goes on to make it.
+    private static FieldReader NoClass(string? problem, ITypeNames names, string written)
+        => problem == null ? FromBridge(names.WriteBridge(), written) : Blocked(problem);
+
     private static FieldReader Blocked(string problem) => new("", Problem: problem);
 
     private static FieldReader DoesNotFit(ITypeSymbol type, CatalogField field)
@@ -143,7 +156,7 @@ internal interface ITypeNames
 {
     /// <summary>Finds the class that stands for a model or its interface.</summary>
     /// <param name="type">The type.</param>
-    /// <param name="problem">Why there is no such class.</param>
+    /// <param name="problem">Why the class cannot be used. It is <c>null</c> when the type has no Axlis class.</param>
     INamedTypeSymbol? FindClass(ITypeSymbol type, out string? problem);
 
     /// <summary>Writes the name of a type so that the file understands it.</summary>
@@ -152,4 +165,7 @@ internal interface ITypeNames
     /// <summary>Writes the name of a field class of Axlis.ORM so that the file understands it.</summary>
     /// <param name="name">The name of the class, for example <c>TextField</c>.</param>
     string WriteFieldClass(string name);
+
+    /// <summary>Writes the name of the class of the bridge so that the file understands it.</summary>
+    string WriteBridge();
 }

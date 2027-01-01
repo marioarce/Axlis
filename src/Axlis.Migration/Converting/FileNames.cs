@@ -20,6 +20,9 @@ internal sealed class FileNames
     /// <summary>The namespace of the attributes.</summary>
     public const string Attributes = "Axlis.ORM.Attributes";
 
+    /// <summary>The namespace of the bridge to Glass Mapper.</summary>
+    public const string Bridge = "Axlis.ORM.Bridge.GlassMapper";
+
     private const string GlassPrefix = "Glass.Mapper";
 
     /// <summary>The public types of the namespaces that a converted file imports.</summary>
@@ -37,6 +40,7 @@ internal sealed class FileNames
             "ItemReferenceField", "MultilistField", "NameValueListField", "NumberField", "TextField",
         ],
         [Attributes] = ["SitecoreFieldAttribute", "SitecoreTemplateAttribute"],
+        [Bridge] = ["AddBridgeSteps", "AddConvertedClasses", "BridgeConfigurator", "GlassBridge"],
     };
 
     // Types of these namespaces have the names of field classes. The scan does not know the whole of Sitecore.
@@ -86,6 +90,9 @@ internal sealed class FileNames
 
     /// <summary>Writes the name of an attribute, without its ending.</summary>
     public string WriteAttribute(string name) => Write(Attributes, name, NeedsGlass && _imports.Any(import => import.StartsWith(GlassPrefix, StringComparison.Ordinal)));
+
+    /// <summary>Writes the name of the class of the bridge.</summary>
+    public string WriteBridge() => Write(Bridge, "GlassBridge", false);
 
     /// <summary>Writes the name of the base class of converted models.</summary>
     public string WriteExtendedItem() => Write(Core, "ExtendedItem", false);

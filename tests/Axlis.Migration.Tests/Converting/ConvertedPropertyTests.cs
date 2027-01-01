@@ -21,6 +21,7 @@ public sealed class ConvertedPropertyTests
         using System.Collections.Generic;
         using System.Collections.Specialized;
         using System.Linq;
+        using Axlis.ORM.Bridge.GlassMapper;
         using Axlis.ORM.Core;
         using Axlis.ORM.Core.FieldTypes;
         """;
@@ -28,6 +29,23 @@ public sealed class ConvertedPropertyTests
     private const string Models = """
         public interface IStyle { }
         public class Style : ExtendedItem, IStyle { }
+        public enum Tone { Plain, Loud }
+        // Stands for the class of the bridge. The migration tool does not reference the bridge.
+        namespace Axlis.ORM.Bridge.GlassMapper
+        {
+            public static class GlassBridge
+            {
+                public static T Read<T>(ExtendedItem model, [System.Runtime.CompilerServices.CallerMemberName] string property = "")
+                {
+                    if (property != "P")
+                    {
+                        throw new InvalidOperationException(property);
+                    }
+
+                    return typeof(T) == typeof(System.Text.StringBuilder) ? (T)(object)new System.Text.StringBuilder("made") : default(T);
+                }
+            }
+        }
         // Stands for Sitecore.DateUtil, with a server that is six hours behind UTC.
         namespace Sitecore
         {
@@ -187,13 +205,38 @@ public sealed class ConvertedPropertyTests
     [InlineData("IStyle", "Multilist", "does not fit")]
     [InlineData("List<IStyle>", "Droplink", "does not fit")]
     [InlineData("string", "", "no type")]
-    [InlineData("Dictionary<string, string>", "Name Value List", "no class")]
-    [InlineData("HashSet<Style>", "Multilist", "cannot be converted yet")]
-    [InlineData("IEnumerable<string>", "Multilist", "no class")]
     [InlineData("DateTime", "Single-Line Text", "does not fit")]
     [InlineData("DateTime?", "Checkbox", "does not fit")]
-    [InlineData("Guid", "Droplink", "no class")]
     public void Blocked(string type, string fieldType, string reason) => Assert.Contains(reason, Read(type, fieldType).Problem);
+
+    /// <summary>A type that Axlis.ORM has no form for comes from Glass Mapper.</summary>
+    [Theory]
+    [InlineData("Guid", "Droplink")]
+    [InlineData("Guid?", "Droplink")]
+    [InlineData("Tone", "Droplist")]
+    [InlineData("long", "Integer")]
+    [InlineData("object", "General Link")]
+    [InlineData("System.Text.StringBuilder", "Image")]
+    [InlineData("Dictionary<string, string>", "Name Value List")]
+    [InlineData("HashSet<Style>", "Multilist")]
+    [InlineData("IEnumerable<string>", "Multilist")]
+    [InlineData("string[]", "Multilist")]
+    [InlineData("List<Guid>", "Multilist")]
+    public void FromGlassMapper(string type, string fieldType)
+    {
+        Assert.Equal($"GlassBridge.Read<{type}>(this)", Read(type, fieldType).Expression);
+
+        var property = Compile(type, fieldType);
+        var model = property.Create(null);
+        var value = property.Get(model);
+
+        if (type == "System.Text.StringBuilder")
+        {
+            Assert.Same(value, property.Get(model));
+        }
+
+        Assert.False(Compile(type, fieldType, setter: null).Info.CanWrite);
+    }
 
     private static Item MakeItem(string id) => new(id, "/" + id, id, null, 1, false, null, null, null, null);
 
@@ -208,7 +251,7 @@ public sealed class ConvertedPropertyTests
         {
             Id = Guid.NewGuid(), Name = "My Field", Type = fieldType, Section = "Content", Shared = false, Unversioned = false,
         };
-        return FieldReader.Create(symbol.Type, field, readsStoredText, new Names(compilation));
+        return FieldReader.Create(symbol.Type, field, readsStoredText, new Names(compilation), type);
     }
 
     private static CompiledProperty Compile(string type, string fieldType, string? setter = "set")
@@ -259,12 +302,14 @@ public sealed class ConvertedPropertyTests
     {
         public INamedTypeSymbol? FindClass(ITypeSymbol type, out string? problem)
         {
-            problem = type.Name is "Style" or "IStyle" ? null : "It has no class.";
-            return problem == null ? compilation.GetTypeByMetadataName("Style") : null;
+            problem = null;
+            return type.Name is "Style" or "IStyle" ? compilation.GetTypeByMetadataName("Style") : null;
         }
 
         public string Write(ITypeSymbol type) => type.Name;
 
         public string WriteFieldClass(string name) => name;
+
+        public string WriteBridge() => "GlassBridge";
     }
 }

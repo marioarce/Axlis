@@ -426,8 +426,13 @@ internal sealed class ClassCheck
             return;
         }
 
-        var reader = FieldReader.Create(property.Type, field, readsStoredText, new PlainNames(_context, _type));
+        var reader = FieldReader.Create(property.Type, field, readsStoredText, new PlainNames(_context, _type), syntax.Type.ToString());
         var problem = reader.Problem ?? ClassEditor.FindProblem(syntax);
+        if (problem == null && reader.UsesBridge && property.DeclaredAccessibility != Accessibility.Public)
+        {
+            problem = "It has to be public, because Glass Mapper makes its value and the bridge knows public properties only.";
+        }
+
         if (problem != null)
         {
             Block(place, $"'{property.Name}': {problem}");
@@ -444,6 +449,11 @@ internal sealed class ClassCheck
         if (syntax.Initializer != null)
         {
             Note(place, $"The initial value of '{property.Name}' was removed. Glass Mapper always replaced it.");
+        }
+
+        if (reader.UsesBridge)
+        {
+            Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.");
         }
 
         properties.Add(new PropertyEdit(syntax, field, reader, hides && ItemMembers.Contains(property.Name))

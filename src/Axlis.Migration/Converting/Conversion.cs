@@ -50,19 +50,17 @@ internal class PlainNames(ConversionContext context, INamedTypeSymbol owner) : I
         problem = null;
         if (type.OriginalDefinition is not INamedTypeSymbol model || !context.Code.Models.ContainsKey(model))
         {
-            problem = $"Properties of the type '{type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}' cannot be converted yet.";
             return null;
         }
 
         var found = model.TypeKind == TypeKind.Interface ? FindImplementation(model, out problem) : model;
-        if (found == null)
+        if (found == null || !context.IsConverted(found))
         {
             return null;
         }
 
         var name = found.ToDisplayString();
-        problem = !context.IsConverted(found) ? $"'{name}' is not converted and not in this run."
-            : found.IsAbstract || found.IsGenericType || !found.InstanceConstructors.Any(constructor => constructor is { Parameters.Length: 0, DeclaredAccessibility: Accessibility.Public })
+        problem = found.IsAbstract || found.IsGenericType || !found.InstanceConstructors.Any(constructor => constructor is { Parameters.Length: 0, DeclaredAccessibility: Accessibility.Public })
                 ? $"'{name}' cannot be created: it needs a public constructor without parameters, and must not be abstract or generic."
                 : null;
         return problem == null ? found : null;
@@ -78,16 +76,18 @@ internal class PlainNames(ConversionContext context, INamedTypeSymbol owner) : I
             .ToList();
         var chosen = context.Mapping.Implementations.FirstOrDefault(entry => entry.Interface == name)?.Class;
         var found = chosen != null ? classes.Find(type => type.ToDisplayString() == chosen) : classes.Count == 1 ? classes[0] : null;
-        problem = found != null ? null
-            : chosen != null ? $"'implementations' names '{chosen}' for '{name}', but it is no class of the folder with this interface."
-            : classes.Count == 0 ? $"'{name}' has no class. It needs one."
-            : $"'{name}' has {classes.Count} classes: {string.Join(", ", classes.Select(type => type.ToDisplayString()))}. Name one in 'implementations' of the mapping file.";
+        // Without a choice, Glass Mapper goes on to choose the class, as it does for a base interface of all models.
+        problem = found == null && chosen != null
+            ? $"'implementations' names '{chosen}' for '{name}', but it is no class of the folder with this interface."
+            : null;
         return found;
     }
 
     public virtual string Write(ITypeSymbol type) => type.ToDisplayString();
 
     public virtual string WriteFieldClass(string name) => name;
+
+    public virtual string WriteBridge() => $"{FileNames.Bridge}.GlassBridge";
 
     protected INamedTypeSymbol Owner => owner;
 }
@@ -99,6 +99,8 @@ internal sealed class NamesInFile(ConversionContext context, INamedTypeSymbol ow
     public override string Write(ITypeSymbol type) => type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToMinimalDisplayString(model, position);
 
     public override string WriteFieldClass(string name) => names.WriteFieldClass(name);
+
+    public override string WriteBridge() => names.WriteBridge();
 }
 
 /// <summary>One run over some models.</summary>
@@ -246,7 +248,8 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                         model.GetDeclaredSymbol(property.Syntax)!.Type,
                         property.Field,
                         property.ReadsStoredText,
-                        new NamesInFile(_context, type, names, model, property.Syntax.SpanStart)),
+                        new NamesInFile(_context, type, names, model, property.Syntax.SpanStart),
+                        property.Syntax.Type.ToString()),
                 })
                 .ToList(),
         };

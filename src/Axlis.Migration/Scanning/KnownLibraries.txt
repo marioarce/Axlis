@@ -422,3 +422,11 @@ namespace Axlis.ORM.Core.FieldTypes
     public class NumberField : BaseField { }
     public class TextField : BaseField { }
 }
+
+namespace Axlis.ORM.Bridge.GlassMapper
+{
+    public static class GlassBridge
+    {
+        public static T Read<T>(Axlis.ORM.Core.ExtendedItem model, string property = "") => default(T);
+    }
+}

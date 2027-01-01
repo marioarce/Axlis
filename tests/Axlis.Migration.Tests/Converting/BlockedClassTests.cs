@@ -42,7 +42,7 @@ public sealed class BlockedClassTests : IDisposable
     [InlineData(Type + "public class Row { public string Title { get { return \"\"; } set { } } }", null, "has code and a setter")]
     [InlineData(Type + "public class Row { [SitecoreField(\"Title\", ReadOnly = true)] " + Title + " }", null, "has the setting 'ReadOnly'")]
     [InlineData(Type + "public class Row { [SitecoreField(\"Nothing\")] " + Title + " }", null, "has no field 'Nothing'")]
-    [InlineData(Type + "public class Row { public virtual byte[] Title { get; set; } }", null, "'Title':")]
+    [InlineData(Type + "public class Row { public virtual bool Title { get; set; } }", null, "'Title':")]
     [InlineData(Type + "public class Row { public virtual string Title { get; /* kept */ set; } }", null, "comment or a directive")]
     [InlineData(Type + "public class Row { public virtual IEnumerable<Row> Children { get; set; } }", null, "holds the children")]
     [InlineData(Type + "public class Row { [SitecoreQuery(\".\")] public virtual string Title { get; set; } }", null, "'[SitecoreQueryAttribute]' on 'Title'")]

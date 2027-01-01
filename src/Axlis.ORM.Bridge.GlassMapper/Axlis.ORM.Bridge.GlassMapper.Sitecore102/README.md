@@ -42,7 +42,7 @@ The package brings `App_Config/Include/Axlis/Axlis.ORM.Bridge.GlassMapper.config
 </configuration>
 ```
 
-There is no code to write. The configurator also registers the services of [`Axlis.ORM.SitecoreApi.Sitecore102`](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.ORM.SitecoreApi/Axlis.ORM.SitecoreApi.Sitecore102/README.md), unless your site did already.
+Loading converted classes needs no code. The configurator also registers the services of [`Axlis.ORM.SitecoreApi.Sitecore102`](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.ORM.SitecoreApi/Axlis.ORM.SitecoreApi.Sitecore102/README.md), unless your site did already.
 
 ## What it does
 
@@ -53,9 +53,38 @@ A converted class is a class that derives from `ExtendedItem`. When the site sta
 | Create the object | The bridge |
 | Missing items, languages without a version, `EnforceTemplate`, the cache | Glass Mapper |
 | `InferType` | The bridge, if a converted class fits. Glass Mapper, if not. |
-| `Editable`, edit frames and saving | Glass Mapper, with the configuration |
+| `Editable`, `RenderImage`, `RenderLink`, edit frames and saving | Glass Mapper, with the configuration |
 
 With `InferType`, a converted class with the template of the item is used if it fits the requested type. If several fit, the first by full name is used, and a warning in the log names them. Base templates do not count, as in Glass Mapper.
+
+## Values that Glass Mapper makes
+
+A converted class can keep a property with a type that only Glass Mapper knows: its `Image`, `Link` and `File`, a class that is not converted yet, or a type with a converter of your project.
+
+```csharp
+using Axlis.ORM.Bridge.GlassMapper;
+
+[SitecoreField("Image")]
+public virtual Image Image
+{
+    get
+    {
+        if (!TryGetOverride(out Image value))
+        {
+            SetOverride(value = GlassBridge.Read<Image>(this));
+        }
+
+        return value;
+    }
+    set => SetOverride(value);
+}
+```
+
+`GlassBridge.Read` runs the converter that Glass Mapper chose for the property, so the value is the same as before. `SetOverride` keeps it, so that code can change a link or an image in place.
+
+- **A model without an item**, for example in a unit test, returns the default value.
+- **An item from another source**, such as GraphQL, causes an `InvalidOperationException` that names the property.
+- **Such a property needs Glass Mapper until the end.** Replace the calls before you remove it.
 
 ## Warnings in the log
 

@@ -24,6 +24,7 @@ internal static class MapWriter
         result.PossibleModels,
         result.SharedTemplates,
         result.Notes,
+        result.BaseInterfaces,
     });
 
     public static string ToText(MappingResult result, string mappingFile)
@@ -32,6 +33,11 @@ internal static class MapWriter
         text.Append(CultureInfo.InvariantCulture, $"Mapping file: {mappingFile}\n");
         text.AddSection("Models", Enum.GetValues<MappingState>()
             .Select(state => $"{state.ToString().ToLowerInvariant(),-9}  {result.Models.Count(model => model.State == state),5}"));
+
+        if (result.BaseInterfaces > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"\nLeft out, as they are only a base of other interfaces: {result.BaseInterfaces}\n");
+        }
 
         var open = result.Models.Where(model => model.State is MappingState.Suggested or MappingState.Unmatched).ToList();
         text.AddSection($"Needs a template: {open.Count}", open.SelectMany(Describe));

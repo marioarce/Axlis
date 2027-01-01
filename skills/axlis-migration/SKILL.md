@@ -21,6 +21,7 @@ Each step has a tool of the `Axlis.Mcp` server and a command of the `axlis` tool
 | Show the changes | `migrate_convert_preview` | `axlis migrate convert` |
 | Write the changes | `migrate_convert_apply` | `axlis migrate convert --apply` |
 | Check converted classes | `migrate_check` | `axlis migrate check` |
+| Compare values before and after | `migrate_compare` | `axlis migrate compare` |
 | See how far it is | `migrate_status` | `axlis migrate status` |
 
 The results of the commands say what they found and why. Read them, and do not guess at what they do not say. `axlis --help` and the [README of Axlis.Cli](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.Cli/README.md) have the details. A long result of a tool ends with the `startLine` of its next part. Read all parts before you report.
@@ -36,7 +37,8 @@ With the command line, run all commands from one folder, normally the root of th
 5. **Plan.** Explain the next batch and what blocks it.
 6. **Preview.** Convert without writing. Show the changes, the blocked classes and the reasons.
 7. **Apply.** After a yes, write the changes. Name the same classes that the person saw. Then build the project, run its tests and run the check.
-8. **Finish the batch.** One batch is one commit or one pull request, together with the mapping file. Run the status and go back to step 5.
+8. **Compare.** Proof that the converted classes give the same values needs two snapshots of a test site: one from before the conversion and one from after it, with the new build and the bridge. The person makes them with the [snapshot page](https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.Migration.Snapshot.GlassMapper.Sitecore102). Ask for the first one before the first write. Compare the two and report each difference. Do not decide that a difference is fine. A snapshot has content of the site: keep it out of source control.
+9. **Finish the batch.** One batch is one commit or one pull request, together with the mapping file. Run the status and go back to step 5.
 
 ## When to ask a person
 

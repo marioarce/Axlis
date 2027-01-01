@@ -26,6 +26,7 @@ The Skill [axlis-migration](https://github.com/marioarce/Axlis/tree/develop/skil
 | `migrate_plan` | `plan` | Nothing | Always |
 | `migrate_status` | `status` | Nothing | Always |
 | `migrate_check` | `check` | Nothing | Always |
+| `migrate_compare` | `compare` | Nothing | Always |
 | `migrate_convert_preview` | `convert` | Nothing | Always |
 | `migrate_map_confirm` | `map confirm` | A decision | With `--allow-decisions` |
 | `migrate_map_skip` | `map skip` | A decision | With `--allow-decisions` |

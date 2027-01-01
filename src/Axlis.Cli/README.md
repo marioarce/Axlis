@@ -13,6 +13,7 @@ This is an early version. Its commands prepare the migration of a project, and o
 5. `convert` rewrites the classes of a batch.
 6. `check` compares the converted classes with the catalog.
 7. `status` shows how far the migration is.
+8. `compare` shows whether the converted classes give the same values as before.
 
 ## `axlis migrate catalog`
 
@@ -273,6 +274,23 @@ axlis migrate status [--file axlis-migration.json] [--json]
 - **Calls to the old library** are those in C# files. Calls inside views are not counted, so check the views before you remove the library.
 - **Calls to GlassBridge.Read** are values that Glass Mapper still makes. The old library can go only when none is left.
 - `plan` and `status` say when the mapping file is out of date.
+
+## `axlis migrate compare`
+
+Compares two snapshots of what Glass Mapper returns for the models of a project:
+
+```
+axlis migrate compare <before.json> <after.json> [--json]
+```
+
+The [snapshot page](https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.Migration.Snapshot.GlassMapper.Sitecore102) writes them on a test site: the first before the conversion, the second after it, with the new build and the bridge. Both hold content of the site, so keep them out of source control.
+
+- The values are compared by model, item and property, at every level. The report groups the differences by model and property, shows three items for each and counts the rest. A long text is shortened around the first difference.
+- A property that only the first file has is a difference: the conversion lost it. One that only the second file has is not, and is counted.
+- An error that is the same in both files is no difference. It is listed, because the value is not tested.
+- Models and items that only one file has are differences.
+- Files that were made with another database, language or site are not compared.
+- It exits with 0 without differences and with 1 otherwise. It does not decide that a difference is fine. Some are expected for a converted property: see [What can behave differently](#what-can-behave-differently).
 
 ## Exit codes
 

@@ -32,7 +32,7 @@ public sealed class McpServerTests : IDisposable
 
     private static readonly string[] AlwaysThere =
     [
-        "migrate_catalog", "migrate_check", "migrate_convert_preview", "migrate_map", "migrate_plan", "migrate_scan", "migrate_status",
+        "migrate_catalog", "migrate_check", "migrate_compare", "migrate_convert_preview", "migrate_map", "migrate_plan", "migrate_scan", "migrate_status",
     ];
 
     private readonly string _folder = Directory.CreateTempSubdirectory("axlis-mcp-").FullName;
@@ -292,6 +292,27 @@ public sealed class McpServerTests : IDisposable
         Assert.Contains("does not exist", missing, StringComparison.Ordinal);
         Assert.False(isError);
         Assert.Contains("Errors: 1", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Differences are a result. The files have to be inside the root.</summary>
+    [Fact]
+    public async Task Compare_ReportsDifferences()
+    {
+        const string Snapshot = """
+            {"schemaVersion":1,"database":"web","language":"en","site":"website","models":[{"model":"N.Row","items":[
+              {"id":"1","path":"/a","properties":{"Title":{"value":"Hello"}}}]}]}
+            """;
+        File.WriteAllText(Path.Combine(Root, "before.json"), Snapshot);
+        File.WriteAllText(Path.Combine(Root, "after.json"), Snapshot.Replace("Hello", "Bye", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(_folder, "outside.json"), Snapshot);
+        await using var session = await Session.StartAsync(Root);
+
+        var (text, isError) = await session.CallAsync("migrate_compare", ("before", "before.json"), ("after", "after.json"));
+        var (_, isRefused) = await session.CallAsync("migrate_compare", ("before", "before.json"), ("after", "../outside.json"));
+
+        Assert.False(isError);
+        Assert.Contains("N.Row.Title: 1", text, StringComparison.Ordinal);
+        Assert.True(isRefused);
     }
 
     /// <summary>The parts of a long report give the whole report.</summary>

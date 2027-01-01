@@ -74,6 +74,14 @@ var item = source.Wrap(Sitecore.Context.Item);
 var article = item == null ? null : new ArticlePage(item);
 ```
 
+`SitecoreApiItemSource.Unwrap` is the way back, for code that needs the Sitecore item of a model:
+
+```csharp
+Sitecore.Data.Items.Item? sitecoreItem = SitecoreApiItemSource.Unwrap(article?.InnerItem);
+```
+
+It returns `null` for an item that does not come from the Sitecore API.
+
 `SitecoreApiItemSource` also implements `IItemSource`. Its asynchronous methods do their work on the thread of the caller and return a completed task.
 
 ## What you get

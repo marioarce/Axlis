@@ -49,6 +49,9 @@ public sealed class ConvertedFile
     /// <summary>The path from the scanned folder, with <c>/</c> as separator.</summary>
     public string File { get; }
 
+    /// <summary>Whether the file is not there yet.</summary>
+    public bool IsNew { get; init; }
+
     /// <summary>The text now.</summary>
     public string Before { get; }
 
@@ -56,7 +59,9 @@ public sealed class ConvertedFile
     public string After { get; }
 
     /// <summary>The change as a unified diff.</summary>
-    public string GetDiff() => UnifiedDiff.Write(File, Before, _changes);
+    public string GetDiff() => IsNew
+        ? "--- /dev/null\n" + string.Concat(UnifiedDiff.Write(File, Before, _changes).Split('\n').Skip(1).SkipLast(1).Select(line => line.StartsWith("@@ -1,0 ", StringComparison.Ordinal) ? "@@ -0,0 " + line[8..] + "\n" : line + "\n"))
+        : UnifiedDiff.Write(File, Before, _changes);
 
     /// <summary>The bytes of the new text, with the encoding and the byte order mark that the file has.</summary>
     public byte[] GetBytes() => [.. _encoding.GetPreamble(), .. _encoding.GetBytes(After)];
@@ -81,7 +86,9 @@ public sealed class ConversionResult
         {
             try
             {
-                File.WriteAllBytes(Path.Combine(folder, file.File), file.GetBytes());
+                // A new file never replaces one that is there by now.
+                using var stream = new FileStream(Path.Combine(folder, file.File), file.IsNew ? FileMode.CreateNew : FileMode.Create);
+                stream.Write(file.GetBytes());
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

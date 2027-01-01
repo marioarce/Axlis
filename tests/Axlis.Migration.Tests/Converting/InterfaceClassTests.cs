@@ -175,6 +175,63 @@ public sealed class InterfaceClassTests : IDisposable
         Assert.Empty(result.Files);
     }
 
+    /// <summary>A class with the interface that is no model yet is the right class, and 'map confirm' takes it.</summary>
+    [Theory]
+    [InlineData("CallToAction", false)]
+    [InlineData("ActionCard", true)]
+    public void ClassThatIsNoModel_IsNamed(string name, bool isChosen)
+    {
+        WriteModels("IStyle Style { get; set; }", $"public class {name} : ICallToAction {{ public virtual string Label {{ get; set; }} public virtual IStyle Style {{ get; set; }} public virtual string Target {{ get; set; }} }}");
+        var mapping = isChosen ? With(Map(), implementations: [new ChosenClass("N.ICallToAction", "N.ActionCard")], template: 2) : Map();
+
+        var result = Convert(mapping, "N.ICallToAction");
+
+        var model = Assert.Single(result.Models);
+        Assert.Equal(ConversionState.Blocked, model.State);
+        Assert.Contains($"'axlis migrate map confirm N.{name} {Id(2)}'", Assert.Single(model.Reasons).Text);
+        Assert.Empty(result.Files);
+    }
+
+    /// <summary>A named class in the namespace of its interface goes next to it, not where most files are.</summary>
+    [Fact]
+    public void ChosenClass_OfTheSameNamespace_GoesNextToTheInterface()
+    {
+        WriteModels("IStyle Style { get; set; }");
+        Directory.CreateDirectory(Path.Combine(_folder, "Other"));
+        File.WriteAllText(Path.Combine(_folder, "Other", "A.cs"), "namespace N { public class A { } }");
+        File.WriteAllText(Path.Combine(_folder, "Other", "B.cs"), "namespace N { public class B { } }");
+        var mapping = With(Map(), implementations: [new ChosenClass("N.IStyle", "N.Look")], template: 1);
+
+        var result = Convert(mapping, "N.IStyle");
+
+        Assert.Equal("Look.cs", Assert.Single(result.Files).File);
+    }
+
+    /// <summary>
+    /// A list on a field type that Axlis.ORM does not know stays with Glass Mapper. A known type that does not fit
+    /// blocks the class.
+    /// </summary>
+    [Theory]
+    [InlineData("Project Link List", ConversionState.Converted)]
+    [InlineData("Droplink", ConversionState.Blocked)]
+    public void List_OnAnUnknownFieldType_StaysWithGlassMapper(string fieldType, ConversionState state)
+    {
+        WriteModels("IStyle Style { get; set; }", pageMembers: "public virtual IEnumerable<ICallToAction> Links { get; set; }");
+        Convert(Map(), "N.ICallToAction").Save(_folder);
+        var catalog = new TemplateCatalog([.. _catalog.Templates.Where(template => template.Id != Id(3)), Template(3, "Page", fields: Typed(106, "Links", fieldType))]);
+
+        var result = ModelConverter.Convert(_folder, Map(), catalog, ["N.Page"]);
+        result.Save(_folder);
+
+        var model = Assert.Single(result.Models);
+        Assert.Equal(state, model.State);
+        if (state == ConversionState.Converted)
+        {
+            Assert.Contains("GlassBridge.Read<IEnumerable<ICallToAction>>", Read("Models.cs"));
+            Assert.Contains(model.Notes, note => note.Text.Contains($"'{fieldType}'", StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>A file is never replaced, and a project that lists its files is named.</summary>
     [Fact]
     public void Files_AreNotReplaced_AndProjectsThatListThemAreNamed()
@@ -204,15 +261,15 @@ public sealed class InterfaceClassTests : IDisposable
     };
 
     private static MappingFile With(
-        MappingFile file, IEnumerable<BaseClassMapping>? baseClasses = null, IEnumerable<ChosenClass>? implementations = null)
-        => new(file.Source, file.Catalog, ModelsOf(file, implementations), baseClasses, implementations);
+        MappingFile file, IEnumerable<BaseClassMapping>? baseClasses = null, IEnumerable<ChosenClass>? implementations = null, int template = 4)
+        => new(file.Source, file.Catalog, ModelsOf(file, implementations, template), baseClasses, implementations);
 
     // As 'map' would do with this choice.
-    private static IEnumerable<MappedModel> ModelsOf(MappingFile file, IEnumerable<ChosenClass>? implementations)
+    private static IEnumerable<MappedModel> ModelsOf(MappingFile file, IEnumerable<ChosenClass>? implementations, int template)
         => implementations == null ? file.Models : file.Models.Where(model => implementations.All(choice => choice.Interface != model.Model)).Concat(
             implementations.Select(choice => new MappedModel
             {
-                Model = choice.Interface, State = MappingState.Confirmed, TemplateId = Id(4), Template = "/sitecore/templates/Project/Sample/BaseLink",
+                Model = choice.Interface, State = MappingState.Confirmed, TemplateId = Id(template), Template = "/sitecore/templates/Project/Sample/BaseLink",
             }));
 
     private void WriteModels(string actionMembers, string more = "", string pageMembers = "public virtual ICallToAction Action { get; set; }")

@@ -17,6 +17,8 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
 {
     private const string Collections = "System.Collections.Generic.";
 
+    private static readonly string[] DateTypes = ["Date", "Datetime"];
+
     /// <summary>Finds the code for a property.</summary>
     /// <param name="type">The type of the property.</param>
     /// <param name="field">The field in the catalog.</param>
@@ -54,6 +56,11 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
                 return DoesNotFit(type, field);
         }
 
+        if (valueType.SpecialType == SpecialType.System_DateTime)
+        {
+            return CreateDate(type, isNullable, field, name, names);
+        }
+
         if (type.ToDisplayString() == "System.Collections.Specialized.NameValueCollection")
         {
             return kind == FieldKind.NameValueList ? new($"GetField<{names.WriteFieldClass("NameValueListField")}>({name}).Value", KeepsObject: true) : DoesNotFit(type, field);
@@ -62,6 +69,26 @@ internal sealed record FieldReader(string Expression, bool KeepsObject = false, 
         return ModelReader.GetElementType(type) is { } element
             ? CreateList(type, element, field, name, kind, names)
             : CreateReference(type, field, name, kind, names);
+    }
+
+    // Glass Mapper gives a UTC date in the time of the server, which is a setting of Sitecore and not of the
+    // computer. DateUtil changes a UTC date only, as Glass Mapper does.
+    private static FieldReader CreateDate(ITypeSymbol type, bool isNullable, CatalogField field, string name, ITypeNames names)
+    {
+        if (!DateTypes.Contains(field.Type.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            return DoesNotFit(type, field);
+        }
+
+        const string ToServerTime = "global::Sitecore.DateUtil.ToServerTime";
+        var read = $"GetField<{names.WriteFieldClass("DateField")}>({name})";
+        if (!isNullable)
+        {
+            return new($"{ToServerTime}({read})");
+        }
+
+        var valueType = names.Write(((INamedTypeSymbol)type).TypeArguments[0]);
+        return new($"{read}.Value is {valueType} date ? {ToServerTime}(date) : ({valueType}?)null");
     }
 
     private static FieldReader CreateReference(

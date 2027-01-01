@@ -88,7 +88,7 @@ public static class CodeScanner
             Files = trees.Count,
             Views = views.Count,
             Models = models
-                .Select(model => reader.Describe(model.Key, models, finder.AskedFor.Contains(model.Key)))
+                .Select(model => reader.Describe(model.Key, models, finder.AskedFor.Contains(model.Key), finder))
                 .OrderBy(model => model.Name, StringComparer.Ordinal)
                 .ToList(),
             PropertyTypes = ModelReader.CountPropertyTypes(models),
@@ -103,7 +103,7 @@ public static class CodeScanner
             Unclear = unclear.ToList(),
             DeclaredTypes = usage.DeclaredTypes.Select(type => type.ToDisplayString()).ToHashSet(StringComparer.Ordinal),
         };
-        return new ScannedCode(compilation, trees, models, usage, reader, maps, attributes, report);
+        return new ScannedCode(compilation, trees, models, usage, reader, maps, attributes, report, finder.ClassOf, finder.SeveralClasses);
     }
 
     /// <summary>Gets the place of a syntax node.</summary>
@@ -120,4 +120,6 @@ internal sealed record ScannedCode(
     ModelReader Reader,
     GlassMapReader Maps,
     AttributeReader Attributes,
-    ScanReport Report);
+    ScanReport Report,
+    IReadOnlyDictionary<INamedTypeSymbol, INamedTypeSymbol> ClassOf,
+    IReadOnlyDictionary<INamedTypeSymbol, List<INamedTypeSymbol>> SeveralClasses);

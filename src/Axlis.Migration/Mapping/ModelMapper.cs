@@ -25,14 +25,14 @@ public static class ModelMapper
         var converted = report.Models.Where(model => model.IsConverted || model.HasConvertedClass)
             .Select(model => model.Name)
             .ToHashSet(StringComparer.Ordinal);
-        var decided = (previous ?? [])
+        var decided = MoveToClasses(previous ?? [], report)
             .Where(entry => entry.IsDecided && !converted.Contains(entry.Model))
             .ToDictionary(entry => entry.Model, StringComparer.Ordinal);
         var matcher = new TemplateMatcher(catalog);
         var baseModels = report.Models.SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
         var models = GetModelsToMap(report, implementations)
             .Where(model => !decided.ContainsKey(model.Name))
-            .Select(model => NoteDerivedModels(matcher.Match(model), baseModels))
+            .Select(model => NoteClasses(NoteDerivedModels(matcher.Match(model), baseModels), model))
             .Concat(decided.Values)
             .OrderBy(entry => entry.Model, StringComparer.Ordinal)
             .ToList();
@@ -90,6 +90,46 @@ public static class ModelMapper
             .Where(model => model is { IsInterface: true, IsConverted: false, IsAskedFor: false }
                 && bases.Contains(model.Name) && !implemented.Contains(model.Name) && !returned.Contains(model.Name))
             .Select(model => model.Name);
+    }
+
+    // A decision about an interface, from a run that did not know its class, is a decision about that class.
+    private static IEnumerable<MappedModel> MoveToClasses(IEnumerable<MappedModel> previous, ScanReport report)
+    {
+        var entries = previous.ToList();
+        var decided = entries.Where(entry => entry.IsDecided).ToDictionary(entry => entry.Model, StringComparer.Ordinal);
+        foreach (var model in report.Models.Where(model => model.ClassOf != null))
+        {
+            if (!decided.ContainsKey(model.Name) && decided.TryGetValue(model.ClassOf!, out var entry))
+            {
+                entries.RemoveAll(other => other.Model == model.ClassOf || other.Model == model.Name);
+                entries.Add(new MappedModel
+                {
+                    Model = model.Name,
+                    TemplateId = entry.TemplateId,
+                    Template = entry.Template,
+                    State = entry.State,
+                });
+            }
+        }
+
+        return entries;
+    }
+
+    private static MappedModel NoteClasses(MappedModel entry, ScannedModel model)
+    {
+        var note = model.ClassOf != null ? $"It is the class of '{model.ClassOf}'."
+            : model.SeveralClasses.Count > 0
+                ? $"Several classes implement it: {string.Join(", ", model.SeveralClasses)}. Name one in 'implementations'."
+                : null;
+        return note == null ? entry : new MappedModel
+        {
+            Model = entry.Model,
+            TemplateId = entry.TemplateId,
+            Template = entry.Template,
+            State = entry.State,
+            Reason = $"{entry.Reason} {note}",
+            Candidates = entry.Candidates,
+        };
     }
 
     private static MappedModel NoteDerivedModels(MappedModel entry, HashSet<string> baseModels)

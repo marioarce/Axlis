@@ -23,7 +23,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
     };
 
     /// <summary>Makes the report entry of a model.</summary>
-    public ScannedModel Describe(INamedTypeSymbol type, IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models, bool isAskedFor)
+    public ScannedModel Describe(INamedTypeSymbol type, IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models, bool isAskedFor, ModelFinder finder)
     {
         var map = maps.Read(type);
         var library = models[type];
@@ -39,9 +39,13 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
             Location = CodeScanner.ToCodeLocation(main.Identifier.GetLocation()),
             IsConverted = IsConverted(type),
             IsAskedFor = isAskedFor,
+            ClassOf = finder.FoundByInterface.GetValueOrDefault(type)?.ToDisplayString(),
+            SeveralClasses = finder.SeveralClasses.TryGetValue(type, out var several)
+                ? several.Select(found => found.ToDisplayString()).ToList()
+                : [],
             HasConvertedClass = type.TypeKind == TypeKind.Interface
                 && InterfaceClasses.OwnClasses(type, models.Keys).Any(IsConverted),
-            TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId,
+            TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId ?? GetTemplateIdOfInterface(type, finder),
             BaseModels = GetBaseTypes(type).Concat(type.AllInterfaces)
                 .Select(parent => parent.OriginalDefinition)
                 .Where(models.ContainsKey)
@@ -68,6 +72,24 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
                 .Distinct()
                 .ToList(),
         };
+    }
+
+    // Glass Mapper makes its object for the interface, so the ID that the interface has is the one of its class.
+    // A class with an attribute of its own is used as it is, and its interfaces can stand for base templates.
+    private string? GetTemplateIdOfInterface(INamedTypeSymbol type, ModelFinder finder)
+    {
+        if (type.GetAttributes().Any(attribute => KnownLibraries.LibraryOf(attribute.AttributeClass) == ModelLibrary.Glass))
+        {
+            return null;
+        }
+
+        var ids = finder.ClassOf
+            .Where(found => SymbolEqualityComparer.Default.Equals(found.Value, type))
+            .Select(found => attributes.GetTemplateId(found.Key) ?? maps.Read(found.Key).TemplateId)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+        return ids.Count == 1 ? ids[0] : null;
     }
 
     // A class below a converted class of the project is an Axlis class for the compiler. Its own properties are not

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A page that writes what Glass Mapper returns for the models of a site, to compare a site before and after a
+       conversion. It references no Axlis package, because the first snapshot is made before the site has Axlis. The
+       build puts the two files for the site in bin/site. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SiteFolder>$(MSBuildProjectDirectory)\bin\site</SiteFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+    <PackageReference Include="Glass.Mapper.Sc.102.Core" Version="[5.8.178,6.0.0)" />
+  </ItemGroup>
+
+  <Target Name="CreateSiteFolder" AfterTargets="Build">
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(SiteFolder)\bin" />
+    <Copy SourceFiles="AxlisSnapshot.aspx" DestinationFolder="$(SiteFolder)" />
+  </Target>
+
+</Project>

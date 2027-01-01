@@ -24,6 +24,27 @@ internal sealed class ConversionContext(ScannedCode code, MappingFile mapping, T
 
     public bool IsInRun(INamedTypeSymbol type) => Run.Contains(type);
 
+    /// <summary>The classes that this run writes for interfaces, by their names.</summary>
+    public IReadOnlyDictionary<string, PlannedClass> Planned { get; init; } = new Dictionary<string, PlannedClass>();
+
+    /// <summary>The map of a class. A new class has the maps of its interfaces.</summary>
+    public GlassMap ReadMap(INamedTypeSymbol type)
+    {
+        if (!Planned.ContainsKey(type.ToDisplayString()))
+        {
+            return Code.Maps.Read(type);
+        }
+
+        var maps = type.AllInterfaces.OrderByDescending(parent => parent.AllInterfaces.Length).Select(Code.Maps.Read).ToList();
+        var properties = new Dictionary<string, ScannedField?>(StringComparer.Ordinal);
+        foreach (var (property, field) in maps.SelectMany(map => map.Properties))
+        {
+            properties.TryAdd(property, field);
+        }
+
+        return new GlassMap(null, properties) { OtherRules = maps.SelectMany(map => map.OtherRules).Distinct().ToList() };
+    }
+
     /// <summary>Whether a class is an Axlis class after the run.</summary>
     public bool IsConverted(INamedTypeSymbol type)
         => Run.Contains(type) || ModelReader.IsConverted(type);
@@ -72,12 +93,13 @@ internal class PlainNames(ConversionContext context, INamedTypeSymbol owner) : I
         var classes = context.Code.Models.Keys
             .Where(type => type.TypeKind == TypeKind.Class && !type.IsAbstract
                 && type.AllInterfaces.Contains(@interface, SymbolEqualityComparer.Default))
-            .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal)
             .ToList();
+        var own = InterfaceClasses.OwnClasses(@interface, classes).ToList();
         var chosen = context.Mapping.Implementations.FirstOrDefault(entry => entry.Interface == name)?.Class;
-        var found = chosen != null ? classes.Find(type => type.ToDisplayString() == chosen) : classes.Count == 1 ? classes[0] : null;
+        var found = chosen != null ? classes.Find(type => type.ToDisplayString() == chosen) : own.Count == 1 ? own[0] : null;
         // Without a choice, Glass Mapper goes on to choose the class, as it does for a base interface of all models.
-        problem = found == null && chosen != null
+        // A chosen class that is not there yet is written when the interface is converted.
+        problem = found == null && chosen != null && own.Count > 0
             ? $"'implementations' names '{chosen}' for '{name}', but it is no class of the folder with this interface."
             : null;
         return found;
@@ -104,9 +126,13 @@ internal sealed class NamesInFile(ConversionContext context, INamedTypeSymbol ow
 }
 
 /// <summary>One run over some models.</summary>
-internal sealed class Conversion(string folder, ScannedCode code, MappingFile mapping, TemplateCatalog catalog)
+internal sealed class Conversion(
+    string folder, ScannedCode code, MappingFile mapping, TemplateCatalog catalog, InterfaceClasses interfaces)
 {
-    private readonly ConversionContext _context = new(code, mapping, catalog);
+    private readonly ConversionContext _context = new(code, mapping, catalog)
+    {
+        Planned = interfaces.Planned.ToDictionary(planned => planned.Class, StringComparer.Ordinal),
+    };
 
     public ConversionResult Run(IReadOnlyList<string> names)
     {
@@ -116,6 +142,20 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
         var again = new List<INamedTypeSymbol>();
         foreach (var name in names)
         {
+            if (interfaces.Open.TryGetValue(name, out var stopped))
+            {
+                results[name] = stopped;
+                continue;
+            }
+
+            if (interfaces.Planned.FirstOrDefault(planned => planned.Interface == name) is { } planned)
+            {
+                var written = _context.FindType(planned.Class)!;
+                open.Add((written, planned.Entry));
+                _context.Run.Add(written);
+                continue;
+            }
+
             var (type, entry, state, reason) = Find(name);
             if (state == ConversionState.Skipped && type!.TypeKind == TypeKind.Class && ModelReader.IsConverted(type)
                 && BridgeReads.Find(type).Any())
@@ -165,8 +205,34 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
         foreach (var plan in plans)
         {
             var name = plan.Type.ToDisplayString();
+            if (_context.Planned.TryGetValue(name, out var planned))
+            {
+                // Properties have the interface as their type, and the report names the interface, which was asked for.
+                results.Remove(name);
+                results[planned.Interface] = new ModelConversion(
+                    planned.Interface,
+                    ConversionState.Converted,
+                    [],
+                    [
+                        new ConversionNote(new CodeLocation(planned.File, 1), $"'{name}' is a new class for this interface."),
+                        .. planned.Notes,
+                        .. plan.Notes,
+                        .. bridgeProperties[planned.Interface],
+                    ]);
+                continue;
+            }
+
             results[name] = new ModelConversion(
                 name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name].Concat(bridgeProperties[name]))]);
+        }
+
+        // A blocked class is not written, and its reasons belong to the interface.
+        foreach (var planned in _context.Planned.Values)
+        {
+            if (results.Remove(planned.Class, out var blocked))
+            {
+                results[planned.Interface] = blocked with { Model = planned.Interface };
+            }
         }
 
         return new ConversionResult { Models = results.Values.OrderBy(result => result.Model, StringComparer.Ordinal).ToList(), Files = changed };
@@ -198,7 +264,13 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
         => types.SelectMany(type => type.DeclaringSyntaxReferences)
             .Select(reference => reference.SyntaxTree)
             .Distinct()
-            .ToDictionary(tree => tree, tree => SourceFile.Read(Path.Combine(folder, tree.FilePath)));
+            .ToDictionary(
+                tree => tree,
+                tree => IsPlanned(tree)
+                    ? (new System.Text.UTF8Encoding(true), tree.ToString())
+                    : SourceFile.Read(Path.Combine(folder, tree.FilePath)));
+
+    private bool IsPlanned(SyntaxTree tree) => _context.Planned.Values.Any(planned => planned.File == tree.FilePath);
 
     private const string Unwritable = "The file has a syntax error, or an encoding that cannot be written back.";
 
@@ -287,7 +359,9 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
                 throw new InvalidOperationException($"The new text of '{tree.FilePath}' has a syntax error, so nothing is written. This is a bug: {broken}");
             }
 
-            changed.Add(new ConvertedFile(tree.FilePath, before, after, encoding, editor.Changes));
+            changed.Add(IsPlanned(tree)
+                ? new ConvertedFile(tree.FilePath, string.Empty, after, encoding, [(0, 0, after)]) { IsNew = true }
+                : new ConvertedFile(tree.FilePath, before, after, encoding, editor.Changes));
         }
 
         return changed;

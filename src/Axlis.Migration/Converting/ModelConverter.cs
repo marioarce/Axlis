@@ -29,6 +29,19 @@ public static class ModelConverter
 
         var confirmed = mapping.Models.Where(entry => entry.State == MappingState.Confirmed).Select(entry => entry.Model);
         var code = CodeScanner.Read(folder, confirmed, cancellationToken);
-        return new Conversion(folder, code, mapping, catalog).Run(models.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList());
+        var names = models.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var interfaces = new InterfaceClasses(folder, code, mapping);
+        interfaces.Plan(names);
+        if (interfaces.Planned.Count > 0)
+        {
+            // The planned classes are part of the code from here on, as if they were written already.
+            code = CodeScanner.Read(
+                folder,
+                confirmed.Concat(interfaces.Planned.Select(planned => planned.Class)),
+                cancellationToken,
+                interfaces.Planned.ToDictionary(planned => planned.File, planned => planned.Text, StringComparer.Ordinal));
+        }
+
+        return new Conversion(folder, code, mapping, catalog, interfaces).Run(names);
     }
 }

@@ -226,7 +226,7 @@ internal sealed class ClassCheck
             Block(place, $"'[SitecoreType]' has the setting '{setting}', which the converted class would not have.");
         }
 
-        var map = _context.Code.Maps.Read(_type);
+        var map = _context.ReadMap(_type);
         foreach (var rule in map.OtherRules)
         {
             Block(place, $"The map of the class has '{rule}', which cannot be converted.");
@@ -355,7 +355,7 @@ internal sealed class ClassCheck
             ?? _type.AllInterfaces.SelectMany(type => type.GetMembers(property.Name).OfType<IPropertySymbol>())
                 .Select(AttributeReader.GetPropertyAttribute)
                 .FirstOrDefault(found => found != null);
-        var isMapped = _context.Code.Maps.Read(_type).Properties.TryGetValue(property.Name, out var mapped);
+        var isMapped = _context.ReadMap(_type).Properties.TryGetValue(property.Name, out var mapped);
         // An abstract property has no body to change. Both lose their Glass Mapper attributes.
         if ((isMapped && mapped == null) || Is(attribute, "SitecoreIgnoreAttribute") || property.IsAbstract)
         {
@@ -453,7 +453,10 @@ internal sealed class ClassCheck
 
         if (reader.UsesBridge)
         {
-            Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.");
+            var why = FieldTypes.GetKind(field.Type) == FieldKind.Other && ModelReader.GetElementType(property.Type) != null
+                ? $" Axlis.ORM does not know the type '{field.Type}' of the field '{field.Name}'."
+                : string.Empty;
+            Note(place, $"Glass Mapper goes on to make the value of '{property.Name}'.{why}");
         }
 
         properties.Add(new PropertyEdit(syntax, field, reader, hides && ItemMembers.Contains(property.Name))

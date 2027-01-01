@@ -156,9 +156,29 @@ An `#if` inside a class blocks it, and so does a generic base class that `baseCl
 
 If a class had a `SitecoreGlassMap<T>`, delete the map class after the conversion. The report names it.
 
+### A class for an interface
+
+Glass Mapper can return an interface that no class implements, and `Axlis.ORM` needs a class. For such an interface with a template, `convert` writes a new file with a converted class:
+
+```csharp
+[SitecoreTemplate("{8F0C0A11-0000-0000-0000-000000000001}")]
+public class CallToAction : ExtendedItem, ICallToAction
+{
+    // the properties of ICallToAction and of the interfaces below it
+}
+```
+
+- The name is that of the interface without the `I`, in its namespace and folder. To choose another one, name the class in `implementations`. A class of that name in another namespace goes to the folder that has most files of the namespace.
+- The base class is the `to` of an entry in `baseClasses` that implements an interface below this one, and the most derived one of several. Without one it is `ExtendedItem`.
+- A class of that name that implements the interface and is no model yet, because nothing asks for it and it has no attribute, blocks the interface. The report has the `map confirm` call that takes it.
+- The rules of a converted class apply to each property. One that is no field of the template stays a plain property that nothing fills, and the report says so. A method blocks the interface, and so do two properties of the same name with other types.
+- `convert` never replaces a file. A project file that lists its files one by one is named in the report, so that you can add the new file.
+- The interface does not change. Code that asks Glass Mapper for it still gets the object of Glass Mapper, with the same values.
+- A class counts for the most derived interfaces that it has, not for the interfaces below them. So a property with a base interface is read through Glass Mapper, unless `implementations` names a class. An interface that only classes of derived interfaces implement gets no class by itself, and `implementations` gives it one.
+
 ### Values that Glass Mapper goes on to make
 
-Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
+Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. The same goes for a list on a field type that `Axlis.ORM` does not know, such as a list field of your project, and the report names that type. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
 
 ```csharp
 [SitecoreField("Image", FieldId = "{8F0C0A11-0000-0000-0000-000000000003}")]
@@ -178,7 +198,7 @@ public virtual Image Image
 ```
 
 - The property has to be public. One that is not blocks its class.
-- A property with an interface that several classes implement is read this way too, unless `implementations` names one.
+- A property with an interface that several classes implement, or only classes of derived interfaces, is read this way too, unless `implementations` names one.
 - Such a property needs Glass Mapper. `status` counts the calls, and the old library can go only when none is left.
 - When the class of a value is converted later, the report says which classes to convert again. Only the code that `convert` wrote is replaced, and code that you changed stays. Without a model, and with nothing left in the plan, `convert` looks at all classes that still call `GlassBridge.Read`.
 
@@ -214,7 +234,7 @@ Each member needs the name and the type of the old one. A property that could be
 "baseClasses": [ { "from": "Site.Models.OldBase", "to": "Site.Models.ProjectItem" } ]
 ```
 
-When a property has an interface as its type and several classes implement it, name the one to create:
+When a property has an interface as its type and several classes implement it, name the one to create. The class does not have to exist yet:
 
 ```json
 "implementations": [ { "interface": "Site.Models.IStyle", "class": "Site.Models.Style" } ]

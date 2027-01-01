@@ -81,7 +81,7 @@ public static class MigrationPlanner
     {
         // A base class that a person replaces by another one is never converted, so nothing waits for it.
         var replaced = mapping.BaseClasses.Select(entry => entry.From).ToHashSet(StringComparer.Ordinal);
-        var scanned = report.Models.Where(model => !model.IsConverted && !replaced.Contains(model.Name))
+        var scanned = report.Models.Where(model => !model.IsConverted && !model.HasConvertedClass && !replaced.Contains(model.Name))
             .ToDictionary(model => model.Name, StringComparer.Ordinal);
         return mapping.Models
             .Where(entry => scanned.ContainsKey(entry.Model))
@@ -90,13 +90,13 @@ public static class MigrationPlanner
     }
 
     private static HashSet<string> GetConverted(ScanReport report)
-        => report.Models.Where(model => model.IsConverted).Select(model => model.Name).ToHashSet(StringComparer.Ordinal);
+        => report.Models.Where(model => model.IsConverted || model.HasConvertedClass).Select(model => model.Name).ToHashSet(StringComparer.Ordinal);
 
     private static MappingDifference Compare(ScanReport report, MappingFile mapping)
     {
         var entries = mapping.Models.Select(entry => entry.Model).ToHashSet(StringComparer.Ordinal);
         var converted = GetConverted(report);
-        var toMap = ModelMapper.GetModelsToMap(report).Select(model => model.Name).ToHashSet(StringComparer.Ordinal);
+        var toMap = ModelMapper.GetModelsToMap(report, mapping.Implementations).Select(model => model.Name).ToHashSet(StringComparer.Ordinal);
         return new MappingDifference(
             toMap.Where(name => !entries.Contains(name)).Order(StringComparer.Ordinal).ToList(),
             mapping.Models

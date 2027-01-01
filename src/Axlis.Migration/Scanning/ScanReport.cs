@@ -104,6 +104,9 @@ public sealed class ScannedModel
 
     /// <summary>Whether a view is typed to the model, or code asks the old library for it. A map does not count.</summary>
     internal bool IsAskedFor { get; init; }
+
+    /// <summary>Whether a class of this interface is an Axlis class, so nothing is left to do for the interface.</summary>
+    internal bool HasConvertedClass { get; init; }
 }
 
 /// <summary>A model property that reads a field.</summary>

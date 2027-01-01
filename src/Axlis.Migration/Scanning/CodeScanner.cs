@@ -36,7 +36,9 @@ public static class CodeScanner
     }
 
     /// <summary>Scans a folder and keeps the code, for work that needs more than the report.</summary>
-    internal static ScannedCode Read(string folder, IEnumerable<string> knownModels, CancellationToken cancellationToken)
+    /// <remarks><paramref name="planned"/> holds files that are not written yet, by their path.</remarks>
+    internal static ScannedCode Read(
+        string folder, IEnumerable<string> knownModels, CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? planned = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!Directory.Exists(folder))
@@ -45,6 +47,12 @@ public static class CodeScanner
         }
 
         var trees = SourceFolder.Parse(folder, cancellationToken);
+        if (planned != null)
+        {
+            trees.AddRange(planned.Select(file => CSharpSyntaxTree.ParseText(
+                file.Value, new CSharpParseOptions(LanguageVersion.Latest), file.Key, System.Text.Encoding.UTF8, cancellationToken)));
+        }
+
         var views = RazorViews.Parse(folder, cancellationToken);
         var compilation = CSharpCompilation.Create(
             "Scan",

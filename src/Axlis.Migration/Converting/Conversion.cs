@@ -111,7 +111,8 @@ internal class PlainNames(ConversionContext context, INamedTypeSymbol owner) : I
             .ToList();
         var own = InterfaceClasses.OwnClasses(@interface, classes).ToList();
         var chosen = context.Mapping.Implementations.FirstOrDefault(entry => entry.Interface == name)?.Class;
-        var found = chosen != null ? classes.Find(type => type.ToDisplayString() == chosen) : own.Count == 1 ? own[0] : null;
+        var found = chosen != null ? classes.Find(type => type.ToDisplayString() == chosen)
+            : context.Code.ClassOf.GetValueOrDefault(@interface) ?? (own.Count == 1 ? own[0] : null);
         // Without a choice, Glass Mapper goes on to choose the class, as it does for a base interface of all models.
         // A chosen class that is not there yet is written when the interface is converted.
         problem = found == null && chosen != null && own.Count > 0
@@ -237,8 +238,13 @@ internal sealed class Conversion(
                 continue;
             }
 
+            // Properties can have the interface of the class as their type.
+            var asked = _context.Code.ClassOf
+                .Where(found => SymbolEqualityComparer.Default.Equals(found.Value, plan.Type))
+                .SelectMany(found => bridgeProperties[found.Key.ToDisplayString()]);
             results[name] = new ModelConversion(
-                name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name].Concat(bridgeProperties[name]))]);
+                name, ConversionState.Converted, [],
+                [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name].Concat(bridgeProperties[name]).Concat(asked))]);
         }
 
         // A blocked class is not written, and its reasons belong to the interface.
@@ -272,7 +278,9 @@ internal sealed class Conversion(
         }
 
         var entry = _context.Mapping.Models.FirstOrDefault(model => model.Model == name);
-        return type.TypeKind == TypeKind.Interface ? (type, null, ConversionState.Skipped, "An interface does not change.")
+        var itsClass = _context.Code.ClassOf.GetValueOrDefault(type)?.ToDisplayString();
+        return type.TypeKind == TypeKind.Interface ? (type, null, ConversionState.Skipped,
+                itsClass == null ? "An interface does not change." : $"An interface does not change. '{itsClass}' is its class, so convert that.")
             : _context.IsConverted(type) ? (type, null, ConversionState.Skipped, "It is already an Axlis class.")
             : _context.Mapping.BaseClasses.Any(replaced => replaced.From == name) ? (type, null, ConversionState.Skipped, "'baseClasses' names its replacement.")
             : entry?.State == MappingState.Skipped ? (type, null, ConversionState.Skipped, "A person skipped it.")

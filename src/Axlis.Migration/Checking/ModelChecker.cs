@@ -24,7 +24,7 @@ public static class ModelChecker
         ArgumentNullException.ThrowIfNull(catalog);
 
         var confirmed = mapping.Models.Where(entry => entry.State == MappingState.Confirmed).Select(entry => entry.Model);
-        var code = CodeScanner.Read(folder, confirmed, cancellationToken);
+        var code = CodeScanner.Read(folder, confirmed.Concat(mapping.Implementations.Select(choice => choice.Class)), cancellationToken);
         return new Checker(code, mapping, catalog).Run(cancellationToken);
     }
 

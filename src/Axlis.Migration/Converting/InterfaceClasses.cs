@@ -64,12 +64,19 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         var chosen = mapping.Implementations.FirstOrDefault(choice => choice.Interface == name)?.Class;
         var classes = code.Models.Keys.Where(model => model.TypeKind == TypeKind.Class).ToList();
         var named = chosen == null ? null : FindType(chosen);
-        if (OwnClasses(type, classes).Any() || (named != null && !IsNoModelYet(named, type)))
+        if (OwnClasses(type, classes).Any() || (chosen == null && code.ClassOf.ContainsKey(type))
+            || (named != null && !CannotBeCreated(named, type)))
         {
             return;
         }
 
         var place = CodeScanner.ToCodeLocation(type.Locations[0]);
+        if (chosen == null && code.SeveralClasses.TryGetValue(type, out var several))
+        {
+            Stop(ConversionState.Skipped, $"Several classes implement it: {string.Join(", ", several.Select(found => found.ToDisplayString()))}. Name one in 'implementations' of the mapping file.");
+            return;
+        }
+
         var others = classes.Where(model => model.AllInterfaces.Contains(type, SymbolEqualityComparer.Default)).ToList();
         if (chosen == null && others.Count > 0)
         {
@@ -108,9 +115,9 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         {
             reasons.Add($"Glass Mapper has a type '{simple}', and a class with this name would clash with it. Name the class in 'implementations' of the mapping file.");
         }
-        else if (FindType(full) is { } there && IsNoModelYet(there, type))
+        else if (FindType(full) is { } there && CannotBeCreated(there, type))
         {
-            reasons.Add($"'{full}' implements this interface, but is no model yet. Confirm it with 'axlis migrate map confirm {full} {entry.TemplateId}', or name another class in 'implementations' of the mapping file.");
+            reasons.Add($"'{full}' implements this interface, but Axlis cannot create it: it needs a public constructor without parameters, and must not be abstract or generic. Change it, or name another class in 'implementations' of the mapping file.");
         }
         else if (FindType(full) != null || _planned.Any(planned => planned.Class == full))
         {
@@ -152,9 +159,9 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
             => Open[name] = new ModelConversion(name, state, texts.Select(text => new ConversionNote(place, text)).ToList(), []);
     }
 
-    // A class with the interface that nothing asks for and that has no attribute.
-    private bool IsNoModelYet(INamedTypeSymbol found, INamedTypeSymbol @interface)
-        => found.TypeKind == TypeKind.Class && !found.IsAbstract && !code.Models.ContainsKey(found)
+    // A class with the interface that the scan did not take as its class.
+    private bool CannotBeCreated(INamedTypeSymbol found, INamedTypeSymbol @interface)
+        => found.TypeKind == TypeKind.Class && !code.Models.ContainsKey(found)
             && found.AllInterfaces.Contains(@interface, SymbolEqualityComparer.Default);
 
     private INamedTypeSymbol? FindType(string name)

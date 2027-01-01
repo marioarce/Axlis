@@ -13,7 +13,8 @@ internal static class MapCommand
         var catalog = TemplateCatalog.Load(catalogFile);
         var file = File.Exists(mappingFile) ? MappingFile.Load(mappingFile) : null;
         var previous = file?.Models ?? [];
-        var report = CodeScanner.ScanFolder(folder, MappingStore.GetConfirmed(previous), cancellationToken);
+        var chosenClasses = file?.Implementations.Select(choice => choice.Class) ?? [];
+        var report = CodeScanner.ScanFolder(folder, MappingStore.GetConfirmed(previous).Concat(chosenClasses), cancellationToken);
         var result = ModelMapper.Map(report, catalog, previous, file?.Implementations);
         new MappingFile(
             MappingStore.ToStoredPath(folder, mappingFile),

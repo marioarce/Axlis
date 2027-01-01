@@ -12,9 +12,11 @@ internal static class MappingStore
             ? MappingFile.Load(file)
             : throw new CommandException($"The mapping file '{file}' does not exist. Run 'axlis migrate map' first.");
 
-    /// <summary>Scans the folder of the mapping file. Confirmed classes and <paramref name="more"/> count as models.</summary>
+    /// <summary>
+    /// Scans the folder of the mapping file. Confirmed classes, chosen classes and <paramref name="more"/> count as models.
+    /// </summary>
     public static ScanReport Scan(MappingFile mapping, string file, CancellationToken cancellationToken, params string[] more)
-        => CodeScanner.ScanFolder(FromStoredPath(mapping.Source, file), GetConfirmed(mapping.Models).Concat(more), cancellationToken);
+        => CodeScanner.ScanFolder(FromStoredPath(mapping.Source, file), GetConfirmed(mapping.Models).Concat(mapping.Implementations.Select(choice => choice.Class)).Concat(more), cancellationToken);
 
     /// <summary>The names of the models that a person confirmed.</summary>
     public static IEnumerable<string> GetConfirmed(IEnumerable<MappedModel> models)

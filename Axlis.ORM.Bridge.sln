@@ -1,0 +1,66 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{555AD446-2C94-4FCC-87B5-6764B22DE44C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Abstractions", "src\Axlis.ORM.Abstractions\Axlis.ORM.Abstractions.csproj", "{379790E9-B167-4EBF-B06B-FD756D437BB5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Core", "src\Axlis.ORM.Core\Axlis.ORM.Core.csproj", "{AEC08CF4-5F3C-40E0-B278-1254C0804438}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.SitecoreApi.Sitecore102", "src\Axlis.ORM.SitecoreApi\Axlis.ORM.SitecoreApi.Sitecore102\Axlis.ORM.SitecoreApi.Sitecore102.csproj", "{33B0F69E-7245-4514-95AA-C315E993DA24}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Bridge.GlassMapper.Sitecore102", "src\Axlis.ORM.Bridge.GlassMapper\Axlis.ORM.Bridge.GlassMapper.Sitecore102\Axlis.ORM.Bridge.GlassMapper.Sitecore102.csproj", "{76815470-FCFE-4197-9662-4E4C512422A9}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{49084A76-5F03-4B7A-816A-FBED63CCEEEB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Bridge.GlassMapper.Tests", "tests\Axlis.ORM.Bridge.GlassMapper.Tests\Axlis.ORM.Bridge.GlassMapper.Tests.csproj", "{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{DB7970CD-1886-4CD2-8B67-AB3F1A1D30E5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Axlis.ORM.Bridge.GlassMapper.Samples", "samples\Axlis.ORM.Bridge.GlassMapper.Samples\Axlis.ORM.Bridge.GlassMapper.Samples.csproj", "{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{379790E9-B167-4EBF-B06B-FD756D437BB5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{379790E9-B167-4EBF-B06B-FD756D437BB5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{379790E9-B167-4EBF-B06B-FD756D437BB5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{379790E9-B167-4EBF-B06B-FD756D437BB5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AEC08CF4-5F3C-40E0-B278-1254C0804438}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AEC08CF4-5F3C-40E0-B278-1254C0804438}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AEC08CF4-5F3C-40E0-B278-1254C0804438}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AEC08CF4-5F3C-40E0-B278-1254C0804438}.Release|Any CPU.Build.0 = Release|Any CPU
+		{33B0F69E-7245-4514-95AA-C315E993DA24}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{33B0F69E-7245-4514-95AA-C315E993DA24}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{33B0F69E-7245-4514-95AA-C315E993DA24}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{33B0F69E-7245-4514-95AA-C315E993DA24}.Release|Any CPU.Build.0 = Release|Any CPU
+		{76815470-FCFE-4197-9662-4E4C512422A9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76815470-FCFE-4197-9662-4E4C512422A9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76815470-FCFE-4197-9662-4E4C512422A9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76815470-FCFE-4197-9662-4E4C512422A9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{379790E9-B167-4EBF-B06B-FD756D437BB5} = {555AD446-2C94-4FCC-87B5-6764B22DE44C}
+		{AEC08CF4-5F3C-40E0-B278-1254C0804438} = {555AD446-2C94-4FCC-87B5-6764B22DE44C}
+		{33B0F69E-7245-4514-95AA-C315E993DA24} = {555AD446-2C94-4FCC-87B5-6764B22DE44C}
+		{76815470-FCFE-4197-9662-4E4C512422A9} = {555AD446-2C94-4FCC-87B5-6764B22DE44C}
+		{0D51F6D0-3C27-4C65-9ABF-9F2036F8FF1D} = {49084A76-5F03-4B7A-816A-FBED63CCEEEB}
+		{9A91FCA3-0652-4DA2-BC22-DE8FECF711D0} = {DB7970CD-1886-4CD2-8B67-AB3F1A1D30E5}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "source": ".",
+  "catalog": "catalog.json",
+  "models": [
+    {
+      "model": "Axlis.ORM.Bridge.GlassMapper.Samples.Before.Banner",
+      "templateId": "b21d6e00-0000-4000-8000-000000000030",
+      "template": "/sitecore/templates/User Defined/AxlisGlassBridge/Banner",
+      "state": "confirmed"
+    },
+    {
+      "model": "Axlis.ORM.Bridge.GlassMapper.Samples.Before.Dates",
+      "templateId": "b21d6e00-0000-4000-8000-000000000030",
+      "template": "/sitecore/templates/User Defined/AxlisGlassBridge/Banner",
+      "state": "confirmed"
+    },
+    {
+      "model": "Axlis.ORM.Bridge.GlassMapper.Samples.Before.GlassValues",
+      "templateId": "b21d6e00-0000-4000-8000-000000000030",
+      "template": "/sitecore/templates/User Defined/AxlisGlassBridge/Banner",
+      "state": "confirmed"
+    },
+    {
+      "model": "Axlis.ORM.Bridge.GlassMapper.Samples.Before.Slide",
+      "templateId": "b21d6e00-0000-4000-8000-000000000020",
+      "template": "/sitecore/templates/User Defined/AxlisGlassBridge/Slide",
+      "state": "confirmed"
+    },
+    {
+      "model": "Axlis.ORM.Bridge.GlassMapper.Samples.Before.Style",
+      "templateId": "b21d6e00-0000-4000-8000-000000000010",
+      "template": "/sitecore/templates/User Defined/AxlisGlassBridge/Style",
+      "state": "confirmed"
+    }
+  ]
+}

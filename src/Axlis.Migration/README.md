@@ -48,6 +48,16 @@ Console.WriteLine($"{status.Converted} of {status.Total}");
 
 A model comes after the models that it needs. The README of Axlis.Cli has the rules.
 
+## Snapshot comparison
+
+`SnapshotComparer` compares two snapshots of what Glass Mapper returns for the models of a project, one from before a conversion and one from after it:
+
+```csharp
+var result = SnapshotComparer.Compare("before.json", "after.json");
+```
+
+A file that is not a valid snapshot gives a `SnapshotFormatException` that says where it is wrong. The README of Axlis.Cli has the rules.
+
 ## Template catalog
 
 Source code alone may not tell which Sitecore template a class represents. The catalog is a JSON file that lists the templates with their IDs, base templates and fields:

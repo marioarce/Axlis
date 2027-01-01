@@ -28,6 +28,15 @@ public sealed class ConvertedPropertyTests
     private const string Models = """
         public interface IStyle { }
         public class Style : ExtendedItem, IStyle { }
+        // Stands for Sitecore.DateUtil, with a server that is six hours behind UTC.
+        namespace Sitecore
+        {
+            public static class DateUtil
+            {
+                public static DateTime ToServerTime(DateTime time)
+                    => DateTime.SpecifyKind(time.Kind == DateTimeKind.Utc ? time.AddHours(-6) : time, DateTimeKind.Unspecified);
+            }
+        }
         """;
 
     /// <summary>Plain types have the value of the field, and a value that was set wins.</summary>
@@ -65,6 +74,29 @@ public sealed class ConvertedPropertyTests
         property.Set(model, null);
         var isValueType = type is "bool" or "int" or "double" or "float" or "decimal";
         Assert.Equal(isValueType ? Activator.CreateInstance(property.Type) : null, property.Get(model));
+    }
+
+    /// <summary>A date has the value that Glass Mapper gives: a UTC date in the time of the server.</summary>
+    [Theory]
+    [InlineData("DateTime", "Datetime", "20261230T120000Z", "2026-12-30T06:00:00")]
+    [InlineData("DateTime", "Datetime", "20261230T120000:638712000000000000Z", "2026-12-30T06:00:00")]
+    [InlineData("DateTime", "Date", "20261230T000000", "2026-12-30T00:00:00")]
+    [InlineData("DateTime", "Datetime", "", "0001-01-01T00:00:00")]
+    [InlineData("DateTime?", "Datetime", "20261230T120000Z", "2026-12-30T06:00:00")]
+    [InlineData("DateTime?", "date", "20261230T000000", "2026-12-30T00:00:00")]
+    [InlineData("DateTime?", "Datetime", "", null)]
+    public void Date(string type, string fieldType, string text, string? expected)
+    {
+        var property = Compile(type, fieldType);
+        var model = property.Create(new ItemTemplateField("F", "My Field", text, "DateField"));
+
+        var value = (DateTime?)property.Get(model);
+
+        Assert.Equal(expected, value?.ToString("s", CultureInfo.InvariantCulture));
+        Assert.NotEqual(DateTimeKind.Utc, value?.Kind);
+        var set = new DateTime(2000, 1, 2);
+        property.Set(model, set);
+        Assert.Equal(set, property.Get(model));
     }
 
     /// <summary>The names and values can be changed, as those of Glass Mapper.</summary>
@@ -158,7 +190,8 @@ public sealed class ConvertedPropertyTests
     [InlineData("Dictionary<string, string>", "Name Value List", "no class")]
     [InlineData("HashSet<Style>", "Multilist", "cannot be converted yet")]
     [InlineData("IEnumerable<string>", "Multilist", "no class")]
-    [InlineData("DateTime", "Datetime", "no class")]
+    [InlineData("DateTime", "Single-Line Text", "does not fit")]
+    [InlineData("DateTime?", "Checkbox", "does not fit")]
     [InlineData("Guid", "Droplink", "no class")]
     public void Blocked(string type, string fieldType, string reason) => Assert.Contains(reason, Read(type, fieldType).Problem);
 

@@ -11,8 +11,12 @@ internal static class ConvertCommand
 {
     private const int SchemaVersion = 1;
 
-    private const string Warning = "Do not use converted classes on a real project yet. "
-        + "Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.";
+    private const string Package = "Axlis.ORM.Bridge.GlassMapper.Sitecore102";
+
+    private const string CheckPage = "https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.ORM.Bridge.GlassMapper.Samples";
+
+    private const string NextStep = "As long as the site has Glass Mapper, install " + Package
+        + " for the converted classes. Run its check page on your site first: " + CheckPage;
 
     public static string Convert(
         IReadOnlyList<string> models, string mappingFile, bool apply, bool asJson, CancellationToken cancellationToken)
@@ -22,8 +26,12 @@ internal static class ConvertCommand
         var catalog = TemplateCatalog.Load(MappingStore.FromStoredPath(mapping.Catalog, mappingFile));
         if (models.Count == 0)
         {
-            var plan = MigrationPlanner.CreatePlan(MappingStore.Scan(mapping, mappingFile, cancellationToken), mapping);
-            models = plan.Batches.Count == 0 ? [] : plan.Batches[0].Models.Select(model => model.Model).ToList();
+            var report = MappingStore.Scan(mapping, mappingFile, cancellationToken);
+            var plan = MigrationPlanner.CreatePlan(report, mapping);
+            // When nothing is left to convert, the converted classes that still ask Glass Mapper are looked at again.
+            models = plan.Batches.Count > 0
+                ? plan.Batches[0].Models.Select(model => model.Model).ToList()
+                : report.Models.Where(model => model is { IsConverted: true, ReadsThroughBridge: true }).Select(model => model.Name).ToList();
         }
 
         var result = ModelConverter.Convert(folder, mapping, catalog, models, cancellationToken);
@@ -41,7 +49,8 @@ internal static class ConvertCommand
         Applied = applied,
         result.Models,
         Files = result.Files.Select(file => new { file.File, Diff = file.GetDiff() }),
-        Warning,
+        Package,
+        CheckPage,
     });
 
     private static string ToText(ConversionResult result, bool applied)
@@ -63,7 +72,7 @@ internal static class ConvertCommand
         if (result.Files.Count > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{(applied ? "Written" : "Nothing is written. Add --apply to write")}: {result.Files.Count} {(result.Files.Count == 1 ? "file" : "files")}.\n");
-            text.Append('\n').Append(Warning).Append('\n');
+            text.Append('\n').Append(NextStep).Append('\n');
         }
 
         return text.ToString();

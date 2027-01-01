@@ -31,6 +31,7 @@ internal static class PlanWriter
         status.Skipped,
         status.OldModels,
         status.OldLibraryCalls,
+        status.BridgeReads,
         status.CanRemoveOldLibrary,
         status.Difference.NotInFile,
         status.Difference.Outdated,
@@ -75,6 +76,7 @@ internal static class PlanWriter
         AddLine(text, "Not in the mapping file", status.Difference.NotInFile.Count);
         AddLine(text, "Models of the old library", status.OldModels);
         AddLine(text, "Calls to the old library", status.OldLibraryCalls);
+        AddLine(text, "Calls to GlassBridge.Read", status.BridgeReads);
         if (status.CanRemoveOldLibrary)
         {
             text.Append("\nThe C# files no longer use the old library. Check the views and the configuration before you remove it.\n");

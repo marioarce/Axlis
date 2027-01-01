@@ -69,6 +69,7 @@ public static class MigrationPlanner
             NeedsPerson = states[MappingState.Suggested].Count() + states[MappingState.Unmatched].Count(),
             Skipped = states[MappingState.Skipped].Count(),
             OldLibraryCalls = report.LibraryCalls.Sum(call => call.Count),
+            BridgeReads = report.BridgeReads,
             // A replaced base class still counts here: the old library goes only when the class is gone.
             OldModels = report.Models.Count(model => !model.IsConverted),
             Difference = difference,

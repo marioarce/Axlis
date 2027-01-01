@@ -204,7 +204,8 @@ public sealed class ClassEditorTests
             .Where(type => !type.IsNested)
             .ToLookup(type => type.Namespace!, type => type.Name.Split('`')[0]);
 
-        Assert.All(FileNames.Types, entry => Assert.Equal(types[entry.Key].Order(StringComparer.Ordinal), entry.Value.Order(StringComparer.Ordinal)));
+        // The bridge is for Sitecore, so the migration tool does not reference it.
+        Assert.All(FileNames.Types.Where(entry => entry.Key != FileNames.Bridge), entry => Assert.Equal(types[entry.Key].Order(StringComparer.Ordinal), entry.Value.Order(StringComparer.Ordinal)));
     }
 
     private static void AssertConverted(string before, string after) => Assert.Equal(after, Convert(before));
@@ -236,7 +237,7 @@ public sealed class ClassEditorTests
             Properties = edit.Properties
                 .Select(property => property with
                 {
-                    Reader = FieldReader.Create(model.GetDeclaredSymbol(property.Syntax)!.Type, property.Field, false, new Names(names)),
+                    Reader = FieldReader.Create(model.GetDeclaredSymbol(property.Syntax)!.Type, property.Field, false, new Names(names), property.Syntax.Type.ToString()),
                 })
                 .ToList(),
         };
@@ -254,5 +255,7 @@ public sealed class ClassEditorTests
         public string Write(ITypeSymbol type) => throw new NotSupportedException();
 
         public string WriteFieldClass(string name) => names.WriteFieldClass(name);
+
+        public string WriteBridge() => names.WriteBridge();
     }
 }

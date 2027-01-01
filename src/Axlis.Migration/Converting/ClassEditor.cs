@@ -15,6 +15,9 @@ internal sealed record PropertyEdit(PropertyDeclarationSyntax Syntax, CatalogFie
 {
     /// <summary>Whether the property asks for the stored text of a rich text field.</summary>
     public bool ReadsStoredText { get; init; }
+
+    /// <summary>Whether the property is converted already, and only its code changes.</summary>
+    public bool IsAgain { get; init; }
 }
 
 /// <summary>A class, or one part of a partial class, to convert.</summary>
@@ -50,7 +53,7 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
 
     /// <summary>The Glass Mapper attributes of a class and of the properties to convert.</summary>
     public static IEnumerable<AttributeSyntax> GetOldAttributes(ClassEdit edit, SemanticModel model)
-        => edit.Properties.Select(property => property.Syntax).Concat(edit.Removed).Concat(edit.Unmapped ?? [])
+        => edit.Properties.Where(property => !property.IsAgain).Select(property => property.Syntax).Concat(edit.Removed).Concat(edit.Unmapped ?? [])
             .Select(property => property.AttributeLists)
             .Prepend(edit.Syntax.AttributeLists)
             .SelectMany(lists => lists)
@@ -140,17 +143,9 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
     private void Change(PropertyEdit edit, string classIndent)
     {
         var syntax = edit.Syntax;
-        var name = SymbolDisplay.FormatLiteral(edit.Field.Name, quote: true);
-        ChangeAttributes(
-            syntax,
-            syntax.AttributeLists,
-            "Glass.Mapper.Sc.Configuration.Attributes.SitecoreFieldAttribute",
-            $"{names.WriteAttribute("SitecoreField")}({name}, FieldId = \"{edit.Field.Id:B}\")");
-
-        if (edit.HidesMember && !syntax.Modifiers.Any(modifier => modifier.Kind() is SyntaxKind.NewKeyword or SyntaxKind.OverrideKeyword))
+        if (!edit.IsAgain)
         {
-            var next = syntax.Modifiers.FirstOrDefault(modifier => !SyntaxFacts.IsAccessibilityModifier(modifier.Kind()));
-            _edits.Insert(next == default ? syntax.Type.SpanStart : next.SpanStart, "new ");
+            ChangeDeclaration(edit);
         }
 
         if (edit.Reader.NeedsLinq)
@@ -166,6 +161,24 @@ internal sealed class ClassEditor(CompilationUnitSyntax root, SemanticModel mode
             syntax.Identifier.Span.End,
             syntax.Span.End,
             PropertyBody.Write(syntax.Type.ToString(), edit.Reader, setterText, indent, step, GetNewLine(syntax.Span.End)));
+    }
+
+    // A converted property has its attribute and its modifiers already.
+    private void ChangeDeclaration(PropertyEdit edit)
+    {
+        var syntax = edit.Syntax;
+        var name = SymbolDisplay.FormatLiteral(edit.Field.Name, quote: true);
+        ChangeAttributes(
+            syntax,
+            syntax.AttributeLists,
+            "Glass.Mapper.Sc.Configuration.Attributes.SitecoreFieldAttribute",
+            $"{names.WriteAttribute("SitecoreField")}({name}, FieldId = \"{edit.Field.Id:B}\")");
+
+        if (edit.HidesMember && !syntax.Modifiers.Any(modifier => modifier.Kind() is SyntaxKind.NewKeyword or SyntaxKind.OverrideKeyword))
+        {
+            var next = syntax.Modifiers.FirstOrDefault(modifier => !SyntaxFacts.IsAccessibilityModifier(modifier.Kind()));
+            _edits.Insert(next == default ? syntax.Type.SpanStart : next.SpanStart, "new ");
+        }
     }
 
     // The documentation of the property goes with it, and so does one blank line in front.

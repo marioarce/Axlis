@@ -74,6 +74,14 @@ public sealed class SitecoreApiItemSource : IItemSource
     /// <returns>The Sitecore item, or <c>null</c> if the item does not come from the Sitecore API.</returns>
     public static SitecoreItem? Unwrap(IItem? item) => ((item as Item)?.Reader as SitecoreItemReader)?.Source;
 
+    /// <summary>Returns the Sitecore item behind a model.</summary>
+    /// <param name="model">The model, or <c>null</c>.</param>
+    /// <returns>
+    /// The Sitecore item, or <c>null</c> if the model has no item, for example one that was made by hand, or if its item
+    /// does not come from the Sitecore API.
+    /// </returns>
+    public static SitecoreItem? Unwrap(IBaseItem? model) => Unwrap(model?.InnerItem);
+
     /// <summary>Returns the item, or <c>null</c> if it does not exist or has no content in the language.</summary>
     internal Item? GetItem(ItemRequest request)
     {

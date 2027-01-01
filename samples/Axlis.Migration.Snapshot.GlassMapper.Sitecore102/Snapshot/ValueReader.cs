@@ -52,18 +52,28 @@ public static class ValueReader
         return result;
     }
 
-    private static IEnumerable<PropertyInfo> GetProperties(Type type, SortedDictionary<string, Node>? earlier)
+    /// <summary>Whether a class derives from <c>ExtendedItem</c>.</summary>
+    internal static bool IsAxlis(Type type) => FindExtendedItem(type) != null;
+
+    private static Type? FindExtendedItem(Type type)
     {
-        var excluded = new HashSet<Type>();
         for (var current = type; current != null; current = current.BaseType)
         {
             if (current.FullName == ExtendedItem)
             {
-                for (var declaring = current; declaring != null; declaring = declaring.BaseType)
-                {
-                    excluded.Add(declaring);
-                }
+                return current;
             }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<PropertyInfo> GetProperties(Type type, SortedDictionary<string, Node>? earlier)
+    {
+        var excluded = new HashSet<Type>();
+        for (var declaring = FindExtendedItem(type); declaring != null; declaring = declaring.BaseType)
+        {
+            excluded.Add(declaring);
         }
 
         var names = new HashSet<string>(StringComparer.Ordinal);

@@ -44,6 +44,8 @@ public sealed class SiteSnapshot
     /// <summary>The models that are not in the snapshot or have no item, with the reason.</summary>
     public List<string> NotTested { get; } = new();
 
+    public LoadedClasses Classes { get; } = new();
+
     public SnapshotFile Take(SnapshotRequest request)
     {
         var earlier = request.Earlier;
@@ -69,14 +71,19 @@ public sealed class SiteSnapshot
         using (new LanguageSwitcher(language))
         {
             var models = GetModels(request);
+            if (models.Count == 0)
+            {
+                throw NoModel(earlier == null ? "Check the mapping file and the models you named." : "The earlier snapshot has no model.");
+            }
+
+            var classNames = Classes.Replace(models.Select(model => model.Name).ToList(), request.ReplaceFrom, request.ReplaceTo);
             var items = earlier == null ? ChooseItems(request, database, language, models) : null;
 
             // Not disposed: Glass Mapper loads models inside models later, and uses the service for it.
             var service = new SitecoreService(database);
             var assemblies = BuildManager.GetReferencedAssemblies().Cast<System.Reflection.Assembly>().ToList();
-            foreach (var (name, templateId) in models)
+            foreach (var ((name, templateId), loadedName) in models.Zip(classNames, (model, className) => (model, className)))
             {
-                var loadedName = request.ReplaceFrom.Length == 0 ? name : name.Replace(request.ReplaceFrom, request.ReplaceTo);
                 var type = FindType(assemblies, loadedName);
                 if (type == null)
                 {
@@ -84,6 +91,7 @@ public sealed class SiteSnapshot
                     continue;
                 }
 
+                Classes.Add(name, type);
                 var model = new SnapshotModel(name, templateId);
                 var before = earlier?.Models.First(entry => entry.Model == name).Items.ToDictionary(item => item.Id);
                 foreach (var id in before?.Keys.ToList() ?? items![templateId])
@@ -114,8 +122,16 @@ public sealed class SiteSnapshot
             }
         }
 
+        if (file.Models.All(model => model.Items.Count == 0))
+        {
+            throw NoModel(string.Empty);
+        }
+
         return file;
     }
+
+    private InvalidOperationException NoModel(string hint)
+        => new(string.Join(" ", new[] { "No model was loaded.", hint }.Concat(NotTested).Where(part => part.Length > 0)));
 
     private static SortedDictionary<string, Node>? Load(
         ISitecoreService service, Type type, Guid id, Language language, SortedDictionary<string, Node>? earlier)

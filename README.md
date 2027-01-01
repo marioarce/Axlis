@@ -36,6 +36,8 @@ See [Axlis.ORM Documentation](src/Axlis.ORM/README.md) for installation and usag
 
 `Axlis.ORM.SitecoreApi.Sitecore102` (`net48`, preview) reads items for the same model classes through the Sitecore API, inside a Sitecore 10.2 site. It has its own version and its own solution, `Axlis.ORM.SitecoreApi.sln`. See [its documentation](src/Axlis.ORM.SitecoreApi/Axlis.ORM.SitecoreApi.Sitecore102/README.md) and the [page that checks it on a real site](samples/Axlis.ORM.SitecoreApi.Samples/README.md).
 
+`Axlis.ORM.Bridge.GlassMapper.Sitecore102` (`net48`, preview) lets Glass Mapper return these model classes, so that a Sitecore 10.2 site can move to Axlis class by class. Its solution is `Axlis.ORM.Bridge.sln`. See [its documentation](src/Axlis.ORM.Bridge.GlassMapper/Axlis.ORM.Bridge.GlassMapper.Sitecore102/README.md) and the [page that checks it on a real site](samples/Axlis.ORM.Bridge.GlassMapper.Samples/README.md).
+
 ### Axlis.Customizations
 
 Sitecore Content Editor / Shell control and request handler customizations — field types, TreeList variants, replacement HTTP handlers, and similar Sitecore extensions. Unlike `Axlis.ORM`, this family targets `net48` directly against real `Sitecore.Kernel`/`Sitecore.Web` packages (from Sitecore's [public NuGet feed](https://nuget.sitecore.com/resources/v3/index.json)), since these customizations extend Sitecore Shell controls and request handlers that only exist in that runtime. Packages are gated per Sitecore major.minor line (e.g. `.Sitecore102`) rather than floated across versions — see [`Axlis.Customizations.Controls.Sitecore102`'s README](src/Axlis.Customizations/Axlis.Customizations.Controls.Sitecore102/README.md) for why.
@@ -89,6 +91,7 @@ See **[Axlis.CleanArchitecture.Sample](https://github.com/marioarce/Axlis.CleanA
 
 - [Axlis.ORM Documentation](src/Axlis.ORM/README.md)
 - [Axlis.ORM.SitecoreApi.Sitecore102 Documentation](src/Axlis.ORM.SitecoreApi/Axlis.ORM.SitecoreApi.Sitecore102/README.md)
+- [Axlis.ORM.Bridge.GlassMapper.Sitecore102 Documentation](src/Axlis.ORM.Bridge.GlassMapper/Axlis.ORM.Bridge.GlassMapper.Sitecore102/README.md)
 - [Axlis.ORM Architecture](docs/orm/Architecture.md)
 - [Axlis.ORM Getting Started](docs/orm/GettingStarted.md)
 - [Axlis.ORM Templates Guide](docs/orm/Templates.md)

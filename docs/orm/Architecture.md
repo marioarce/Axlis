@@ -45,6 +45,9 @@ Default `IGraphQLTransport` provider. Uses raw `HttpClient` + `System.Text.Json`
 ### `Axlis.ORM.SitecoreApi.Sitecore102`
 Reads items through the Sitecore API, inside a Sitecore 10.2 site. Its `SitecoreApiItemSource` implements `IItemSource`, and its facade implements `ISitecoreFacadeSync`. It references `Core` and `Abstractions` only. The parts of an item are read on first use, with the user, site, language and database from when the item was made.
 
+### `Axlis.ORM.Bridge.GlassMapper.Sitecore102`
+Lets Glass Mapper return Axlis model classes while a site moves from one to the other. It gives Glass Mapper a configuration for each class, made from the attributes, and creates the objects from the Sitecore item with `Axlis.ORM.SitecoreApi.Sitecore102`. No other package references it.
+
 ### `Axlis.ORM`
 Top-level consumer package. Provides the `ISitecoreFacade` implementation, `SitecoreItemCacheManager`, `SitecoreItemLazyLoader`, and all `AddAxlisORM*` DI extension methods.
 
@@ -72,7 +75,7 @@ Following the PowerCSharp Cache convention:
 ### Target frameworks
 - `Axlis.ORM.Abstractions`, `Axlis.ORM.Core` — `netstandard2.0;net8.0`. In `Core`, `ItemConverter`, the GraphQL response types and `ItemTemplateField.JsonValue` exist on `net8.0` only, because they need `System.Text.Json`.
 - `Axlis.ORM.GraphQL`, `Axlis.ORM` — `net8.0`
-- `Axlis.ORM.SitecoreApi.Sitecore102` — `net48`
+- `Axlis.ORM.SitecoreApi.Sitecore102`, `Axlis.ORM.Bridge.GlassMapper.Sitecore102` — `net48`
 
 ---
 

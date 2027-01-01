@@ -112,10 +112,17 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
     {
         var results = new Dictionary<string, ModelConversion>(StringComparer.Ordinal);
         var open = new List<(INamedTypeSymbol Type, MappedModel Entry)>();
+        // Converted classes that still ask Glass Mapper for values.
+        var again = new List<INamedTypeSymbol>();
         foreach (var name in names)
         {
             var (type, entry, state, reason) = Find(name);
-            if (state == null)
+            if (state == ConversionState.Skipped && type!.TypeKind == TypeKind.Class && ModelReader.IsConverted(type)
+                && BridgeReads.Find(type).Any())
+            {
+                again.Add(type);
+            }
+            else if (state == null)
             {
                 open.Add((type!, entry!));
                 _context.Run.Add(type!);
@@ -127,14 +134,39 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
             }
         }
 
-        var files = ReadFiles(open.Select(model => model.Type));
+        var files = ReadFiles(open.Select(model => model.Type).Concat(again));
         var plans = Settle(open, files, results);
+        // The run is settled now, so it is known which classes are Axlis classes after it.
+        var upgrades = new List<ClassPlan>();
+        foreach (var type in again.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+        {
+            var plan = BridgeReads.Check(_context, type);
+            var name = type.ToDisplayString();
+            if (plan.Edits.Count == 0)
+            {
+                results[name] = new ModelConversion(
+                    name, ConversionState.Skipped, [new ConversionNote(CodeScanner.ToCodeLocation(type.Locations[0]), "It is already an Axlis class.")], plan.Notes);
+            }
+            else if (plan.Edits.Any(edit => !CanWrite(edit.Syntax.SyntaxTree, files)))
+            {
+                results[name] = new ModelConversion(
+                    name, ConversionState.Blocked, [new ConversionNote(CodeScanner.ToCodeLocation(type.Locations[0]), Unwritable)], []);
+            }
+            else
+            {
+                upgrades.Add(plan);
+            }
+        }
+
+        plans.AddRange(upgrades);
         var changed = Change(plans, files);
         var oldProperties = FindOldProperties();
+        var bridgeProperties = FindBridgeProperties(plans);
         foreach (var plan in plans)
         {
             var name = plan.Type.ToDisplayString();
-            results[name] = new ModelConversion(name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name])]);
+            results[name] = new ModelConversion(
+                name, ConversionState.Converted, [], [.. plan.Notes, .. FindOldUses(plan.Type, oldProperties[name].Concat(bridgeProperties[name]))]);
         }
 
         return new ConversionResult { Models = results.Values.OrderBy(result => result.Model, StringComparer.Ordinal).ToList(), Files = changed };
@@ -168,6 +200,27 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
             .Distinct()
             .ToDictionary(tree => tree, tree => SourceFile.Read(Path.Combine(folder, tree.FilePath)));
 
+    private const string Unwritable = "The file has a syntax error, or an encoding that cannot be written back.";
+
+    private static bool CanWrite(SyntaxTree tree, Dictionary<SyntaxTree, (System.Text.Encoding Encoding, string Text)?> files)
+        => files[tree] != null && !tree.GetDiagnostics().Any(found => found.Severity == DiagnosticSeverity.Error);
+
+    // Converted classes outside the run that ask Glass Mapper for a class, by the name of that class.
+    private ILookup<string, ConversionNote> FindBridgeProperties(List<ClassPlan> plans)
+    {
+        var run = plans.Select(plan => plan.Type).ToHashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        return _context.Code.Models.Keys
+            .Where(model => model.TypeKind == TypeKind.Class && !run.Contains(model) && ModelReader.IsConverted(model))
+            .SelectMany(model => BridgeReads.Find(model).Select(found => (model, found.Property)))
+            .Select(use => (use.model, use.Property, Symbol: (IPropertySymbol)_context.ModelOf(use.Property.SyntaxTree).GetDeclaredSymbol(use.Property)!))
+            .ToLookup(
+                use => (ModelReader.GetElementType(use.Symbol.Type) ?? use.Symbol.Type).OriginalDefinition.ToDisplayString(),
+                use => new ConversionNote(
+                    CodeScanner.ToCodeLocation(use.Property.Identifier.GetLocation()),
+                    $"'{use.model.ToDisplayString()}.{use.Symbol.Name}' asks Glass Mapper for this class. Convert '{use.model.ToDisplayString()}' again to replace the call."),
+                StringComparer.Ordinal);
+    }
+
     // A class that drops out can stop others that need it, so this goes on until nothing changes.
     private List<ClassPlan> Settle(
         List<(INamedTypeSymbol Type, MappedModel Entry)> open,
@@ -180,11 +233,9 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
             foreach (var plan in plans)
             {
                 plan.Reasons.AddRange(plan.Type.DeclaringSyntaxReferences
-                    .Where(reference => files[reference.SyntaxTree] == null
-                        || reference.SyntaxTree.GetDiagnostics().Any(found => found.Severity == DiagnosticSeverity.Error))
+                    .Where(reference => !CanWrite(reference.SyntaxTree, files))
                     .Select(reference => new ConversionNote(
-                        CodeScanner.ToCodeLocation(reference.SyntaxTree.GetLocation(reference.Span)),
-                        "The file has a syntax error, or an encoding that cannot be written back.")));
+                        CodeScanner.ToCodeLocation(reference.SyntaxTree.GetLocation(reference.Span)), Unwritable)));
             }
 
             var blocked = plans.Where(plan => plan.Reasons.Count > 0).ToList();
@@ -213,7 +264,12 @@ internal sealed class Conversion(string folder, ScannedCode code, MappingFile ma
             var model = _context.ModelOf(tree);
             var root = (CompilationUnitSyntax)tree.GetRoot();
             var removed = file.SelectMany(entry => ClassEditor.GetOldAttributes(entry.Edit, model)).ToHashSet();
-            var names = new FileNames(root, model, removed);
+            var replaced = file.SelectMany(entry => entry.Edit.Properties)
+                .Where(property => property.IsAgain)
+                .Select(property => (SyntaxNode?)property.Syntax.AccessorList)
+                .OfType<SyntaxNode>()
+                .ToHashSet();
+            var names = new FileNames(root, model, removed, replaced);
             var classes = file.Select(entry => Name(entry.Type, entry.Edit, names, model)).ToList();
             if (classes.Any(edit => edit.BaseClass == "ExtendedItem"))
             {

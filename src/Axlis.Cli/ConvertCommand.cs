@@ -22,8 +22,12 @@ internal static class ConvertCommand
         var catalog = TemplateCatalog.Load(MappingStore.FromStoredPath(mapping.Catalog, mappingFile));
         if (models.Count == 0)
         {
-            var plan = MigrationPlanner.CreatePlan(MappingStore.Scan(mapping, mappingFile, cancellationToken), mapping);
-            models = plan.Batches.Count == 0 ? [] : plan.Batches[0].Models.Select(model => model.Model).ToList();
+            var report = MappingStore.Scan(mapping, mappingFile, cancellationToken);
+            var plan = MigrationPlanner.CreatePlan(report, mapping);
+            // When nothing is left to convert, the converted classes that still ask Glass Mapper are looked at again.
+            models = plan.Batches.Count > 0
+                ? plan.Batches[0].Models.Select(model => model.Model).ToList()
+                : report.Models.Where(model => model is { IsConverted: true, ReadsThroughBridge: true }).Select(model => model.Name).ToList();
         }
 
         var result = ModelConverter.Convert(folder, mapping, catalog, models, cancellationToken);

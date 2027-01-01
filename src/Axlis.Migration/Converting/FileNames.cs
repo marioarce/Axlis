@@ -51,18 +51,23 @@ internal sealed class FileNames
     private readonly HashSet<string> _usedNames;
     private readonly HashSet<string> _imports;
     private readonly SortedSet<string> _needed = new(StringComparer.Ordinal);
+    private readonly List<UsingDirectiveSyntax> _oldGlass;
+    private readonly List<UsingDirectiveSyntax> _oldBridge;
 
     /// <summary>Reads the names of a file.</summary>
     /// <param name="root">The file.</param>
     /// <param name="model">The meaning of its names.</param>
     /// <param name="removed">The attributes that the conversion removes.</param>
-    public FileNames(CompilationUnitSyntax root, SemanticModel model, IReadOnlySet<AttributeSyntax> removed)
+    /// <param name="replaced">Code that the conversion writes again, so its names may go.</param>
+    public FileNames(
+        CompilationUnitSyntax root, SemanticModel model, IReadOnlySet<AttributeSyntax> removed, IReadOnlySet<SyntaxNode>? replaced = null)
     {
         var usings = root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
             .OfType<UsingDirectiveSyntax>()
             .Where(IsPlain)
             .ToList();
-        var names = root.DescendantNodes(node => node is not UsingDirectiveSyntax && !(node is AttributeSyntax attribute && removed.Contains(attribute)))
+        var names = root.DescendantNodes(node => node is not UsingDirectiveSyntax && !(node is AttributeSyntax attribute && removed.Contains(attribute))
+                && replaced?.Contains(node) != true)
             .OfType<SimpleNameSyntax>()
             .ToList();
 
@@ -73,14 +78,18 @@ internal sealed class FileNames
 
         // A name that nothing in the folder declares can come from Glass Mapper, so the import stays.
         NeedsGlass = names.Any(name => name.Parent is not NameColonSyntax and not NameEqualsSyntax && MayBeGlass(name, model));
-        OldUsings = NeedsGlass ? [] : usings.Where(IsGlass).ToList();
+        _oldGlass = NeedsGlass ? [] : usings.Where(IsGlass).ToList();
+        // The import of the bridge goes with the last call.
+        _oldBridge = replaced is { Count: > 0 } && !_usedNames.Contains("GlassBridge")
+            ? usings.Where(directive => GetNamespace(directive) == Bridge).ToList()
+            : [];
     }
 
     /// <summary>Whether the file still needs its imports of Glass Mapper.</summary>
     public bool NeedsGlass { get; }
 
     /// <summary>The imports that the converted file does not need any more.</summary>
-    public IReadOnlyList<UsingDirectiveSyntax> OldUsings { get; }
+    public IReadOnlyList<UsingDirectiveSyntax> OldUsings => _needed.Contains(Bridge) ? _oldGlass : [.. _oldGlass, .. _oldBridge];
 
     /// <summary>The namespaces that the file has to import and does not import yet.</summary>
     public IEnumerable<string> NewUsings => _needed.Where(name => !_imports.Contains(name));

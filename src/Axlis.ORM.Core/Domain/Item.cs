@@ -134,6 +134,9 @@ public sealed class Item : IItem
     /// <summary>Gets the raw children data container (includes partial-load metadata).</summary>
     public ItemChildrenData? ChildrenData => _childrenData ?? _read?.Children;
 
+    /// <summary>Gets the reader that the item was made with, or <c>null</c> if it was made with its values.</summary>
+    public IItemReader? Reader => _read?.Reader;
+
     /// <summary>Gets a value indicating whether the item is filled on demand.</summary>
     internal bool HasReader => _read != null;
 

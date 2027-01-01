@@ -44,10 +44,12 @@ public class CheckPage : Page
           var filled = before.indexOf('Filled title') >= 0 && before.indexOf('Second slide') >= 0;
           add('Page', 'Shows the content, Glass class', filled ? 'Passed' : 'Failed', 'Filled title and Second slide', before);
           add('Page', 'The same HTML, converted class', filled && before === after ? 'Passed' : 'Failed', before, after);
+          // Sitecore changes the addresses of its icons after their first use.
+          await load('before', 'edit');
           before = clean(await load('before', 'edit')); after = clean(await load('after', 'edit'));
-          [['h1', 'Text of the model'], ['h2', 'Text through an interface'], ['p', 'Text of a nested item']].forEach(function (check) {
+          [['h1', 'Text of the model'], ['h2', 'Text through an interface'], ['h5', 'Text of a nested item']].forEach(function (check) {
             var expected = part(before, check[0]), actual = part(after, check[0]);
-            var editable = /scWebEditInput|chromeType/.test(expected);
+            var editable = /scFieldValue/.test(expected);
             add('Editing', check[1], editable && expected === actual ? 'Passed' : 'Failed', expected, actual);
           });
           var frame = before.slice(before.indexOf('</ul>')), other = after.slice(after.indexOf('</ul>'));

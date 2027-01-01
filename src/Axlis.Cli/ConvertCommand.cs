@@ -14,6 +14,13 @@ internal static class ConvertCommand
     private const string Warning = "Do not use converted classes on a real project yet. "
         + "Glass Mapper and Axlis.ORM have not been tested side by side on a Sitecore site.";
 
+    private const string Package = "Axlis.ORM.Bridge.GlassMapper.Sitecore102";
+
+    private const string CheckPage = "https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.ORM.Bridge.GlassMapper.Samples";
+
+    private const string NextStep = "As long as the site has Glass Mapper, install " + Package
+        + " for the converted classes. Run its check page on your site first: " + CheckPage;
+
     public static string Convert(
         IReadOnlyList<string> models, string mappingFile, bool apply, bool asJson, CancellationToken cancellationToken)
     {
@@ -45,6 +52,8 @@ internal static class ConvertCommand
         Applied = applied,
         result.Models,
         Files = result.Files.Select(file => new { file.File, Diff = file.GetDiff() }),
+        Package,
+        CheckPage,
         Warning,
     });
 
@@ -67,6 +76,7 @@ internal static class ConvertCommand
         if (result.Files.Count > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{(applied ? "Written" : "Nothing is written. Add --apply to write")}: {result.Files.Count} {(result.Files.Count == 1 ? "file" : "files")}.\n");
+            text.Append('\n').Append(NextStep).Append('\n');
             text.Append('\n').Append(Warning).Append('\n');
         }
 

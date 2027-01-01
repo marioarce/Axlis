@@ -18,6 +18,15 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
     /// <summary>The types that a view is typed to, or that code asks Glass Mapper for.</summary>
     public HashSet<INamedTypeSymbol> AskedFor { get; } = new(SymbolEqualityComparer.Default);
 
+    /// <summary>The class of each model interface that has one class, or one with the fitting name.</summary>
+    public Dictionary<INamedTypeSymbol, INamedTypeSymbol> ClassOf { get; } = new(SymbolEqualityComparer.Default);
+
+    /// <summary>The classes of each model interface that has several, and none with the fitting name.</summary>
+    public Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> SeveralClasses { get; } = new(SymbolEqualityComparer.Default);
+
+    /// <summary>The classes that are models only because of an interface, with that interface.</summary>
+    public Dictionary<INamedTypeSymbol, INamedTypeSymbol> FoundByInterface { get; } = new(SymbolEqualityComparer.Default);
+
     /// <summary>Finds the models, each with its library.</summary>
     /// <param name="knownModels">The names of models that the code does not have to show.</param>
     public Dictionary<INamedTypeSymbol, ModelLibrary> Find(IReadOnlySet<string> knownModels)
@@ -28,6 +37,7 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
         }
 
         FindGlassModels();
+        FindClassesOfInterfaces();
 
         var models = new Dictionary<INamedTypeSymbol, ModelLibrary>(SymbolEqualityComparer.Default);
         foreach (var type in usage.DeclaredTypes)
@@ -68,6 +78,58 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
         ReportOtherViewModels(models);
         return models;
     }
+
+    // Glass Mapper makes its own object for an interface, so nothing asks for the class that a project has for it.
+    // Axlis needs that class, and it is a model as if code asked for it.
+    private void FindClassesOfInterfaces()
+    {
+        var creatable = usage.DeclaredTypes.Where(CanCreate).ToList();
+        var isFound = true;
+        while (isFound)
+        {
+            isFound = false;
+            ClassOf.Clear();
+            SeveralClasses.Clear();
+            var interfaces = _glass
+                .Where(type => type.TypeKind == TypeKind.Interface && GetLibraryOfBaseTypes(type) == null)
+                .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal)
+                .ToList();
+            foreach (var @interface in interfaces)
+            {
+                var classes = creatable
+                    .Where(type => type.AllInterfaces.Contains(@interface, SymbolEqualityComparer.Default)
+                        && !type.AllInterfaces.Any(other => interfaces.Contains(other, SymbolEqualityComparer.Default)
+                            && other.AllInterfaces.Contains(@interface, SymbolEqualityComparer.Default)))
+                    .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal)
+                    .ToList();
+                var name = @interface.Name.Length > 1 && @interface.Name[0] == 'I' ? @interface.Name[1..] : @interface.Name;
+                var named = classes.Where(type => type.Name == name).ToList();
+                var found = classes.Count == 1 ? classes[0] : named.Count == 1 ? named[0] : null;
+                if (found != null)
+                {
+                    ClassOf.Add(@interface, found);
+                    // A class of another library is a model already.
+                    if (GetLibraryOfBaseTypes(found) == null && !_glass.Contains(found))
+                    {
+                        FoundByInterface.Add(found, @interface);
+                        AddModel(found);
+                        isFound = true;
+                    }
+                }
+                else if (classes.Count > 1)
+                {
+                    SeveralClasses.Add(@interface, classes);
+                }
+            }
+
+            FollowReferences(usage.TypeArguments.ToLookup(entry => entry.Parameter, SymbolEqualityComparer.Default));
+        }
+    }
+
+    // A service or a wrapper does not get in by accident: such a class usually needs something to be created.
+    private static bool CanCreate(INamedTypeSymbol type)
+        => type is { TypeKind: TypeKind.Class, IsAbstract: false, IsGenericType: false }
+            && type.InstanceConstructors.Any(constructor => constructor is { Parameters.Length: 0, DeclaredAccessibility: Accessibility.Public });
 
     private static ModelLibrary? GetLibraryOfBaseTypes(INamedTypeSymbol type)
     {

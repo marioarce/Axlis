@@ -14,11 +14,11 @@ namespace SampleSite.Models
         string Title { get; set; }
     }
 
-    // Glass Mapper may never see this class, so it is unclear.
+    // Glass Mapper cannot create this class and may never see it, so it is unclear.
     public class PromoCopy : IPromo
     {
         public int Columns { get; set; }
-
+        public PromoCopy(int columns) => Columns = columns;
         public string Title { get; set; }
     }
 

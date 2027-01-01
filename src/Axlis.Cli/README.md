@@ -156,6 +156,16 @@ An `#if` inside a class blocks it, and so does a generic base class that `baseCl
 
 If a class had a `SitecoreGlassMap<T>`, delete the map class after the conversion. The report names it.
 
+### The class of an interface
+
+Glass Mapper makes its own object for an interface, so often nothing asks for the class that a project has for it. Such a class is a model, as if code asked for it, when all of these are true:
+
+- It implements a model interface, and no other model interface of the class derives from that one.
+- It is not abstract or generic, and has a public constructor without parameters.
+- It is the only such class of the interface, or the only one with the name of the interface without the `I`.
+
+The class then has the entry in the mapping file, with a reason that names the interface, and the interface has none. It takes the template ID of the interface when it has no Glass Mapper attribute of its own. A decision that you made about the interface goes to the class. With several classes and no name that fits, the interface stays, its entry lists the classes, and you name one in `implementations`.
+
 ### A class for an interface
 
 Glass Mapper can return an interface that no class implements, and `Axlis.ORM` needs a class. For such an interface with a template, `convert` writes a new file with a converted class:
@@ -171,7 +181,7 @@ public class CallToAction : ExtendedItem, ICallToAction
 - A type of a property is written as the interface writes it where that means the same type in the new file, and with its full name where not. A type that the folder does not have, written with a part of its namespace, has no known full name. It blocks an interface whose class goes to another namespace.
 - The name is that of the interface without the `I`, in its namespace and folder. To choose another one, name the class in `implementations`. A class of that name in another namespace goes to the folder that has most files of the namespace.
 - The base class is the `to` of an entry in `baseClasses` that implements an interface below this one, and the most derived one of several. Without one it is `ExtendedItem`.
-- A class of that name that implements the interface and is no model yet, because nothing asks for it and it has no attribute, blocks the interface. The report has the `map confirm` call that takes it.
+- A class of that name that implements the interface and that Axlis cannot create blocks the interface.
 - The rules of a converted class apply to each property. One that is no field of the template stays a plain property that nothing fills, and the report says so. A method blocks the interface, and so do two properties of the same name with other types.
 - `convert` never replaces a file. A project file that lists its files one by one is named in the report, so that you can add the new file.
 - The interface does not change. Code that asks Glass Mapper for it still gets the object of Glass Mapper, with the same values.

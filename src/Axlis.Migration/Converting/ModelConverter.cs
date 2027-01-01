@@ -27,7 +27,10 @@ public static class ModelConverter
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(models);
 
-        var confirmed = mapping.Models.Where(entry => entry.State == MappingState.Confirmed).Select(entry => entry.Model);
+        // The classes that a person confirmed or chose are models, whatever the code shows.
+        var confirmed = mapping.Models.Where(entry => entry.State == MappingState.Confirmed).Select(entry => entry.Model)
+            .Concat(mapping.Implementations.Select(choice => choice.Class))
+            .ToList();
         var code = CodeScanner.Read(folder, confirmed, cancellationToken);
         var names = models.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var interfaces = new InterfaceClasses(folder, code, mapping);

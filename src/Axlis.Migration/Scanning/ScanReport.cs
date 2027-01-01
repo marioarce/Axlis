@@ -107,6 +107,12 @@ public sealed class ScannedModel
 
     /// <summary>Whether a class of this interface is an Axlis class, so nothing is left to do for the interface.</summary>
     internal bool HasConvertedClass { get; init; }
+
+    /// <summary>The interface that makes this class a model, when nothing asks for the class itself.</summary>
+    internal string? ClassOf { get; init; }
+
+    /// <summary>The classes of this interface, when there are several and none has the fitting name.</summary>
+    internal IReadOnlyList<string> SeveralClasses { get; init; } = [];
 }
 
 /// <summary>A model property that reads a field.</summary>

@@ -136,7 +136,13 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
             return;
         }
 
-        var text = Write(space, simple, source, chain, baseClass, members);
+        var text = Write(space, simple, source, chain, baseClass, members, reasons);
+        if (text == null)
+        {
+            Stop(ConversionState.Blocked, [.. reasons]);
+            return;
+        }
+
         var notes = FindProjectFile(path) is { } project
             ? new[] { new ConversionNote(new CodeLocation(path, 1), $"'{project}' lists its files one by one. Add '{path}' to it.") }
             : [];
@@ -243,70 +249,185 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         return null;
     }
 
-    private static string Write(
+    // Names that start with one of these are full names, also when their assembly is not there.
+    private static readonly string[] Roots = ["global::", "System.", "Microsoft.", "Sitecore.", "Glass."];
+
+    private static readonly SymbolDisplayFormat GlobalNames = SymbolDisplayFormat.FullyQualifiedFormat
+        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
+    // The text of the new file. A type is written as the interface writes it where that means the same type in the
+    // new file, and with its full name where it does not. A type that the folder does not have has no full name to
+    // write, so it can give a reason why there is no class.
+    private string? Write(
         string space,
         string name,
         InterfaceDeclarationSyntax source,
         List<INamedTypeSymbol> chain,
         INamedTypeSymbol? baseClass,
-        List<(IPropertySymbol Property, bool CanSet)> members)
+        List<(IPropertySymbol Property, bool CanSet)> members,
+        List<string> reasons)
     {
         var newLine = source.SyntaxTree.ToString().Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var declarations = chain.SelectMany(ModelReader.GetDeclarations).ToList();
+        var bases = new[] { baseClass, chain[0] }.OfType<INamedTypeSymbol>().ToList();
+        var written = members
+            .Select(member => ((PropertyDeclarationSyntax)member.Property.DeclaringSyntaxReferences[0].GetSyntax()).Type.ToString())
+            .ToList();
 
         // The types of the properties are written as the interfaces write them, so they need the same imports.
-        var usings = declarations
+        var directives = declarations
             .SelectMany(declaration => declaration.SyntaxTree.GetRoot().DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
                 .OfType<UsingDirectiveSyntax>())
-            .Select(directive => directive.ToString().Trim())
-            .Concat(chain.Append(baseClass).OfType<INamedTypeSymbol>()
-                .Where(type => !type.ContainingNamespace.IsGlobalNamespace
-                    && !($"{space}.").StartsWith(type.ContainingNamespace.ToDisplayString() + ".", StringComparison.Ordinal))
-                .Select(type => $"using {type.ContainingNamespace.ToDisplayString()};"))
+            .Select(directive => (Alias: directive.Alias?.Name.Identifier.ValueText, Text: WriteUsing(directive)))
+            .Distinct()
+            .ToList();
+
+        // Two files can give one alias to two types. Neither can stay, and full names take their place.
+        var twice = directives.Where(directive => directive.Alias != null).GroupBy(directive => directive.Alias)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key!)
+            .ToList();
+
+        var unknown = members.Select((member, index) => (member.Property.Type, Text: written[index]))
+            .Where(member => IsUnknown(member.Type))
+            .ToList();
+        foreach (var (type, text) in unknown)
+        {
+            var names = SyntaxFactory.ParseTypeName(text).DescendantNodesAndSelf().ToList();
+            if (names.OfType<IdentifierNameSyntax>().Any(found => twice.Contains(found.Identifier.ValueText)))
+            {
+                reasons.Add($"The files of the interfaces use '{text}' for different types. Write the class by hand.");
+            }
+            else if (space != chain[0].ContainingNamespace.ToDisplayString()
+                && names.OfType<QualifiedNameSyntax>().Any(found => !Roots.Any(root => found.ToString().StartsWith(root, StringComparison.Ordinal))))
+            {
+                reasons.Add($"The folder does not have '{text}', so its full name is not known, and another namespace may not find it. Name a class in the namespace of the interface, or write the class by hand.");
+            }
+        }
+
+        if (reasons.Count > 0)
+        {
+            return null;
+        }
+
+        var usings = directives.Where(directive => directive.Alias == null || !twice.Contains(directive.Alias))
+            .Select(directive => directive.Text)
+            .Concat(chain.Concat(bases)
+                .Select(type => type.ContainingNamespace)
+                // A type that is not known may be in a namespace around that of its interface.
+                .SelectMany(found => unknown.Count > 0 ? Around(found) : [found])
+                .Where(found => !found.IsGlobalNamespace
+                    && !($"{space}.").StartsWith(found.ToDisplayString() + ".", StringComparison.Ordinal))
+                .Select(found => $"using {found.ToDisplayString()};"))
             .Append("using Glass.Mapper.Sc.Configuration.Attributes;")
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var bases = new[] { baseClass?.Name, chain[0].Name }.OfType<string>();
-        var declaration = new List<string>
-        {
-            $"[SitecoreType{source.AttributeLists.SelectMany(list => list.Attributes)
-                .Where(attribute => attribute.Name.ToString().Split('.')[^1] is "SitecoreType" or "SitecoreTypeAttribute")
-                .Select(attribute => attribute.ArgumentList?.ToString())
-                .FirstOrDefault()}]",
-            $"public class {name} : {string.Join(", ", bases)}",
-            "{",
-        };
-        declaration.AddRange(members.SelectMany((member, index) =>
-        {
-            var type = ((PropertyDeclarationSyntax)member.Property.DeclaringSyntaxReferences[0].GetSyntax()).Type.ToString();
-            var line = $"    public virtual {type} {member.Property.Name} {{ get; {(member.CanSet ? "set; " : "")}}}";
-            return index == 0 ? new[] { line } : ["", line];
-        }));
-        declaration.Add("}");
+        var declarationOfType = source.AttributeLists.SelectMany(list => list.Attributes)
+            .Where(attribute => attribute.Name.ToString().Split('.')[^1] is "SitecoreType" or "SitecoreTypeAttribute")
+            .Select(attribute => attribute.ArgumentList?.ToString())
+            .FirstOrDefault();
+        var isNullable = declarations.Any(found => found.SyntaxTree.ToString().Contains("#nullable enable", StringComparison.Ordinal));
+        var symbols = bases.Cast<ITypeSymbol>().Concat(members.Select(member => member.Property.Type)).ToList();
+        var types = bases.Select(type => type.Name).Concat(written).ToList();
 
-        var lines = new List<string>();
-        if (declarations.Any(found => found.SyntaxTree.ToString().Contains("#nullable enable", StringComparison.Ordinal)))
+        // First as written, then with the full name, and with 'global::' if a namespace nearby hides even that.
+        for (var attempt = 0; ; attempt++)
         {
-            lines.AddRange(["#nullable enable", ""]);
-        }
+            var text = Compose(types);
+            var wrong = FindWrongTypes(text, source, symbols);
+            if (wrong.Count == 0 || attempt == 2)
+            {
+                return text;
+            }
 
-        lines.AddRange(usings);
-        lines.Add("");
-        if (space.Length == 0)
-        {
-            lines.AddRange(declaration);
-        }
-        else if (source.Parent is FileScopedNamespaceDeclarationSyntax)
-        {
-            lines.AddRange([$"namespace {space};", "", .. declaration]);
-        }
-        else
-        {
-            lines.AddRange([$"namespace {space}", "{", .. declaration.Select(line => line.Length == 0 ? line : "    " + line), "}"]);
+            foreach (var index in wrong)
+            {
+                types[index] = attempt == 0 ? symbols[index].ToDisplayString() : symbols[index].ToDisplayString(GlobalNames);
+            }
         }
 
-        return string.Join(newLine, lines) + newLine;
+        string Compose(List<string> names)
+        {
+            var declaration = new List<string>
+            {
+                $"[SitecoreType{declarationOfType}]",
+                $"public class {name} : {string.Join(", ", names.Take(bases.Count))}",
+                "{",
+            };
+            declaration.AddRange(members.SelectMany((member, index) =>
+            {
+                var line = $"    public virtual {names[bases.Count + index]} {member.Property.Name} {{ get; {(member.CanSet ? "set; " : "")}}}";
+                return index == 0 ? new[] { line } : ["", line];
+            }));
+            declaration.Add("}");
+
+            var lines = new List<string>();
+            if (isNullable)
+            {
+                lines.AddRange(["#nullable enable", ""]);
+            }
+
+            lines.AddRange(usings);
+            lines.Add("");
+            if (space.Length == 0)
+            {
+                lines.AddRange(declaration);
+            }
+            else if (source.Parent is FileScopedNamespaceDeclarationSyntax)
+            {
+                lines.AddRange([$"namespace {space};", "", .. declaration]);
+            }
+            else
+            {
+                lines.AddRange([$"namespace {space}", "{", .. declaration.Select(line => line.Length == 0 ? line : "    " + line), "}"]);
+            }
+
+            return string.Join(newLine, lines) + newLine;
+        }
+    }
+
+    // A directive inside a namespace may name another one from there, so its full name is written.
+    private string WriteUsing(UsingDirectiveSyntax directive)
+    {
+        var text = directive.ToString().Trim();
+        var target = directive.NamespaceOrType;
+        var symbol = code.Compilation.GetSemanticModel(directive.SyntaxTree).GetSymbolInfo(target).Symbol;
+        return symbol is INamespaceSymbol or INamedTypeSymbol && symbol.ToDisplayString() != target.ToString()
+            ? text.Replace(target.ToString(), symbol.ToDisplayString(), StringComparison.Ordinal)
+            : text;
+    }
+
+    // The bases and property types of the new class that are not the types that the interfaces mean.
+    private List<int> FindWrongTypes(string text, InterfaceDeclarationSyntax source, List<ITypeSymbol> expected)
+    {
+        var tree = CSharpSyntaxTree.ParseText(text, (CSharpParseOptions)source.SyntaxTree.Options);
+        var model = code.Compilation.AddSyntaxTrees(tree).GetSemanticModel(tree);
+        var declaration = tree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+        var found = declaration.BaseList!.Types.Select(type => type.Type)
+            .Concat(declaration.Members.OfType<PropertyDeclarationSyntax>().Select(property => property.Type))
+            .Select(type => model.GetTypeInfo(type).Type)
+            .ToList();
+        return Enumerable.Range(0, expected.Count)
+            .Where(index => !IsUnknown(expected[index])
+                && found[index]?.ToDisplayString(GlobalNames) != expected[index].ToDisplayString(GlobalNames))
+            .ToList();
+    }
+
+    private static bool IsUnknown(ITypeSymbol type) => type switch
+    {
+        IArrayTypeSymbol array => IsUnknown(array.ElementType),
+        INamedTypeSymbol named => named.TypeKind == TypeKind.Error || named.TypeArguments.Any(IsUnknown),
+        _ => type.TypeKind == TypeKind.Error,
+    };
+
+    // A namespace and those around it.
+    private static IEnumerable<INamespaceSymbol> Around(INamespaceSymbol space)
+    {
+        for (var current = space; current is { IsGlobalNamespace: false }; current = current.ContainingNamespace)
+        {
+            yield return current;
+        }
     }
 
     // Next to the interface, or in the folder with the most files of another namespace.

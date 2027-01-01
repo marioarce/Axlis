@@ -168,6 +168,7 @@ public class CallToAction : ExtendedItem, ICallToAction
 }
 ```
 
+- A type of a property is written as the interface writes it where that means the same type in the new file, and with its full name where not. A type that the folder does not have, written with a part of its namespace, has no known full name. It blocks an interface whose class goes to another namespace.
 - The name is that of the interface without the `I`, in its namespace and folder. To choose another one, name the class in `implementations`. A class of that name in another namespace goes to the folder that has most files of the namespace.
 - The base class is the `to` of an entry in `baseClasses` that implements an interface below this one, and the most derived one of several. Without one it is `ExtendedItem`.
 - A class of that name that implements the interface and is no model yet, because nothing asks for it and it has no attribute, blocks the interface. The report has the `map confirm` call that takes it.

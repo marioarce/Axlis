@@ -47,6 +47,8 @@ public sealed class SourceChecks(string? otherSite)
             Check($"Item by ID {id}", () => Describe(expected), () => Describe(Get(id)));
         }
 
+        Check("Sitecore item of the item", () => "True", () => ReferenceEquals(expected, SitecoreApiItemSource.Unwrap(_source.Wrap(expected))).ToString());
+        Check("Sitecore item of an item that was read", () => expected.Uri.ToString(), () => SitecoreApiItemSource.Unwrap(Get(path))?.Uri.ToString());
         Check("Address", () => GetUrl(expected), () => Get(path)?.Url);
         Check("Parent", () => Describe(expected.Parent), () => Describe(Get(path)?.Parent));
         Check(

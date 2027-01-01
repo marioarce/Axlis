@@ -1,0 +1,20 @@
+@inherits System.Web.Mvc.WebViewPage<Axlis.ORM.Bridge.GlassMapper.Samples.Before.Banner>
+@using Glass.Mapper.Sc.Web.Mvc
+@using Axlis.ORM.Bridge.GlassMapper.Samples
+@* The same as the other view, except for the class in the first line. *@
+<!--CHECK-START-->
+<h1>@Html.Glass().Editable(x => x.Title)</h1>
+<h2>@Html.Glass().Editable((IBanner)Model, x => x.Title)</h2>
+<div>@Html.Raw(Model.Body)</div>
+<h5>@(Model.IsActive ? "active" : "inactive") / @Html.Glass().Editable(x => x.Style.Value)</h5>
+<ul>
+@foreach (var slide in Model.Slides)
+{
+    <li>@slide.Heading (@slide.IsActive)</li>
+}
+</ul>
+@using (Html.Glass().BeginEditFrame(Model, "Banner", x => x.Title, x => x.Body))
+{
+    <p>In an edit frame</p>
+}
+<!--CHECK-END-->

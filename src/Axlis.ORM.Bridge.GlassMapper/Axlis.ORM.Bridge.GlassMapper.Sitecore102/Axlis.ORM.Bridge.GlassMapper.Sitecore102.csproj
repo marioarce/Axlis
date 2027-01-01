@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- The same in the package for every Sitecore version, so a Sitecore upgrade changes no code. -->
+    <RootNamespace>Axlis.ORM.Bridge.GlassMapper</RootNamespace>
+
+    <!-- NuGet Package Metadata -->
+    <PackageId>Axlis.ORM.Bridge.GlassMapper.Sitecore102</PackageId>
+    <PackageVersion>$(AxlisORMBridgeVersion)</PackageVersion>
+    <Title>Axlis.ORM — bridge to Glass Mapper for Sitecore 10.2.x</Title>
+    <Description>Lets Glass Mapper return Axlis.ORM model classes, so a Sitecore 10.2.x site can move from Glass Mapper to Axlis class by class. For sites on .NET Framework 4.8 with Glass Mapper 5.8.178 or later.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>csharp;dotnet;sitecore;orm;axlis;ecosystem;glass-mapper;migration;net48</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+    <!-- From the first release for Sitecore 10.2, so that no site has to update Glass Mapper first. -->
+    <PackageReference Include="Glass.Mapper.Sc.102.Core" Version="[5.8.178,6.0.0)" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Axlis.ORM.Abstractions\Axlis.ORM.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Axlis.ORM.Core\Axlis.ORM.Core.csproj" />
+    <ProjectReference Include="..\..\Axlis.ORM.SitecoreApi\Axlis.ORM.SitecoreApi.Sitecore102\Axlis.ORM.SitecoreApi.Sitecore102.csproj" />
+  </ItemGroup>
+
+  <!-- The source that all Sitecore versions share. What differs between versions goes in this folder. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\**\*.cs" LinkBase="Shared" />
+    <InternalsVisibleTo Include="Axlis.ORM.Bridge.GlassMapper.Tests" />
+  </ItemGroup>
+
+  <!-- Projects with a packages.config get the file from "content", the others from "contentFiles". -->
+  <ItemGroup>
+    <Content Include="App_Config\Axlis.ORM.Bridge.GlassMapper.config" Pack="true" CopyToOutputDirectory="Never"
+             PackagePath="content\App_Config\Include\Axlis\Axlis.ORM.Bridge.GlassMapper.config;contentFiles\any\net48\App_Config\Include\Axlis\Axlis.ORM.Bridge.GlassMapper.config" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

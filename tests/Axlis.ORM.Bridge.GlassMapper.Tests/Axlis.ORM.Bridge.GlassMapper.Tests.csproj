@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests the bridge with the real libraries of Glass Mapper, but without a Sitecore site. .NET Framework is needed
+       to run them. What needs a site is checked by samples/Axlis.ORM.Bridge.GlassMapper.Samples. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Axlis.ORM.Bridge.GlassMapper\Axlis.ORM.Bridge.GlassMapper.Sitecore102\Axlis.ORM.Bridge.GlassMapper.Sitecore102.csproj" />
+  </ItemGroup>
+
+</Project>

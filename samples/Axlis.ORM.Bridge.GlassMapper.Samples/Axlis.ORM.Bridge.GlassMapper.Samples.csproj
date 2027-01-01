@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A page that checks the bridge to Glass Mapper on a real site. It is a normal class library, so it builds on any
+       machine. The build puts the files for the site in bin/site, and Glass Mapper itself in bin/site-glass. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SiteFolder>$(MSBuildProjectDirectory)\bin\site</SiteFolder>
+    <GlassFolder>$(MSBuildProjectDirectory)\bin\site-glass</GlassFolder>
+    <BridgeProject>..\..\src\Axlis.ORM.Bridge.GlassMapper\Axlis.ORM.Bridge.GlassMapper.Sitecore102\</BridgeProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+    <PackageReference Include="Sitecore.Kernel" Version="[10.2.0,10.3.0)" />
+    <PackageReference Include="Glass.Mapper.Sc.102.Mvc" Version="5.8.185" />
+    <!-- The version of Sitecore 10.2. -->
+    <PackageReference Include="Microsoft.AspNet.Mvc" Version="5.2.4" />
+    <ProjectReference Include="$(BridgeProject)Axlis.ORM.Bridge.GlassMapper.Sitecore102.csproj" />
+  </ItemGroup>
+
+  <!-- The site has its own Sitecore and MVC assemblies, and other versions of them would break it. -->
+  <Target Name="CreateSiteFolder" AfterTargets="Build">
+    <ItemGroup>
+      <SiteAssembly Include="$(OutputPath)Axlis.ORM*.dll" />
+      <SiteView Include="Views\**\*.cshtml" />
+      <GlassAssembly Include="$(OutputPath)Glass.Mapper*.dll;$(OutputPath)Castle.Core.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SiteAssembly)" DestinationFolder="$(SiteFolder)\bin" />
+    <Copy SourceFiles="AxlisGlassBridgeCheck.aspx" DestinationFolder="$(SiteFolder)" />
+    <Copy SourceFiles="@(SiteView)" DestinationFolder="$(SiteFolder)\Views\%(RecursiveDir)" />
+    <Copy SourceFiles="$(BridgeProject)App_Config\Axlis.ORM.Bridge.GlassMapper.config" DestinationFolder="$(SiteFolder)\App_Config\Include\Axlis" />
+    <Copy SourceFiles="@(GlassAssembly)" DestinationFolder="$(GlassFolder)\bin" />
+    <Copy SourceFiles="App_Config\Axlis.GlassMapper.Start.config" DestinationFolder="$(GlassFolder)\App_Config\Include\Axlis" />
+  </Target>
+
+</Project>

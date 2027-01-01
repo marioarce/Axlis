@@ -1,0 +1,289 @@
+using System.Diagnostics;
+using Glass.Mapper;
+using Glass.Mapper.Configuration;
+using Glass.Mapper.Sc;
+using Glass.Mapper.Sc.Configuration;
+using Sitecore.Data;
+using Sitecore.Data.Items;
+using Sitecore.Globalization;
+
+namespace Axlis.ORM.Bridge.GlassMapper.Samples;
+
+/// <summary>One row of the page.</summary>
+internal sealed class Result(string group, string name, string outcome, string expected, string actual)
+{
+    public string Group => group;
+
+    public string Name => name;
+
+    public string Outcome => outcome;
+
+    public string Expected => expected;
+
+    public string Actual => actual;
+}
+
+/// <summary>Compares each class before and after its conversion, loaded by Glass Mapper.</summary>
+/// <remarks>The rendered pages are compared in the browser, see <see cref="CheckPage"/>.</remarks>
+internal sealed class BridgeChecks
+{
+    private const string Null = "null";
+
+    private readonly List<Result> _results = [];
+    private ISitecoreService _service = new SitecoreService(TestItems.Master);
+
+    public IReadOnlyList<Result> Run()
+    {
+        Guard("Class", CheckClass);
+        Guard("Values", () => CompareValues("filled", Ids.FilledBanner));
+        Guard("Values", () => CompareValues("empty", Ids.EmptyBanner));
+        Guard("Dates", CompareDates);
+        Guard("Lists", CheckLists);
+        Guard("InferType", CheckInferType);
+        Guard("Missing items", CheckMissingItems);
+        Guard("Lazy loading", CheckLazyLoading);
+        Guard("Saving", CheckSavingText);
+        Guard("Saving", CheckSavingRichText);
+        Guard("Cache", CheckCacheAndPublish);
+        Guard("Time", MeasureTime);
+        return _results;
+    }
+
+    private void CheckClass()
+    {
+        Equal("Class", "GetItem returns the converted class", TypeOf<After.Banner>(), TypeOf(Get<After.Banner>(Ids.FilledBanner)));
+    }
+
+    private void CompareValues(string name, string id)
+    {
+        var before = Get<Before.Banner>(id)!;
+        var after = Get<After.Banner>(id)!;
+        Equal("Values", $"Title, {name}", before.Title, after.Title);
+        Equal("Values", $"Body, {name}", before.Body, after.Body);
+        Equal("Values", $"IsActive, {name}", before.IsActive, after.IsActive);
+        Equal("Values", $"Style, {name}", before.Style?.Value ?? Null, after.Style?.Value ?? Null);
+        Equal("Values", $"Slides, {name}", Show(before.Slides), Show(after.Slides));
+        if (id == Ids.FilledBanner)
+        {
+            // Both could be wrong in the same way.
+            Equal("Values", "Title is the text of the test item", TestItems.FilledTitle, after.Title);
+            Equal("Values", "Body has a link to an address", true, after.Body?.Contains("<a ") == true && !after.Body.Contains("~/link.aspx"));
+        }
+    }
+
+    private void CompareDates()
+    {
+        foreach (var (name, id) in new[]
+        {
+            ("UTC", Ids.FilledBanner), ("without a time zone", Ids.LocalDateBanner), ("empty", Ids.EmptyBanner),
+        })
+        {
+            var before = Get<Before.Dates>(id)!;
+            var after = Get<After.Dates>(id)!;
+            Equal("Dates", $"DateTime, {name}", Show(before.Date), Show(after.Date));
+            Equal("Dates", $"DateTime?, {name}", Show(before.OptionalDate), Show(after.OptionalDate));
+        }
+    }
+
+    private void CheckLists()
+    {
+        var interfaces = Get<Before.Banner>(Ids.FilledBanner)!.Slides.ToList();
+        var converted = Get<Before.BannerWithConvertedSlides>(Ids.FilledBanner)!.Slides.ToList();
+        Equal("Lists", "Interfaces in a Glass class", 2, interfaces.Count);
+        Equal("Lists", "Converted classes in a Glass class", Show(interfaces), Show(converted));
+        Equal("Lists", "Their class", TypeOf<After.Slide>(), string.Join(", ", converted.Select(TypeOf).Distinct()));
+    }
+
+    private void CheckInferType()
+    {
+        Equal("InferType", "From an interface", TypeOf<After.Banner>(), TypeOf(Get<IBanner>(Ids.FilledBanner, Infer)));
+        Equal("InferType", "From a base class", TypeOf<After.Banner>(), TypeOf(Get<After.BannerBase>(Ids.FilledBanner, Infer)));
+        Equal("InferType", "From the class itself", TypeOf<After.Banner>(), TypeOf(Get<After.Banner>(Ids.FilledBanner, Infer)));
+
+        static void Infer(GetItemByIdOptions options) => options.InferType = true;
+    }
+
+    private void CheckMissingItems()
+    {
+        Compare("Item that does not exist", Ids.Missing, null, Null);
+        Compare("Item without a version in the language", Ids.FilledBanner, options => options.Language = Language.Parse("da"), Null);
+        foreach (var check in new[] { SitecoreEnforceTemplate.Template, SitecoreEnforceTemplate.TemplateAndBase })
+        {
+            Compare($"Other template, {check}", Ids.Slide1, Enforce, Null);
+            Compare($"Right template, {check}", Ids.FilledBanner, Enforce, "an object");
+
+            void Enforce(GetItemByIdOptions options)
+            {
+                options.TemplateId = new ID(Ids.BannerTemplate);
+                options.EnforceTemplate = check;
+            }
+        }
+
+        void Compare(string name, string id, Action<GetItemByIdOptions>? set, string expected)
+        {
+            Equal("Missing items", name + ", Glass class", expected, Describe(() => Get<Before.Banner>(id, set)));
+            Equal("Missing items", name + ", converted class", expected, Describe(() => Get<After.Banner>(id, set)));
+        }
+    }
+
+    private void CheckLazyLoading()
+    {
+        foreach (LazyLoading lazy in Enum.GetValues(typeof(LazyLoading)))
+        {
+            var before = Get<Before.Banner>(Ids.FilledBanner, Set)!;
+            var after = Get<After.Banner>(Ids.FilledBanner, Set)!;
+            Equal("Lazy loading", $"{lazy}: class", TypeOf<After.Banner>(), TypeOf(after));
+            Equal("Lazy loading", $"{lazy}: values", before.Title + Show(before.Slides), after.Title + Show(after.Slides));
+
+            void Set(GetItemByIdOptions options) => options.Lazy = lazy;
+        }
+    }
+
+    private void CheckSavingText()
+    {
+        const string NewTitle = "Changed by the check";
+        var before = Save<Before.SavedText>(Ids.SavedBefore, model => model.Title = NewTitle);
+        var after = Save<After.SavedText>(Ids.SavedAfter, model => model.Title = NewTitle);
+        Equal("Saving", "Only the changed text is different, Glass class", $"Title: {NewTitle}", before);
+        Equal("Saving", "Only the changed text is different, converted class", $"Title: {NewTitle}", after);
+    }
+
+    private void CheckSavingRichText()
+    {
+        // Glass Mapper refuses this, unless the property is set to the raw text.
+        var before = Describe(() => Save<Before.SavedRichText>(Ids.SavedBefore, model => model.Body = "<p>New</p>"));
+        var after = Describe(() => Save<After.SavedRichText>(Ids.SavedAfter, model => model.Body = "<p>New</p>"));
+        Equal("Saving", "A rich text field gives the same result", before, after.Replace("After.", "Before."));
+    }
+
+    private void CheckCacheAndPublish()
+    {
+        if (TestItems.Web == null)
+        {
+            Add("Cache", "Needs a database with the name web", "Skipped", string.Empty, string.Empty);
+            return;
+        }
+
+        TestItems.Publish(Ids.TemplateFolder);
+        TestItems.Publish(Ids.ContentFolder);
+        _service = new SitecoreService(TestItems.Web);
+        try
+        {
+            Equal("Cache", "Can be used in this request", true, _service.CacheEnabled);
+            Equal("Cache", "The same object again, Glass class", true, ReferenceEquals(GetCached<Before.Banner>(), GetCached<Before.Banner>()));
+            Equal("Cache", "The same object again, converted class", true, ReferenceEquals(GetCached<After.Banner>(), GetCached<After.Banner>()));
+            Equal("Cache", "It still reads its fields", TestItems.FilledTitle, GetCached<After.Banner>()?.Title);
+
+            const string Published = "Published title";
+            TestItems.Set(TestItems.Get(Ids.FilledBanner)!, ("Title", Published));
+            TestItems.Publish(Ids.ContentFolder);
+            Equal("Cache", "New content after a publish, Glass class", Published, GetCached<Before.Banner>()?.Title);
+            Equal("Cache", "New content after a publish, converted class", Published, GetCached<After.Banner>()?.Title);
+        }
+        finally
+        {
+            _service = new SitecoreService(TestItems.Master);
+            TestItems.Set(TestItems.Get(Ids.FilledBanner)!, ("Title", TestItems.FilledTitle));
+        }
+
+        T? GetCached<T>()
+            where T : class
+            => Get<T>(Ids.FilledBanner, options => options.Cache = Cache.Enabled);
+    }
+
+    private void MeasureTime()
+    {
+        foreach (var load in new Func<object?>[] { LoadBefore, LoadAfter })
+        {
+            Measure(load, 200);
+        }
+
+        Add("Time", "10,000 loads that read one text, Glass class", "Info", string.Empty, Measure(LoadBefore, 10_000));
+        Add("Time", "10,000 loads that read one text, converted class", "Info", string.Empty, Measure(LoadAfter, 10_000));
+
+        object? LoadBefore() => Get<Before.Banner>(Ids.FilledBanner)?.Title;
+        object? LoadAfter() => Get<After.Banner>(Ids.FilledBanner)?.Title;
+    }
+
+    // Stops after ten seconds, so that a slow machine does not time out the page.
+    private static string Measure(Func<object?> load, int count)
+    {
+        var watch = Stopwatch.StartNew();
+        var done = 0;
+        while (done < count && watch.ElapsedMilliseconds < 10_000)
+        {
+            load();
+            done++;
+        }
+
+        return $"{watch.ElapsedMilliseconds} ms for {done} loads";
+    }
+
+    private T? Get<T>(string id, Action<GetItemByIdOptions>? set = null)
+        where T : class
+    {
+        var options = new GetItemByIdOptions(new Guid(id)) { Language = TestItems.English };
+        set?.Invoke(options);
+        return _service.GetItem<T>(options);
+    }
+
+    /// <summary>Changes and saves a model, and returns the fields that are different in Sitecore then.</summary>
+    private string Save<T>(string id, Action<T> change)
+        where T : class
+    {
+        var old = ReadFields(id);
+        var model = Get<T>(id)!;
+        change(model);
+        _service.SaveItem(new SaveOptions(model));
+        return string.Join(", ", ReadFields(id).Where(field => field.Value != old[field.Key]).Select(field => $"{field.Key}: {field.Value}"));
+    }
+
+    // Without the fields of the system, where Sitecore itself writes the time and the user.
+    private static Dictionary<string, string> ReadFields(string id)
+    {
+        Item item = TestItems.Get(id)!;
+        item.Fields.ReadAll();
+        return item.Fields.Where(field => !field.Name.StartsWith("__", StringComparison.Ordinal)).ToDictionary(field => field.Name, field => field.Value);
+    }
+
+    private static string Describe(Func<object?> action)
+    {
+        try
+        {
+            return action() switch { null => Null, string text => text, _ => "an object" };
+        }
+        catch (Exception ex)
+        {
+            return $"{ex.GetType().Name}: {ex.GetBaseException().Message}";
+        }
+    }
+
+    private static string TypeOf<T>() => typeof(T).FullName;
+
+    private static string TypeOf(object? value) => value?.GetType().FullName ?? Null;
+
+    private static string Show(DateTime? date) => date == null ? Null : $"{date:s} {date.Value.Kind}";
+
+    private static string Show(IEnumerable<ISlide>? slides)
+        => slides == null ? Null : $"[{string.Join("; ", slides.Select(slide => $"{slide.Heading} {slide.IsActive}"))}]";
+
+    private static string Show(object? value) => value switch { null => Null, string text => $"\"{text}\"", _ => value.ToString() };
+
+    private void Equal(string group, string name, object? expected, object? actual)
+        => Add(group, name, Equals(expected, actual) ? "Passed" : "Failed", Show(expected), Show(actual));
+
+    private void Add(string group, string name, string outcome, string expected, string actual)
+        => _results.Add(new Result(group, name, outcome, expected, actual));
+
+    private void Guard(string group, Action check)
+    {
+        try
+        {
+            check();
+        }
+        catch (Exception ex)
+        {
+            Add(group, check.Method.Name, "Failed", "no exception", ex.ToString());
+        }
+    }
+}

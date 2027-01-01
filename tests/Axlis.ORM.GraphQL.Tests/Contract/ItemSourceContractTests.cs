@@ -118,6 +118,7 @@ public sealed class ItemSourceContractTests
     [InlineData("Several items keep the order of the requests")]
     [InlineData("The pages of children are complete")]
     [InlineData("An item without children has an empty page")]
+    [InlineData("An item without children has an empty list")]
     [InlineData("Another language has other values")]
     [InlineData("The base templates of an item are known")]
     [InlineData("Typed navigation gives only items of the template")]
@@ -246,10 +247,17 @@ public sealed class ItemSourceContractTests
         // Fills in nothing and ignores what it does not support.
         public ItemRequest Resolve(ItemRequest request) => request;
 
-        // Always uses the default language, and gives an empty item instead of null.
+        // Always uses the default language, gives an empty item instead of null, and leaves out an empty list of
+        // children.
         public async Task<IItem?> GetItemAsync(ItemRequest request, CancellationToken ct = default)
-            => await inner.GetItemAsync(new ItemRequest(request.IdOrPath) { Shape = request.Shape }, ct)
-                ?? new Core.Item(string.Empty, string.Empty, string.Empty, null, 0, false, null, null, null, null);
+        {
+            var item = await inner.GetItemAsync(new ItemRequest(request.IdOrPath) { Shape = request.Shape }, ct);
+            return item is { HasChildren: true }
+                ? item
+                : new Core.Item(
+                    item?.Id ?? string.Empty, item?.Path ?? string.Empty, item?.Name ?? string.Empty,
+                    null, 0, false, null, null, null, null);
+        }
 
         // Leaves out the items that do not exist.
         public async Task<IReadOnlyList<IItem?>> GetItemsAsync(IReadOnlyList<ItemRequest> requests, CancellationToken ct = default)

@@ -150,7 +150,7 @@ public sealed class AxesAdapter : IAxes
             return true;
         }
 
-        if (_item.ChildrenData?.Children == null)
+        if (_item.ChildrenData?.Children is not { Count: > 0 })
         {
             // Complete the loaded item first. It may be the cached one, which later requests use.
             TryUpdateAxes(fetched => IsCompleted(fetched, childrenLoader));
@@ -183,7 +183,7 @@ public sealed class AxesAdapter : IAxes
             var cachedIsPartial = _item.ChildrenData?.TotalCount.HasValue == true
                 && _item.ChildrenData.Children?.Count < _item.ChildrenData.TotalCount;
 
-            if ((_item.ChildrenData?.Children == null || cachedIsPartial) && fetchedData?.Children != null)
+            if ((_item.ChildrenData?.Children is not { Count: > 0 } || cachedIsPartial) && fetchedData?.Children != null)
             {
                 _item.SetChildrenData(fetchedData.Children, fetchedData.TotalCount, fetchedData.EndCursor);
             }

@@ -154,6 +154,17 @@ public sealed partial class ItemSourceContract
         Verify.True(!page.HasNext, "The empty page says that there is another one.");
     }
 
+    private async Task ItemWithoutChildrenHasAnEmptyList()
+    {
+        var path = Verify.Setting(_settings.ItemWithoutChildren, nameof(_settings.ItemWithoutChildren));
+        var item = await GetAsync(Request(path));
+
+        var children = Verify.NotNull(item.Children, "The list of children");
+        Verify.Equal(0, children.Count, "The number of children");
+        var models = Verify.NotNull(new ContractItem(item).Axes.Children, "The list of child models");
+        Verify.Equal(0, models.Count, "The number of child models");
+    }
+
     private async Task AnotherLanguageHasOtherValues()
     {
         var language = Verify.Setting(_settings.SecondLanguage, nameof(_settings.SecondLanguage));

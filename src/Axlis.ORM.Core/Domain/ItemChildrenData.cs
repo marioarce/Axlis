@@ -23,14 +23,8 @@ public sealed class ItemChildrenData
     /// <param name="endCursor">The cursor of the last child, to load the rest with; null if unknown.</param>
     public ItemChildrenData(IReadOnlyCollection<IItem>? children, int? totalCount, string? endCursor)
     {
-        var hasData = children?.Count > 0;
-
-        if (hasData)
-        {
-            _children = children;
-            _loaded = true;
-        }
-
+        _children = children;
+        _loaded = children?.Count > 0;
         _totalCount = totalCount;
         _endCursor = endCursor;
     }
@@ -38,7 +32,7 @@ public sealed class ItemChildrenData
     /// <summary>Gets a value indicating whether the children collection has been loaded and contains data.</summary>
     public bool Loaded => _loaded;
 
-    /// <summary>Gets the child items, or <c>null</c> if not loaded.</summary>
+    /// <summary>Gets the child items, or <c>null</c> if none were given. An empty list means that there are none.</summary>
     public IReadOnlyCollection<IItem>? Children => _children;
 
     /// <summary>

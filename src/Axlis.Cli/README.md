@@ -170,6 +170,7 @@ public class CallToAction : ExtendedItem, ICallToAction
 
 - The name is that of the interface without the `I`, in its namespace and folder. To choose another one, name the class in `implementations`. A class of that name in another namespace goes to the folder that has most files of the namespace.
 - The base class is the `to` of an entry in `baseClasses` that implements an interface below this one, and the most derived one of several. Without one it is `ExtendedItem`.
+- A class of that name that implements the interface and is no model yet, because nothing asks for it and it has no attribute, blocks the interface. The report has the `map confirm` call that takes it.
 - The rules of a converted class apply to each property. One that is no field of the template stays a plain property that nothing fills, and the report says so. A method blocks the interface, and so do two properties of the same name with other types.
 - `convert` never replaces a file. A project file that lists its files one by one is named in the report, so that you can add the new file.
 - The interface does not change. Code that asks Glass Mapper for it still gets the object of Glass Mapper, with the same values.
@@ -177,7 +178,7 @@ public class CallToAction : ExtendedItem, ICallToAction
 
 ### Values that Glass Mapper goes on to make
 
-Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
+Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. The same goes for a list on a field type that `Axlis.ORM` does not know, such as a list field of your project, and the report names that type. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
 
 ```csharp
 [SitecoreField("Image", FieldId = "{8F0C0A11-0000-0000-0000-000000000003}")]

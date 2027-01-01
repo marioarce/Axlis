@@ -61,7 +61,7 @@ internal sealed record Snapshot(
         var models = GetArray(root, "models", string.Empty)
             .Select((model, index) => ReadModel(model, $"models[{index}]"))
             .ToList();
-        RequireUnique(models.Select(model => model.Name), "model", "models");
+        RequireUnique(models.Select(model => model.Name), StringComparer.Ordinal, "model", "models");
         return new Snapshot(
             GetOptionalText(root, "sitecore"),
             GetOptionalText(root, "glassMapper"),
@@ -77,7 +77,7 @@ internal sealed record Snapshot(
         var items = GetArray(model, "items", at)
             .Select((item, index) => ReadItem(item, $"{at}.items[{index}]"))
             .ToList();
-        RequireUnique(items.Select(item => item.Id), "item", at);
+        RequireUnique(items.Select(item => item.Id), StringComparer.OrdinalIgnoreCase, "item", at);
         return new SnapshotModel(name, items);
     }
 
@@ -100,7 +100,7 @@ internal sealed record Snapshot(
         var properties = element.EnumerateObject()
             .Select(property => KeyValuePair.Create(property.Name, ReadNode(property.Value, $"{at}.{property.Name}")))
             .ToList();
-        RequireUnique(properties.Select(property => property.Key), "property", at);
+        RequireUnique(properties.Select(property => property.Key), StringComparer.Ordinal, "property", at);
         return new ObjectNode(properties);
     }
 
@@ -136,9 +136,10 @@ internal sealed record Snapshot(
 
     private static string Where(string at) => at.Length == 0 ? "The snapshot" : $"'{at}'";
 
-    private static void RequireUnique(IEnumerable<string> names, string what, string at)
+    // Names of classes and properties are case-sensitive in C#, and item IDs are not.
+    private static void RequireUnique(IEnumerable<string> names, StringComparer comparer, string what, string at)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(comparer);
         foreach (var name in names)
         {
             if (!seen.Add(name))

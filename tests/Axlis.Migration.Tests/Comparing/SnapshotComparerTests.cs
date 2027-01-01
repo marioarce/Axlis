@@ -47,6 +47,18 @@ public sealed class SnapshotComparerTests : IDisposable
         Assert.Equal(0, result.EqualModels);
     }
 
+    /// <summary>C# allows two properties with names that differ only in case, so they are two properties.</summary>
+    [Fact]
+    public void NamesThatDifferInCase_AreTwoProperties()
+    {
+        const string Id = "\"Id\": { \"value\": \"1\" }";
+
+        var result = Compare(
+            Snapshot(Item("1", Id + ", \"ID\": { \"value\": \"2\" }")), Snapshot(Item("1", Id + ", \"ID\": { \"value\": \"3\" }")));
+
+        Assert.Equal("ID", Assert.Single(result.Differences).Property);
+    }
+
     /// <summary>A property that only the second file has is counted, and is no difference.</summary>
     [Fact]
     public void NewProperty_IsNoDifference()

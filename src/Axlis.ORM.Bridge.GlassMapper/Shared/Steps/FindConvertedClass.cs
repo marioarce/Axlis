@@ -27,6 +27,21 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
         _log = log;
     }
 
+    /// <summary>Returns the configuration of a converted class, and adds it if it is not there yet.</summary>
+    public static ConvertedClassConfiguration? GetOrAdd(Context context, Type type, BridgeLog log)
+    {
+        if (context[type] is ConvertedClassConfiguration existing)
+        {
+            return existing;
+        }
+
+        var added = ConvertedClassLoader.Add(context, type, log);
+
+        // The new class can be the right one for an interface or a base class, too.
+        Choices.Clear();
+        return added;
+    }
+
     public override void Execute(ConfigurationResolverArgs args)
     {
         if (args.Result == null)
@@ -41,19 +56,7 @@ internal sealed class FindConvertedClass : AbstractConfigurationResolverTask
     private ConvertedClassConfiguration? Find(ConfigurationResolverArgs args)
     {
         var requested = args.Options.Type;
-        ConvertedClassConfiguration? own = null;
-        if (ConvertedClasses.IsConverted(requested))
-        {
-            own = args.Context[requested] as ConvertedClassConfiguration;
-            if (own == null)
-            {
-                own = ConvertedClassLoader.Add(args.Context, requested, _log);
-
-                // The new class can be the right one for an interface or a base class, too.
-                Choices.Clear();
-            }
-        }
-
+        var own = ConvertedClasses.IsConverted(requested) ? GetOrAdd(args.Context, requested, _log) : null;
         if (!args.Options.InferType
             || args.AbstractTypeCreationContext is not SitecoreTypeCreationContext creation
             || (creation.Item?.TemplateID ?? creation.TemplateId) is not { } template

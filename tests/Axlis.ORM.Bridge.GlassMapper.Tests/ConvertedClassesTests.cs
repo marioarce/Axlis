@@ -15,7 +15,10 @@ public sealed class ConvertedClassesTests
         var found = ConvertedClasses.Find([assembly, assembly, typeof(string).Assembly], new TestLog());
 
         Assert.Equal(
-            [typeof(Article), typeof(LeftAttribute), typeof(Page), typeof(SharedA), typeof(SharedB), typeof(WrongIds)],
+            [
+                typeof(Article), typeof(GlassBridgeTests.WithGlassValues), typeof(LeftAttribute), typeof(Page), typeof(SharedA),
+                typeof(SharedB), typeof(WrongIds),
+            ],
             found);
     }
 

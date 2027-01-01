@@ -63,7 +63,8 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         var name = type.ToDisplayString();
         var chosen = mapping.Implementations.FirstOrDefault(choice => choice.Interface == name)?.Class;
         var classes = code.Models.Keys.Where(model => model.TypeKind == TypeKind.Class).ToList();
-        if (OwnClasses(type, classes).Any() || (chosen != null && FindType(chosen) != null))
+        var named = chosen == null ? null : FindType(chosen);
+        if (OwnClasses(type, classes).Any() || (named != null && !IsNoModelYet(named, type)))
         {
             return;
         }
@@ -91,7 +92,8 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         }
 
         var full = space.Length == 0 ? simple : $"{space}.{simple}";
-        var path = FindPath(space, simple, source.SyntaxTree.FilePath);
+        var home = type.ContainingNamespace.IsGlobalNamespace ? string.Empty : type.ContainingNamespace.ToDisplayString();
+        var path = FindPath(space, simple, source.SyntaxTree.FilePath, isNextToInterface: space == home);
         if (type.IsGenericType || type.ContainingType != null)
         {
             reasons.Add("It is generic or inside another type, and no class can be written for it.");
@@ -105,6 +107,10 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         else if (chosen == null && GlassNames.Contains(simple))
         {
             reasons.Add($"Glass Mapper has a type '{simple}', and a class with this name would clash with it. Name the class in 'implementations' of the mapping file.");
+        }
+        else if (FindType(full) is { } there && IsNoModelYet(there, type))
+        {
+            reasons.Add($"'{full}' implements this interface, but is no model yet. Confirm it with 'axlis migrate map confirm {full} {entry.TemplateId}', or name another class in 'implementations' of the mapping file.");
         }
         else if (FindType(full) != null || _planned.Any(planned => planned.Class == full))
         {
@@ -139,6 +145,11 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
         void Stop(ConversionState state, params string[] texts)
             => Open[name] = new ModelConversion(name, state, texts.Select(text => new ConversionNote(place, text)).ToList(), []);
     }
+
+    // A class with the interface that nothing asks for and that has no attribute.
+    private bool IsNoModelYet(INamedTypeSymbol found, INamedTypeSymbol @interface)
+        => found.TypeKind == TypeKind.Class && !found.IsAbstract && !code.Models.ContainsKey(found)
+            && found.AllInterfaces.Contains(@interface, SymbolEqualityComparer.Default);
 
     private INamedTypeSymbol? FindType(string name)
         => code.Usage.DeclaredTypes.FirstOrDefault(type => type.ToDisplayString() == name);
@@ -299,7 +310,7 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
     }
 
     // Next to the interface, or in the folder with the most files of another namespace.
-    private string FindPath(string space, string name, string source)
+    private string FindPath(string space, string name, string source, bool isNextToInterface)
     {
         var folders = code.Usage.DeclaredTypes
             .Where(type => type.ContainingNamespace.ToDisplayString() == space)
@@ -311,8 +322,7 @@ internal sealed class InterfaceClasses(string folder, ScannedCode code, MappingF
             .Select(group => group.Key)
             .ToList();
         var own = Directory(source);
-        var isOwn = mapping.Implementations.All(choice => choice.Class != (space.Length == 0 ? name : $"{space}.{name}"));
-        var found = isOwn || folders.Count == 0 ? own : folders[0];
+        var found = isNextToInterface || folders.Count == 0 ? own : folders[0];
         return found.Length == 0 ? $"{name}.cs" : $"{found}/{name}.cs";
 
         static string Directory(string file) => file.Contains('/', StringComparison.Ordinal) ? file[..file.LastIndexOf('/')] : string.Empty;

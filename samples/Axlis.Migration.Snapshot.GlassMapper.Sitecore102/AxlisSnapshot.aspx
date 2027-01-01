@@ -1,0 +1,1 @@
+<%@ Page Language="C#" AutoEventWireup="false" EnableViewState="false" EnableSessionState="ReadOnly" Inherits="Axlis.Migration.Snapshot.SnapshotPage, Axlis.Migration.Snapshot.GlassMapper.Sitecore102" %>

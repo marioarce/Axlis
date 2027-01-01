@@ -152,9 +152,39 @@ public class Banner : ExtendedItem
 - A class and the classes that derive from it are converted in the same run.
 - A second run changes nothing.
 
-Images, links, files and references to classes that are not converted yet block their class for now. So do an `#if` inside a class and a generic base class that `baseClasses` would have to replace.
+An `#if` inside a class blocks it, and so does a generic base class that `baseClasses` would have to replace.
 
 If a class had a `SitecoreGlassMap<T>`, delete the map class after the conversion. The report names it.
+
+### Values that Glass Mapper goes on to make
+
+Some types have no form in `Axlis.ORM`: the `Image`, `Link` and `File` of Glass Mapper, classes that are not converted yet and lists of them, `Guid`, enums, dictionaries and the types of your own converters. Such a property keeps its type and asks Glass Mapper for the value, so it is the same as before:
+
+```csharp
+[SitecoreField("Image", FieldId = "{8F0C0A11-0000-0000-0000-000000000003}")]
+public virtual Image Image
+{
+    get
+    {
+        if (!TryGetOverride(out Image value))
+        {
+            SetOverride(value = GlassBridge.Read<Image>(this));
+        }
+
+        return value;
+    }
+    set => SetOverride(value);
+}
+```
+
+- The property has to be public. One that is not blocks its class.
+- A property with an interface that several classes implement is read this way too, unless `implementations` names one.
+- Such a property needs Glass Mapper. `status` counts the calls, and the old library can go only when none is left.
+- When the class of a value is converted later, the report says which classes to convert again. Only the code that `convert` wrote is replaced, and code that you changed stays. Without a model, and with nothing left in the plan, `convert` looks at all classes that still call `GlassBridge.Read`.
+
+### The bridge
+
+As long as the site has Glass Mapper, the projects with converted classes need the package [`Axlis.ORM.Bridge.GlassMapper.Sitecore102`](https://github.com/marioarce/Axlis/blob/develop/src/Axlis.ORM.Bridge.GlassMapper/Axlis.ORM.Bridge.GlassMapper.Sitecore102/README.md). It lets Glass Mapper return converted classes, and it has `GlassBridge.Read`. `convert` does not add it. Run its [check page](https://github.com/marioarce/Axlis/tree/develop/samples/Axlis.ORM.Bridge.GlassMapper.Samples) on your site first.
 
 ### Your own base class
 
@@ -243,6 +273,7 @@ axlis migrate status [--file axlis-migration.json] [--json]
 - **Converted** are the `Axlis.ORM` classes with `[SitecoreTemplate]`. New classes that were never old models count too, because the code does not show the difference.
 - The percentage is for all models except the skipped ones.
 - **Calls to the old library** are those in C# files. Calls inside views are not counted, so check the views before you remove the library.
+- **Calls to GlassBridge.Read** are values that Glass Mapper still makes. The old library can go only when none is left.
 - `plan` and `status` say when the mapping file is out of date.
 
 ## Exit codes

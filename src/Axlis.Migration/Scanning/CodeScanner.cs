@@ -69,7 +69,8 @@ public static class CodeScanner
             usage.ReadView(view.GetCompilationUnitRoot(cancellationToken), compilation.GetSemanticModel(view));
         }
 
-        var models = new ModelFinder(usage, unclear).Find(knownModels.ToHashSet(StringComparer.Ordinal));
+        var finder = new ModelFinder(usage, unclear);
+        var models = finder.Find(knownModels.ToHashSet(StringComparer.Ordinal));
         var values = new ValueReader(compilation);
         var attributes = new AttributeReader(values);
         var maps = new GlassMapReader(usage.DeclaredTypes, values);
@@ -79,7 +80,7 @@ public static class CodeScanner
             Files = trees.Count,
             Views = views.Count,
             Models = models
-                .Select(model => reader.Describe(model.Key, models))
+                .Select(model => reader.Describe(model.Key, models, finder.AskedFor.Contains(model.Key)))
                 .OrderBy(model => model.Name, StringComparer.Ordinal)
                 .ToList(),
             PropertyTypes = ModelReader.CountPropertyTypes(models),

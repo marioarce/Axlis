@@ -33,6 +33,7 @@ public static class ModelMapper
         return new MappingResult
         {
             Models = models,
+            BaseInterfaces = GetBaseInterfaces(report).Count(name => !decided.ContainsKey(name)),
             Notes = decided.Values
                 .OrderBy(entry => entry.Model, StringComparer.Ordinal)
                 .SelectMany(entry => CheckDecision(entry, report, catalog))
@@ -51,11 +52,32 @@ public static class ModelMapper
         };
     }
 
-    /// <summary>The models that need an entry. An interface follows the class that implements it.</summary>
+    /// <summary>
+    /// The models that need an entry. An interface follows the class that implements it, and one that is only a base
+    /// of other interfaces needs no class.
+    /// </summary>
     internal static IEnumerable<ScannedModel> GetModelsToMap(ScanReport report)
     {
-        var implemented = report.Models.Where(model => !model.IsInterface).SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
-        return report.Models.Where(model => !model.IsConverted && !(model.IsInterface && implemented.Contains(model.Name)));
+        var implemented = GetImplemented(report);
+        var bases = GetBaseInterfaces(report).ToHashSet(StringComparer.Ordinal);
+        return report.Models.Where(model => !model.IsConverted
+            && !(model.IsInterface && implemented.Contains(model.Name))
+            && !bases.Contains(model.Name));
+    }
+
+    private static HashSet<string> GetImplemented(ScanReport report)
+        => report.Models.Where(model => !model.IsInterface).SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
+
+    // Interfaces without a class that nothing returns or asks for, and that other interfaces derive from.
+    private static IEnumerable<string> GetBaseInterfaces(ScanReport report)
+    {
+        var implemented = GetImplemented(report);
+        var bases = report.Models.SelectMany(model => model.BaseModels).ToHashSet(StringComparer.Ordinal);
+        var returned = report.Models.SelectMany(model => model.References).Select(reference => reference.Type).ToHashSet(StringComparer.Ordinal);
+        return report.Models
+            .Where(model => model is { IsInterface: true, IsConverted: false, IsAskedFor: false }
+                && bases.Contains(model.Name) && !implemented.Contains(model.Name) && !returned.Contains(model.Name))
+            .Select(model => model.Name);
     }
 
     private static MappedModel NoteDerivedModels(MappedModel entry, HashSet<string> baseModels)
@@ -91,6 +113,11 @@ public sealed class MappingResult
 {
     /// <summary>The models with their templates, sorted by name.</summary>
     public required IReadOnlyList<MappedModel> Models { get; init; }
+
+    /// <summary>
+    /// The number of interfaces without an entry because they are only a base of other interfaces.
+    /// </summary>
+    public int BaseInterfaces { get; init; }
 
     /// <summary>Decisions of people that no longer fit the code or the catalog. They are kept.</summary>
     public required IReadOnlyList<string> Notes { get; init; }

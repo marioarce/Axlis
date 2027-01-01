@@ -87,6 +87,7 @@ A model is `matched` in two cases only:
 Everything else is a suggestion with a reason and the best candidates. Names are compared without case, spaces and signs. A name that fits only without an ending such as `Model` or `ViewModel` is a suggestion.
 
 - An interface has an entry only if no class of the project implements it. Classes that already use `Axlis.ORM` have none.
+- An interface that is only a base has none either: another model derives from it, no property returns it, no view is typed to it, and no code asks the old library for it. A `SitecoreGlassMap<T>` does not count as asking. `map` says how many it left out. An entry that a person confirmed or skipped stays.
 - Properties that Glass Mapper fills from the item, such as `Id`, `Url` or `[SitecoreChildren]`, do not count for or against a template.
 - Classes that may be models are listed under "May be a model", without an entry. `confirm` and `skip` accept every class and interface of the folder, by its name with the namespace.
 - A new run keeps what people decided and computes everything else again. It reports a decision whose class or template is gone.

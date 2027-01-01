@@ -372,6 +372,45 @@ public sealed class ModelMapperTests : IDisposable
     /// <inheritdoc/>
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
+    /// <summary>An interface that is only a base of other interfaces needs no class, so it has no entry.</summary>
+    [Theory]
+    [InlineData("", false)]
+    // A map describes a model. It does not ask for it.
+    [InlineData("public class BaseMap : Glass.Mapper.Sc.Maps.SitecoreGlassMap<IBase> { public override void Configure() { } }", false)]
+    [InlineData("[SitecoreType] public class Other { public virtual IBase Link { get; set; } }", true)]
+    [InlineData("[SitecoreType] public class Other { public virtual IEnumerable<IBase> Links { get; set; } }", true)]
+    [InlineData("public class Reader { public void Read(Glass.Mapper.Sc.ISitecoreService service) => service.GetItem<IBase>(\"/\"); }", true)]
+    public void AnInterfaceThatIsOnlyABase_HasNoEntry(string use, bool expected)
+    {
+        var result = Map(
+            $$"""
+            [SitecoreType] public interface IBase { string Title { get; set; } }
+            [SitecoreType] public interface IBanner : IBase { }
+            [SitecoreType] public class Holder { public virtual IBanner Banner { get; set; } }
+            {{use}}
+            """);
+
+        Assert.Equal(expected, result.Models.Any(model => model.Model == "N.IBase"));
+        Assert.Contains(result.Models, model => model.Model == "N.IBanner");
+        Assert.Equal(expected ? 0 : 1, result.BaseInterfaces);
+    }
+
+    /// <summary>The decision of a person stays, also for an interface that is only a base.</summary>
+    [Fact]
+    public void ADecisionForABaseInterface_Stays()
+    {
+        const string Code = """
+            [SitecoreType] public interface IBase { string Title { get; set; } }
+            [SitecoreType] public interface IBanner : IBase { }
+            [SitecoreType] public class Holder { public virtual IBanner Banner { get; set; } }
+            """;
+
+        var result = Map(Code, [new MappedModel { Model = "N.IBase", State = MappingState.Skipped }]);
+
+        Assert.Equal(MappingState.Skipped, result.Models.Single(model => model.Model == "N.IBase").State);
+        Assert.Equal(0, result.BaseInterfaces);
+    }
+
     private MappedModel MapOne(string code, params CatalogTemplate[] templates) => Assert.Single(Map(code, null, templates).Models);
 
     private MappedModel MapOne(string code, string model, params CatalogTemplate[] templates)

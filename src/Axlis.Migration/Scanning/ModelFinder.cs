@@ -15,6 +15,9 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
     private readonly Queue<INamedTypeSymbol> _newModels = new();
     private readonly Queue<ITypeParameterSymbol> _newParameters = new();
 
+    /// <summary>The types that a view is typed to, or that code asks Glass Mapper for.</summary>
+    public HashSet<INamedTypeSymbol> AskedFor { get; } = new(SymbolEqualityComparer.Default);
+
     /// <summary>Finds the models, each with its library.</summary>
     /// <param name="knownModels">The names of models that the code does not have to show.</param>
     public Dictionary<INamedTypeSymbol, ModelLibrary> Find(IReadOnlySet<string> knownModels)
@@ -52,6 +55,14 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 location,
                 $"'{type.Name}' is used by Glass Mapper inside '{outer.ToDisplayString()}', so it may be a model. It is not counted.",
                 type);
+        }
+
+        foreach (var (view, _) in usage.ViewModels)
+        {
+            if (ToDeclaredType(view) is { } asked)
+            {
+                AskedFor.Add(asked);
+            }
         }
 
         ReportOtherViewModels(models);
@@ -117,6 +128,12 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
             {
                 foreach (var (_, argument, location) in arguments[parameter])
                 {
+                    // A map describes a model, and does not ask for it.
+                    if (!IsOfMap(parameter) && ToDeclaredType(argument) is { } asked)
+                    {
+                        AskedFor.Add(asked);
+                    }
+
                     AddArgument(argument, location);
                 }
 
@@ -131,6 +148,14 @@ internal sealed class ModelFinder(LibraryUsage usage, UnclearList unclear)
                 AddRelatedModels(model);
             }
         }
+    }
+
+    private static bool IsOfMap(ITypeParameterSymbol parameter)
+    {
+        var owner = parameter.DeclaringType ?? parameter.DeclaringMethod?.ContainingType;
+        var space = owner?.ContainingNamespace.ToDisplayString();
+        return KnownLibraries.LibraryOf(owner) == ModelLibrary.Glass
+            && space is "Glass.Mapper.Sc.Maps" or "Glass.Mapper.Sc.Configuration.Fluent";
     }
 
     private void ReportUnusedParameters(ILookup<ISymbol?, (ITypeParameterSymbol Parameter, ITypeSymbol Argument, Location Location)> arguments)

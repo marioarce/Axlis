@@ -22,7 +22,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
     };
 
     /// <summary>Makes the report entry of a model.</summary>
-    public ScannedModel Describe(INamedTypeSymbol type, IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models)
+    public ScannedModel Describe(INamedTypeSymbol type, IReadOnlyDictionary<INamedTypeSymbol, ModelLibrary> models, bool isAskedFor)
     {
         var map = maps.Read(type);
         var library = models[type];
@@ -37,6 +37,7 @@ internal sealed class ModelReader(AttributeReader attributes, GlassMapReader map
             IsInterface = type.TypeKind == TypeKind.Interface,
             Location = CodeScanner.ToCodeLocation(main.Identifier.GetLocation()),
             IsConverted = IsConverted(type),
+            IsAskedFor = isAskedFor,
             TemplateId = attributes.GetTemplateId(type) ?? map.TemplateId,
             BaseModels = GetBaseTypes(type).Concat(type.AllInterfaces)
                 .Select(parent => parent.OriginalDefinition)

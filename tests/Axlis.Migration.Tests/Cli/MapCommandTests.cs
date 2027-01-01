@@ -70,7 +70,7 @@ public sealed class MapCommandTests : IDisposable
 
         using var document = JsonDocument.Parse(output);
         var root = document.RootElement;
-        Assert.Equal(["schemaVersion", "models", "possibleModels", "sharedTemplates", "notes"], root.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["schemaVersion", "models", "possibleModels", "sharedTemplates", "notes", "baseInterfaces"], root.EnumerateObject().Select(property => property.Name));
         Assert.Equal("suggested", root.GetProperty("models")[2].GetProperty("state").GetString());
         Assert.Equal(1, root.GetProperty("models")[2].GetProperty("candidates")[0].GetProperty("fields").GetInt32());
         Assert.Equal("N.Hero", root.GetProperty("possibleModels")[0].GetProperty("model").GetString());

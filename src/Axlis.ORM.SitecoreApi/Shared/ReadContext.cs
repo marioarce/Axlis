@@ -26,6 +26,9 @@ internal sealed class ReadContext(User? user, SiteContext? site, Language langua
     public static ReadContext Create(SiteContext? site, Language language, Database database)
         => new(Context.User, site, language, database);
 
+    /// <summary>Returns this context with another database.</summary>
+    public ReadContext In(Database other) => new(user, site, Language, other);
+
     /// <summary>Runs a function in this context. It switches only what is different, which is normally nothing.</summary>
     public T Run<T>(Func<T> read)
     {

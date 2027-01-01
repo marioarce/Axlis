@@ -1,5 +1,6 @@
 using Axlis.ORM.Core;
 using Axlis.ORM.SitecoreApi.Rules;
+using Sitecore.Configuration;
 using Sitecore.Data;
 using Sitecore.Data.Fields;
 using Sitecore.Pipelines;
@@ -29,23 +30,33 @@ internal static class SitecoreFieldReader
             CheckboxField checkbox => Create(() => new ItemFieldValues { BoolValue = checkbox.Checked }),
             ImageField image => Create(() => ReadImage(image)),
             FileField file => Create(() => new ItemFieldValues { Src = GetMediaUrl(file.MediaItem) }),
-            LinkField link => Create(() => ReadLink(link, context), () => link.TargetItem),
+            LinkField link => Create(() => ReadLink(link, context), () => Wrap(link.TargetItem, context)),
             MultilistField list => Create(
                 () => ReadIds(list),
-                targets: () => list.TargetIDs.Select(id => Find(id, context))),
-            LookupField lookup => CreateReference(lookup.TargetID),
-            ReferenceField reference => CreateReference(reference.TargetID),
-            InternalLinkField internalLink => CreateReference(internalLink.TargetID),
+                targets: () =>
+                {
+                    var source = GetSourceContext(field, context);
+                    return SitecoreItemReader.WrapAll(list.TargetIDs.Select(id => Find(id, source)), source);
+                }),
+            LookupField lookup => CreateReference(() => lookup.TargetID, () => GetSourceContext(field, context)),
+            ReferenceField reference => CreateReference(() => reference.TargetID, () => GetSourceContext(field, context)),
+            InternalLinkField internalLink => CreateReference(() => internalLink.TargetID, () => context),
             _ => Create()
         };
 
-        ItemTemplateField CreateReference(ID? target)
-            => Create(() => new ItemFieldValues { TargetId = FormatId(target) }, () => Find(target, context));
+        ItemTemplateField CreateReference(Func<ID?> readTarget, Func<ReadContext> getTargetContext)
+            => Create(
+                () => new ItemFieldValues { TargetId = FormatId(readTarget()) },
+                () =>
+                {
+                    var targetContext = getTargetContext();
+                    return Wrap(Find(readTarget(), targetContext), targetContext);
+                });
 
         ItemTemplateField Create(
             Func<ItemFieldValues>? values = null,
-            Func<SitecoreItem?>? target = null,
-            Func<IEnumerable<SitecoreItem?>>? targets = null)
+            Func<Item?>? target = null,
+            Func<IReadOnlyList<Item>>? targets = null)
             => new(
                 Values.Id(field.ID.Guid),
                 field.Name,
@@ -54,12 +65,8 @@ internal static class SitecoreFieldReader
                 field.Shared,
                 field.Unversioned,
                 values == null ? null : () => context.Run(values),
-                target == null
-                    ? null
-                    : () => context.Run(() => target() is { } found && SitecoreItemReader.HasContent(found)
-                        ? SitecoreItemReader.Wrap(found, context)
-                        : null),
-                targets == null ? null : () => context.Run(() => SitecoreItemReader.WrapAll(targets(), context)));
+                target == null ? null : () => context.Run(target),
+                targets == null ? null : () => context.Run(targets));
     }
 
     // The pipeline that the controls and helpers of Sitecore use, with the steps that a project added.
@@ -115,6 +122,14 @@ internal static class SitecoreFieldReader
         var ids = list.TargetIDs.Select(FormatId).ToList();
         return new ItemFieldValues { TargetIds = ids, Count = ids.Count };
     }
+
+    // Sitecore looks for the targets of lists and references in the database that the source of the field names. What
+    // is read from a target later must come from that database too.
+    private static ReadContext GetSourceContext(Field field, ReadContext context)
+        => FieldSource.GetDatabaseName(field.Source) is { } name ? context.In(Factory.GetDatabase(name)) : context;
+
+    private static Item? Wrap(SitecoreItem? target, ReadContext context)
+        => SitecoreItemReader.HasContent(target) ? SitecoreItemReader.Wrap(target!, context) : null;
 
     private static SitecoreItem? Find(ID? id, ReadContext context)
         => ID.IsNullOrEmpty(id) ? null : context.Database.GetItem(id, context.Language);

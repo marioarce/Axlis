@@ -10,8 +10,8 @@ using Sitecore.SecurityModel;
 namespace Axlis.ORM.Bridge.GlassMapper.Samples;
 
 /// <summary>
-/// Creates, publishes and deletes the test items. It touches only two folders, both with the name
-/// <c>AxlisGlassBridge</c>: one in <c>/sitecore/templates/User Defined</c> and one in <c>/sitecore/content</c>.
+/// Creates, publishes and deletes the test items. It touches only folders with the name <c>AxlisGlassBridge</c>: in
+/// <c>/sitecore/templates/User Defined</c>, <c>/sitecore/media library</c> and <c>/sitecore/content</c>.
 /// </summary>
 internal static class TestItems
 {
@@ -20,6 +20,7 @@ internal static class TestItems
     private const string FolderName = "AxlisGlassBridge";
     private const string TemplateParent = "/sitecore/templates/User Defined";
     private const string ContentParent = "/sitecore/content";
+    private const string MediaParent = "/sitecore/media library";
 
     // Standard templates of Sitecore.
     private const string LayoutTemplate = "{3A45A723-64EE-4919-9D41-02FD40FD1466}";
@@ -42,7 +43,10 @@ internal static class TestItems
         using (new SecurityDisabler())
         using (new LanguageSwitcher(English))
         {
-            foreach (var (parent, id) in new[] { (TemplateParent, Ids.TemplateFolder), (ContentParent, Ids.ContentFolder) })
+            foreach (var (parent, id) in new[]
+            {
+                (TemplateParent, Ids.TemplateFolder), (MediaParent, Ids.MediaFolder), (ContentParent, Ids.ContentFolder),
+            })
             {
                 if (Master.GetItem($"{parent}/{FolderName}") is { } existing && existing.ID != new ID(id))
                 {
@@ -64,7 +68,15 @@ internal static class TestItems
                 ("Style", "Droplink"),
                 ("Slides", "Multilist"),
                 ("Date", "Datetime"),
-                ("OptionalDate", "Datetime"));
+                ("OptionalDate", "Datetime"),
+                ("Image", "Image"),
+                ("Link", "General Link"),
+                ("File", "File"));
+
+            // Without content. Only their addresses and texts are compared.
+            var media = Add(FolderName, TemplateIDs.MediaFolder, Master.GetItem(MediaParent), Ids.MediaFolder);
+            Set(Add("Image", TemplateIDs.UnversionedImage, media, Ids.Image), ("Alt", "Alternative text"), ("Extension", "jpg"));
+            Set(Add("File", TemplateIDs.UnversionedFile, media, Ids.File), ("Extension", "pdf"));
 
             var content = Add(FolderName, TemplateIDs.Folder, Master.GetItem(ContentParent), Ids.ContentFolder);
             Set(Add("Style", new ID(Ids.StyleTemplate), content, Ids.Style), ("Value", "dark"));
@@ -83,7 +95,10 @@ internal static class TestItems
                     ("Style", Ids.Style),
                     ("Slides", $"{Ids.Slide1}|{Ids.Slide2}"),
                     ("Date", "20261230T120000Z"),
-                    ("OptionalDate", "20260701T230000Z"));
+                    ("OptionalDate", "20260701T230000Z"),
+                    ("Image", $"<image mediaid=\"{Ids.Image}\" alt=\"An image\" width=\"320\" height=\"200\" />"),
+                    ("Link", $"<link linktype=\"internal\" text=\"A link\" id=\"{Ids.Slide1}\" target=\"_blank\" querystring=\"a=1\" />"),
+                    ("File", $"<file mediaid=\"{Ids.File}\" />"));
             }
 
             Add("Empty banner", new ID(Ids.BannerTemplate), content, Ids.EmptyBanner);
@@ -106,8 +121,8 @@ internal static class TestItems
         {
             foreach (var database in new[] { Web, Master })
             {
-                // The content first, because it uses the templates.
-                foreach (var id in new[] { Ids.ContentFolder, Ids.TemplateFolder })
+                // The content first, because it uses the others.
+                foreach (var id in new[] { Ids.ContentFolder, Ids.MediaFolder, Ids.TemplateFolder })
                 {
                     if (database?.GetItem(new ID(id)) is { Name: FolderName } item)
                     {

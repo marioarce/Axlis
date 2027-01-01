@@ -1,6 +1,9 @@
 using Axlis.ORM.Attributes;
 using Axlis.ORM.Core;
 using Axlis.ORM.Core.FieldTypes;
+using Glass.Mapper.Sc.Fields;
+using File = Glass.Mapper.Sc.Fields.File;
+using GlassField = Glass.Mapper.Sc.Configuration.Attributes.SitecoreFieldAttribute;
 
 namespace Axlis.ORM.Bridge.GlassMapper.Samples
 {
@@ -46,6 +49,29 @@ namespace Axlis.ORM.Bridge.GlassMapper.Samples.Before
         public virtual Style? Style { get; set; }
 
         public virtual IEnumerable<ISlide> Slides { get; set; } = null!;
+
+        public virtual Image? Image { get; set; }
+
+        public virtual Link? Link { get; set; }
+    }
+
+    public class Slide : ISlide
+    {
+        public virtual string? Heading { get; set; }
+
+        public virtual bool IsActive { get; set; }
+    }
+
+    public class GlassValues
+    {
+        public virtual File? File { get; set; }
+
+        [GlassField("Style")]
+        public virtual Guid StyleId { get; set; }
+
+        public virtual Style? Style { get; set; }
+
+        public virtual IEnumerable<Slide>? Slides { get; set; }
     }
 
     /// <summary>A class that is not converted yet, with a list of a class that is.</summary>
@@ -150,6 +176,36 @@ namespace Axlis.ORM.Bridge.GlassMapper.Samples.After
             get => TryGetOverride(out IEnumerable<ISlide>? value) ? value! : GetField<MultilistField>("Slides").As<Slide>();
             set => SetOverride(value);
         }
+
+        [SitecoreField("Image")]
+        public virtual Image? Image
+        {
+            get
+            {
+                if (!TryGetOverride(out Image? value))
+                {
+                    SetOverride(value = GlassBridge.Read<Image>(this));
+                }
+
+                return value;
+            }
+            set => SetOverride(value);
+        }
+
+        [SitecoreField("Link")]
+        public virtual Link? Link
+        {
+            get
+            {
+                if (!TryGetOverride(out Link? value))
+                {
+                    SetOverride(value = GlassBridge.Read<Link>(this));
+                }
+
+                return value;
+            }
+            set => SetOverride(value);
+        }
     }
 
     // No template on the classes below: InferType would find more than one class for the template of the banner.
@@ -168,6 +224,70 @@ namespace Axlis.ORM.Bridge.GlassMapper.Samples.After
             get => TryGetOverride(out DateTime? value)
                 ? value
                 : GetField<DateField>("OptionalDate").Value is DateTime date ? Sitecore.DateUtil.ToServerTime(date) : (DateTime?)null;
+            set => SetOverride(value);
+        }
+    }
+
+    /// <summary>Values of Glass Mapper, and classes that are not converted yet.</summary>
+    public class GlassValues : ExtendedItem
+    {
+        [SitecoreField("File")]
+        public virtual File? File
+        {
+            get
+            {
+                if (!TryGetOverride(out File? value))
+                {
+                    SetOverride(value = GlassBridge.Read<File>(this));
+                }
+
+                return value;
+            }
+            set => SetOverride(value);
+        }
+
+        [SitecoreField("Style")]
+        public virtual Guid StyleId
+        {
+            get
+            {
+                if (!TryGetOverride(out Guid value))
+                {
+                    SetOverride(value = GlassBridge.Read<Guid>(this));
+                }
+
+                return value;
+            }
+            set => SetOverride(value);
+        }
+
+        [SitecoreField("Style")]
+        public virtual Before.Style? Style
+        {
+            get
+            {
+                if (!TryGetOverride(out Before.Style? value))
+                {
+                    SetOverride(value = GlassBridge.Read<Before.Style>(this));
+                }
+
+                return value;
+            }
+            set => SetOverride(value);
+        }
+
+        [SitecoreField("Slides")]
+        public virtual IEnumerable<Before.Slide>? Slides
+        {
+            get
+            {
+                if (!TryGetOverride(out IEnumerable<Before.Slide>? value))
+                {
+                    SetOverride(value = GlassBridge.Read<IEnumerable<Before.Slide>>(this));
+                }
+
+                return value;
+            }
             set => SetOverride(value);
         }
     }

@@ -5,6 +5,8 @@
 <!--CHECK-START-->
 <h1>@Html.Glass().Editable(x => x.Title)</h1>
 <h2>@Html.Glass().Editable((IBanner)Model, x => x.Title)</h2>
+<h3>@Html.Glass().RenderImage(x => x.Image, isEditable: true)</h3>
+<h4>@Html.Glass().RenderLink(x => x.Link, isEditable: true)</h4>
 <div>@Html.Raw(Model.Body)</div>
 <h5>@(Model.IsActive ? "active" : "inactive") / @Html.Glass().Editable(x => x.Style.Value)</h5>
 <ul>

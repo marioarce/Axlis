@@ -47,7 +47,7 @@ public class CheckPage : Page
           // Sitecore changes the addresses of its icons after their first use.
           await load('before', 'edit');
           before = clean(await load('before', 'edit')); after = clean(await load('after', 'edit'));
-          [['h1', 'Text of the model'], ['h2', 'Text through an interface'], ['h5', 'Text of a nested item']].forEach(function (check) {
+          [['h1', 'Text of the model'], ['h2', 'Text through an interface'], ['h5', 'Text of a nested item'], ['h3', 'RenderImage'], ['h4', 'RenderLink']].forEach(function (check) {
             var expected = part(before, check[0]), actual = part(after, check[0]);
             var editable = /scFieldValue/.test(expected);
             add('Editing', check[1], editable && expected === actual ? 'Passed' : 'Failed', expected, actual);
@@ -104,8 +104,8 @@ public class CheckPage : Page
         var action = IsOwnPost() ? Request.Form["action"] : null;
         if (action == null)
         {
-            html.Append("<p>The test items are in <code>/sitecore/content/AxlisGlassBridge</code> and ")
-                .Append("<code>/sitecore/templates/User Defined/AxlisGlassBridge</code>, in master and web. They ")
+            html.Append("<p>The test items are in folders with the name <code>AxlisGlassBridge</code>, in the content, the ")
+                .Append("media library and the templates, in master and web. They ")
                 .Append(TestItems.Exist ? "exist." : "do not exist yet.").Append("</p>");
             return;
         }

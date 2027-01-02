@@ -25,4 +25,7 @@ public abstract class BaseField : IBaseField
 
     /// <inheritdoc/>
     public virtual bool IsEmpty => string.IsNullOrEmpty(RawValue);
+
+    /// <inheritdoc/>
+    public virtual bool HasValue => !IsEmpty;
 }

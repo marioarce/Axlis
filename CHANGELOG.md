@@ -17,6 +17,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `ItemRequest`, with `GetItemAsync<T>`, `GetItemsAsync<T>` and their `WithResult` variants on `ISitecoreFacade`, to fetch an item in another language than the configured one. A part that the source does not support, such as `Version` with GraphQL, throws `NotSupportedException`.
 - One GraphQL endpoint for each site. `SitecoreService` uses the site of the `ItemRequest`, of `ISiteResolver` or of `ISiteContext`, with its endpoint in `AxlisGraphQLOptions.SiteEndpoints` and its API key in the new `SiteApiKeys`. Each site has its own cache entries.
 - `IsOfTemplate<T>()`, which tells whether an item is of the template of a model class, and `ItemTemplate.BaseTemplateIds`. `IBaseTemplateSource` and `IBaseTemplateLoader` are optional interfaces for custom sources and loaders that know base templates.
+- `As<T>()` on a model, which gives the same item as a model of another class, such as one of a base template. It returns `null` when `IsOfTemplate<T>()` is `false`.
 - `IItemSource`, the contract for reading items from one kind of Sitecore API. `SitecoreService` implements it. Custom `ISitecoreService` implementations keep working without changes.
 - `SitecoreItemCacheManager.InvalidateAsync(ItemRequest)`, which removes the entries of one language.
 - `Item.Loader`, the loader for the missing parent and children of an item, and `Item.FindField`.

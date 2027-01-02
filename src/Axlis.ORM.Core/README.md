@@ -29,6 +29,8 @@ dotnet add package Axlis.ORM.Core
 - `FileField` — `Src`
 - `IntegerField`, `NumberField`, `DateField`, `NameValueListField` — `Value`
 
+Every field has `IsEmpty` and `HasValue`. `HasValue` tells whether the field gives a value that can be used: it is the opposite of `IsEmpty`, except for a link, which needs an address.
+
 `TextField`, `BooleanField` and the four above convert to plain .NET types, so a property can be a `string` or an `int`. See the [Templates Guide](https://github.com/marioarce/Axlis/blob/main/docs/orm/Templates.md).
 
 **ORM base classes**

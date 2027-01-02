@@ -19,6 +19,20 @@ public class HyperlinkField : BaseField, IHyperlinkField
 
     /// <inheritdoc/>
     /// <remarks>
+    /// <c>true</c> when the link has an address. The XML that Sitecore stores is not an address, so a link that has
+    /// a type and no address is not empty and has no value.
+    /// </remarks>
+    public override bool HasValue
+    {
+        get
+        {
+            var address = (InnerField.ResolvedValue ?? InnerField.StringValue)?.TrimStart();
+            return !string.IsNullOrEmpty(address) && address![0] != '<';
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
     /// <see cref="HyperlinkFieldValue.Href"/> is empty when the source has no address for the link. The text that
     /// Sitecore stores is in <see cref="BaseField.RawValue"/>.
     /// </remarks>

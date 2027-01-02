@@ -23,6 +23,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `IItemReader` and an `Item` constructor for it, for item sources that have the item at hand. The item reads each part on first use and keeps it. `Item.Reader` returns the reader. A matching `ItemTemplateField` constructor does the same for the values and target items of a field.
 - `ItemTemplateField.ResolvedValue`, the text with internal links replaced by addresses, for sources that do this. `TextField.Value` and `HyperlinkField.Value.Href` return it, and `RawValue` stays the original. GraphQL items are the same as before.
 - `HyperlinkFieldValue.Target`, where the link opens, such as `_blank`.
+- `HasValue` on the fields, which tells whether a field gives a value that can be used. It is the opposite of `IsEmpty`, except for a link, which needs an address.
 - `Axlis.ORM.SitecoreApi.Sitecore102` 0.1.0, which reads items for the model classes through the Sitecore API, for Sitecore 10.2 sites on .NET Framework 4.8. It supports language, site, database and version, `Wrap` makes a model item from a Sitecore item, and `Unwrap` returns the Sitecore item of a model item. A page in `samples` compares its results with the Sitecore API on a real site.
 - `Axlis.ORM.Bridge.GlassMapper.Sitecore102` 0.1.0, which lets Glass Mapper 5.8 return `Axlis.ORM` model classes on Sitecore 10.2, so that a site can move class by class without a change in its controllers and views. `InferType`, `Editable`, edit frames and saving work with these classes, too. `GlassBridge.Read<T>` gives them values that only Glass Mapper can make, such as its `Image` and `Link`. A page in `samples` compares a class before and after its conversion on a real site.
 - A snapshot page in `samples/Axlis.Migration.Snapshot.GlassMapper.Sitecore102`, which writes what Glass Mapper returns for the models of a site to a file. One file before a conversion and one after it show what changed. The page references no Axlis package.
@@ -46,6 +47,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `IBaseField` has the new member `HasValue`. A class that implements `IBaseField` itself has to add it.
 - An item that was read and has no children now gives an empty list for `Children` and `Axes.Children`, not `null`. `null` means that the children were not fetched. Code that tests for `null` to find items without children has to test for an empty list.
 - `Axes.GetChildren<T>`, `GetDescendants<T>` and `ClosestParent<T>` return only items of the template in `[SitecoreTemplate]` of `T`, or of one that inherits from it. They returned every item, whatever its template. `ClosestParent<T>` starts at the parent, and not at the item itself. A class without `[SitecoreTemplate]` accepts every item, as before. With GraphQL, this can need one small request for up to 10 templates.
 - `GetItemByPathQuery.Query` and `GetItemFlatQuery.Query` use variables for all arguments, because Experience Edge does not allow a mix of variables and literals. Code that sends these queries itself must also send `language` and `idFormat`, and the page sizes for `GetItemByPathQuery`.

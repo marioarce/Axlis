@@ -102,7 +102,7 @@ public sealed class AxesAdapter : IAxes
                 return null;
             }
 
-            if (matches.Count > 0 && TryCast<T>(item) is { } typed)
+            if (matches.Count > 0 && CreateModel<T>(item) is { } typed)
             {
                 return typed;
             }
@@ -125,7 +125,7 @@ public sealed class AxesAdapter : IAxes
         var result = new List<T>();
         foreach (var inner in matches)
         {
-            var typed = TryCast<T>(inner);
+            var typed = CreateModel<T>(inner);
             if (typed == null) continue;
             if (predicate == null || predicate(typed)) result.Add(typed);
         }
@@ -215,7 +215,7 @@ public sealed class AxesAdapter : IAxes
         var matches = new HashSet<Item>(found);
         foreach (var child in children)
         {
-            var typed = matches.Contains(child) ? TryCast<T>(child) : null;
+            var typed = matches.Contains(child) ? CreateModel<T>(child) : null;
             if (typed != null && (predicate == null || predicate(typed)))
             {
                 result.Add(typed);
@@ -230,7 +230,7 @@ public sealed class AxesAdapter : IAxes
         return true;
     }
 
-    private static T? TryCast<T>(Item item) where T : class, IExtendedItem
+    internal static T? CreateModel<T>(Item item) where T : class, IExtendedItem
     {
         if (typeof(T) == typeof(ExtendedItem) || typeof(T).IsAssignableFrom(typeof(ExtendedItem)))
         {
